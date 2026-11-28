@@ -40,22 +40,20 @@ for slug,city in cities.items():
             if tag=='h1' and self.inside: self.inside=False; self.done=True
         def handle_data(self, data):
             if self.inside: self.parts.append(data)
-    feed=json.loads((p/'data/verified-homepage.json').read_text())
-    def norm(value):
-        return re.sub(r'[^a-z0-9]','',str(value).lower())
-    # Match the homepage's compact feed city aliases and official URL fallback.
-    def city_of(c):
-        parts=str(c.get('url') or '').split('/')
-        return c.get('city') or c.get('ct') or c.get('locationCity') or (parts[5].replace('-',' ') if len(parts)>5 else '')
+    # Production passes the same normalized snapshot used by the community generator.
+    snapshot=Path(sys.argv[2]) if len(sys.argv)>2 else p/'data/inventory.json'
+    feed=json.loads(snapshot.read_text())
     def city_key(value):
-        key=norm(value)
+        key=re.sub(r'[^a-z0-9]','',str(value).lower())
         return 'stcloud' if key=='saintcloud' else key
-    directory=[c for c in feed['D']['c'] if city_key(city_of(c))==city_key(city)]
+    directory=[c for c in feed['communities'] if city_key(c['city'])==city_key(city)]
     links=[]
     for c in directory:
         ident=str(c.get('id',''))
         if not re.fullmatch(r'[a-zA-Z0-9_-]+',ident): continue
-        if not (p/'communities'/f'{ident}.html').is_file(): continue
+        if not (p/'communities'/f'{ident}.html').is_file():
+            if len(sys.argv)>2: raise AssertionError('Missing community page: '+ident)
+            continue
         # Read the verified generated page title rather than assume feed name keys.
         detail=HeadingParser()
         detail.feed((p/'communities'/f'{ident}.html').read_text())
