@@ -244,24 +244,21 @@ jobs:
               print('Share preview generated:',slug,name)
           PY
           python generate_property_previews.py /tmp/site
-          python generate_city_experience.py /tmp/site
+          python generate_city_experience.py /tmp/site /tmp/jus3d-community-inventory.json
           python - <<'PY'
           import json,re
           from pathlib import Path
           from bs4 import BeautifulSoup
           root=Path('/tmp/site')
-          directory=json.loads((root/'data/verified-homepage.json').read_text())['D']['c']
+          directory=json.loads(Path('/tmp/jus3d-community-inventory.json').read_text())['communities']
           def key(value):
               k=re.sub(r'[^a-z0-9]','',str(value).lower())
               return 'stcloud' if k=='saintcloud' else k
-          def city(c):
-              parts=str(c.get('url') or '').split('/')
-              return c.get('city') or c.get('ct') or c.get('locationCity') or (parts[5].replace('-',' ') if len(parts)>5 else '')
           total=0
           for slug in ('groveland','clermont','minneola','st-cloud','davenport','haines-city','kissimmee','eustis'):
               page=root/'areas'/(slug+'.html')
               if not page.exists(): continue
-              expected={'/communities/'+c['id']+'.html' for c in directory if key(city(c))==key(slug)}
+              expected={'/communities/'+c['id']+'.html' for c in directory if key(c['city'])==key(slug)}
               soup=BeautifulSoup(page.read_text(),'html.parser')
               actual={a['href'] for a in soup.select('#city-community-seo a[href]')}
               assert actual==expected, (slug,expected,actual)
