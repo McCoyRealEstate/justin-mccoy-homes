@@ -246,6 +246,34 @@ jobs:
           python generate_property_previews.py /tmp/site
           python generate_city_experience.py /tmp/site
           python - <<'PY'
+          import json,re
+          from pathlib import Path
+          from bs4 import BeautifulSoup
+          root=Path('/tmp/site')
+          directory=json.loads((root/'data/verified-homepage.json').read_text())['D']['c']
+          def key(value):
+              k=re.sub(r'[^a-z0-9]','',str(value).lower())
+              return 'stcloud' if k=='saintcloud' else k
+          def city(c):
+              parts=str(c.get('url') or '').split('/')
+              return c.get('city') or c.get('ct') or c.get('locationCity') or (parts[5].replace('-',' ') if len(parts)>5 else '')
+          total=0
+          for slug in ('groveland','clermont','minneola','st-cloud','davenport','haines-city','kissimmee','eustis'):
+              page=root/'areas'/(slug+'.html')
+              if not page.exists(): continue
+              expected={'/communities/'+c['id']+'.html' for c in directory if key(city(c))==key(slug)}
+              soup=BeautifulSoup(page.read_text(),'html.parser')
+              actual={a['href'] for a in soup.select('#city-community-seo a[href]')}
+              assert actual==expected, (slug,expected,actual)
+              for href in actual:
+                  assert (root/href.lstrip('/')).is_file(), href
+              schema=json.loads(soup.select_one('script[type="application/ld+json"]').get_text())
+              assert {m['url'] for m in schema.get('mentions',[])}=={'https://jus3d.com'+h for h in expected}, slug
+              total+=len(actual)
+              print('City SEO links verified:',slug,sorted(actual))
+          assert total>0, 'No city community links generated'
+          PY
+          python - <<'PY'
           import json
           from pathlib import Path
           from bs4 import BeautifulSoup
