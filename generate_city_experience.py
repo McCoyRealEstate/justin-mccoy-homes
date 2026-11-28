@@ -43,7 +43,14 @@ for slug,city in cities.items():
     feed=json.loads((p/'data/verified-homepage.json').read_text())
     def norm(value):
         return re.sub(r'[^a-z0-9]','',str(value).lower())
-    directory=[c for c in feed['D']['c'] if norm(c.get('city',''))==norm(city)]
+    # Match the homepage's compact feed city aliases and official URL fallback.
+    def city_of(c):
+        parts=str(c.get('url') or '').split('/')
+        return c.get('city') or c.get('ct') or c.get('locationCity') or (parts[5].replace('-',' ') if len(parts)>5 else '')
+    def city_key(value):
+        key=norm(value)
+        return 'stcloud' if key=='saintcloud' else key
+    directory=[c for c in feed['D']['c'] if city_key(city_of(c))==city_key(city)]
     links=[]
     for c in directory:
         ident=str(c.get('id',''))
@@ -59,7 +66,7 @@ for slug,city in cities.items():
         schema['mentions']=[{'@type':'WebPage','name':name,'url':'https://jus3d.com/communities/'+ident+'.html'} for ident,name in links]
         s=re.sub(r'<script type="application/ld\\+json">.*?</script>',lambda _: '<script type="application/ld+json">'+json.dumps(schema)+'</script>',s,count=1,flags=re.S)
         # Use the existing footer area and native link styling; no new hero or controls.
-        section='<section class="wrap" aria-label="Lennar communities in '+escape(city)+'"><h2>Lennar communities in '+escape(city)+'</h2><p>Explore community details, floor plans and current availability.</p><p>'+ ' · '.join('<a href="/communities/'+ident+'.html">'+escape(name)+'</a>' for ident,name in links)+'</p></section>'
+        section='<section class="wrap" id="city-community-seo" aria-label="Lennar communities in '+escape(city)+'"><h2>Lennar communities in '+escape(city)+'</h2><p>Explore community details, floor plans and current availability.</p><p>'+ ' · '.join('<a href="/communities/'+ident+'.html">'+escape(name)+'</a>' for ident,name in links)+'</p></section>'
         if re.search(r'<footer\\b',s,re.I):
             s=re.sub(r'<footer\\b',lambda m:section+m.group(),s,count=1,flags=re.I)
         else:
