@@ -5,10 +5,29 @@ from html import escape
 p=Path(sys.argv[1])
 base=(p/'index.html').read_text()
 cities={'groveland':'Groveland','clermont':'Clermont','minneola':'Minneola','st-cloud':'St. Cloud','davenport':'Davenport','haines-city':'Haines City','kissimmee':'Kissimmee','eustis':'Eustis'}
+snapshot=Path(sys.argv[2]) if len(sys.argv)>2 else p/'data/inventory.json'
+feed=json.loads(snapshot.read_text())
+from xml.etree import ElementTree as ET
+def city_slug(value):
+    k=re.sub(r'[^a-z0-9]+','-',str(value).lower()).strip('-')
+    return 'st-cloud' if k in ('saint-cloud','st-cloud') else k
+# Preserve established URLs and add grounded cities from the verified directory.
+for community in feed['communities']:
+    city=str(community.get('city','')).strip()
+    slug=city_slug(city)
+    if slug and re.fullmatch(r'[a-z0-9]+(?:-[a-z0-9]+)*',slug):
+        cities.setdefault(slug,city)
 for slug,city in cities.items():
     file=p/'areas'/f'{slug}.html'
-    if not file.exists():continue
-    old=file.read_text()
+    if file.exists():
+        old=file.read_text()
+    else:
+        if not any(city_slug(x.get('city',''))==slug for x in feed['communities']): continue
+        file.parent.mkdir(parents=True,exist_ok=True)
+        url='https://jus3d.com/areas/'+slug+'.html'
+        title='Lennar New Homes in '+city+', FL | Justin McCoy'
+        desc='Explore Lennar new construction homes and communities in '+city+', Florida. Browse available homes and connect with Justin McCoy, New Home Consultant.'
+        old='<title>'+escape(title)+'</title><meta name="description" content="'+escape(desc)+'"><link rel="canonical" href="'+url+'"><meta property="og:title" content="'+escape(title)+'"><meta property="og:description" content="'+escape(desc)+'"><meta property="og:url" content="'+url+'">'
     s=base
     # Preserve the existing city-specific search metadata.
     for pattern in [r'<title>.*?</title>',r'<meta name="description"[^>]*>',r'<link rel="canonical"[^>]*>',r'<meta property="og:title"[^>]*>',r'<meta property="og:description"[^>]*>',r'<meta property="og:url"[^>]*>',r'<script type="application/ld\+json">.*?</script>']:
@@ -73,3 +92,17 @@ for slug,city in cities.items():
         print('Crawlable city community links:',city,len(links))
     file.write_text(s)
     print('Premium city experience:',city)
+
+# Final sitemap includes every generated city route, preserving existing URLs.
+sitemap=p/'sitemap.xml'
+if sitemap.exists():
+    ns='{http://www.sitemaps.org/schemas/sitemap/0.9}'
+    ET.register_namespace('',ns[1:-1])
+    tree=ET.parse(sitemap)
+    root=tree.getroot()
+    existing={e.text for e in root.findall(ns+'url/'+ns+'loc')}
+    for slug in sorted(cities):
+        url='https://jus3d.com/areas/'+slug+'.html'
+        if (p/'areas'/f'{slug}.html').is_file() and url not in existing:
+            ET.SubElement(ET.SubElement(root,ns+'url'),ns+'loc').text=url
+    tree.write(sitemap,encoding='utf-8',xml_declaration=True)
