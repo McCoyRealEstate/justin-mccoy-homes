@@ -73,7 +73,10 @@ for url in dict.fromkeys(urls):
     if len(desc)!=1 or not desc[0]: issues.append("Missing or duplicate description: "+url)
     if canon!=[url]: issues.append("Canonical mismatch: "+url+" "+str(canon))
     if any("noindex" in v or re.search(r"\bnone\b",v) for v in robots): issues.append("Indexing blocked: "+url)
-    for block in re.findall(r"<script\\b[^>]*type=[\"']application/ld\\+json[\"'][^>]*>(.*?)</script\\s*>",head.group(),re.I|re.S):
+    blocks=re.findall(r"""<script\b[^>]*type\s*=\s*["']application/ld\+json["'][^>]*>(.*?)</script\s*>""",head.group(),re.I|re.S)
+    if len(blocks)!=parser.jsonld:
+        issues.append("JSON-LD extraction mismatch: "+url)
+    for block in blocks:
         try: json.loads(block)
         except ValueError: issues.append("Invalid JSON-LD: "+url)
     if title: titles[title].append(url)
