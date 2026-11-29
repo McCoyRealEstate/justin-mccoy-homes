@@ -15,6 +15,10 @@ city_nav=''.join('<a href="/areas/'+slug+'.html">'+escape(city)+' →</a>' for s
 base,n=re.subn(nav_pattern,lambda m:m[1]+city_nav+'<a href="/communities/">All communities →</a>'+m[2],base,count=1,flags=re.S)
 assert n==1,'Missing homepage city navigation'
 (p/'index.html').write_text(base)
+# Keep historical SEO routes functional without advertising inactive cities.
+for file in sorted((p/'areas').glob('*.html')):
+    if file.stem != 'index':
+        cities.setdefault(file.stem, 'St. Cloud' if file.stem == 'st-cloud' else file.stem.replace('-', ' ').title())
 for slug,city in cities.items():
     file=p/'areas'/f'{slug}.html'
     if file.exists():
