@@ -137,16 +137,17 @@ def directory_hub(kind):
             name=escape(c.get('community',ident))
             city=escape(c.get('city',''))
             photo=c.get('monument_photo') or ''
-            art='<div class="community-art photo"><img loading="lazy" src="'+escape(photo,quote=True)+'" alt="'+name+' community"></div>' if photo.startswith('https://') else '<div class="community-art">'+name+'</div>'
+            art='<div class="community-art photo"><img loading="lazy" src="'+escape(photo,quote=True)+'" alt="'+name+' community"></div>' if photo.startswith(('https://','data:image/')) else '<div class="community-art">'+name+'</div>'
             cards.append('<article class="community-item">'+art+'<div class="community-info"><h3>'+name+'</h3><p class="loc">'+city+', Florida</p><a href="/communities/'+ident+'.html">Explore Community →</a></div></article>')
     else:
         for slug,city in city_routes(feed['communities']).items():
             cards.append('<a href="/areas/'+slug+'.html">'+escape(city)+', FL →</a>')
     grid='community-grid' if community_mode else 'city-links'
+    grid_id=' id="community-results"' if community_mode else ''
     other='/areas/' if community_mode else '/communities/'
     label='Browse by city' if community_mode else 'All communities'
     hero='<section class="hero"><div class="wrap hero-in"><div class="eyebrow">Lennar Orlando</div><h1>'+heading+'</h1><p>'+description+'</p></div></section>'
-    content='<main class="section"><div class="wrap"><div class="section-head"><div><div class="kicker">CENTRAL FLORIDA</div><h2>'+('Communities' if community_mode else 'Cities')+'</h2></div></div><nav class="'+grid+'" aria-label="'+heading+'">'+''.join(cards)+'</nav><div class="city-links"><a href="'+other+'">'+label+' →</a><a href="/#homes">Search all homes →</a></div></div></main>'
+    content='<main class="section"><div class="wrap"><div class="section-head"><div><div class="kicker">CENTRAL FLORIDA</div><h2>'+('Communities' if community_mode else 'Cities')+'</h2></div></div><nav'+grid_id+' class="'+grid+'" aria-label="'+heading+'">'+''.join(cards)+'</nav><div class="city-links"><a href="'+other+'">'+label+' →</a><a href="/#homes">Search all homes →</a></div></div></main>'
     scripts=''.join('<script defer src="/assets/'+name+'"></script>' for name in ('jm-language.js','jm-contact.js') if '/assets/'+name not in head)
     target.write_text(head+'<body>'+header+hero+content+footer+scripts+'</body></html>',encoding='utf-8')
     print('Homepage-style directory:',canonical,len(cards))
