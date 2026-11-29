@@ -31,7 +31,11 @@ jobs:
           python - <<'PY'
           from pathlib import Path
           from xml.etree import ElementTree as ET
-          assert len(list(Path('areas').glob('*.html'))) == 9
+          import json
+          from city_directory import city_routes
+          directory=json.loads(Path('lennar_preview/city-inventory.json').read_text())['communities']
+          expected=city_routes(directory)
+          assert {p.stem for p in Path('areas').glob('*.html') if p.stem!='index'} >= set(expected)
           ET.parse('sitemap.xml')
           for p in Path('areas').glob('*.html'):
             s=p.read_text()

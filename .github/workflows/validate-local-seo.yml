@@ -21,7 +21,11 @@ jobs:
           from pathlib import Path
           from xml.etree import ElementTree as ET
           files=list(Path('areas').glob('*.html'))
-          assert len(files)==9
+          import json
+          from city_directory import city_routes
+          data=json.loads(Path('data/inventory.json').read_text())
+          expected=city_routes(data.get('communities') or data['listings'])
+          assert {p.stem for p in files} >= set(expected) | {'index'}
           root=ET.parse('sitemap.xml').getroot()
           urls=[e.text for e in ET.parse('sitemap.xml').findall('.//{*}loc')]
           assert len(urls)==len(set(urls)), 'Duplicate sitemap URLs'
