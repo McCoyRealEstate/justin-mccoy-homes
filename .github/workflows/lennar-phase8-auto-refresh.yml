@@ -105,7 +105,7 @@ jobs:
           data=json.loads(Path('lennar_preview/city-inventory.json').read_text())
           expected=city_routes(data['communities'])
           assert {p.stem for p in Path('areas').glob('*.html') if p.stem!='index'} >= set(expected)
-          urls={e.text for e in ET.parse('sitemap.xml').getroot().iter('{*}loc')}
+          urls={e.text for e in ET.parse('sitemap.xml').findall('.//{*}loc')}
           assert all('https://jus3d.com/areas/'+slug+'.html' in urls for slug in expected)
           assert len(data['communities'])==json.loads(Path('lennar_preview/phase8-finalize-report.json').read_text())['communities']
           assert all((Path('communities')/(c['id']+'.html')).exists() for c in data['communities'])
