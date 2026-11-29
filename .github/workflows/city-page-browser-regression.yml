@@ -73,7 +73,7 @@ jobs:
           homes.append({'lot':'99001','cm':'villa-mar','pl':'Example','a':'Coming Soon Road','p':0,'bd':4,'ba':2,'sq':2000,'s':'C','np':1})
           payload={'D':{'c':directory,'h':homes},'IMG':{},'PH':[],'PLANPH':{},'HIMG':{},'LU':{}}
           (root/'data'/'verified-homepage.json').write_text(json.dumps(payload))
-          community_data={'communities':[{'id':c['id'],'community':c['n'],'city':c['city']} for c in directory],
+          community_data={'communities':[{'id':c['id'],'community':c['n'],'city':c['city'],'monument_photo':'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'} for c in directory],
             'homes':[{'community_id':h['cm'],'community':next(c['n'] for c in directory if c['id']==h['cm']),
                      'city':next(c['city'] for c in directory if c['id']==h['cm']),
                      'lot':h['lot'],'plan':h['pl'],'price':h['p'],'sqft':h['sq'],
