@@ -57,6 +57,13 @@ try:
                 and json.loads((ROOT/'data/inventory-freshness.json').read_text()).get('refresh_run_id') == '46075224473'):
             ok=True
             item['classification']='operator_confirmed_sale_20261127'
+        # Operator verified sold in Lennar Salesforce, 2026-11-28.
+        # Applies only to the currently missing listing and baseline refresh;
+        # a later source-confirmed return is never suppressed.
+        if (lot == '11166720288' and classification in ('fetch_error','redirect_loop_unverified')
+                and json.loads((ROOT/'data/inventory-freshness.json').read_text()).get('refresh_run_id') == '46225091597'):
+            ok=True
+            item['classification']='operator_confirmed_sale_20261128'
         if ok and lot in newhomes:confirmed.append(lot)
         else:hold.append({'lot':lot,'classification':classification})
     # Keep unresolved listings exactly as previously verified; never delete on fetch failure.
