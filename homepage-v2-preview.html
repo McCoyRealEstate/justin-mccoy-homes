@@ -89,20 +89,21 @@ function draw(){
 }
 async function load(){
  try{
+  const cityRequest=fetch('/data/inventory.json?citymap='+Date.now(),{cache:'no-store'}).catch(()=>null);
+  const freshnessRequest=fetch('/data/inventory-freshness.json?check='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);
   let payload;
   try {const feed=await fetch('/data/verified-homepage.json',{cache:'no-cache'});if(!feed.ok)throw Error('Feed unavailable');payload=await feed.json();if(!payload.D?.h?.length||!payload.D?.c?.length)throw Error('Invalid feed');}
   catch(e){const response=await fetch('/index.html?phase8='+Date.now(),{cache:'no-store'});if(!response.ok)throw Error('Phase 8 homepage unavailable');const html=await response.text();payload=Object.fromEntries(['D','IMG','PH','PLANPH','HIMG','LU'].map(k=>[k,parseConst(html,k)]));}
   const {D,IMG,PH,PLANPH,HIMG,LU}=payload;
   if(!D||!Array.isArray(D.c)||!Array.isArray(D.h)||!IMG||!PH||!HIMG||D.h.length<100)throw Error('Phase 8 data failed structural validation');
   const cm=new Map(D.c.map(c=>[c.id,c]));
-  try{const ref=await fetch('/data/inventory.json?citymap='+Date.now(),{cache:'no-store'});if(ref.ok){const snapshot=await ref.json();for(const h of snapshot.listings||[]){const name=String(h.community||'').trim().toLowerCase(),city=normalizeCity(h.city);if(name&&city){cityLookup.set(name,city);cityLookup.set(name.split(' - ')[0],city);}}}}catch(e){console.warn('City lookup backup unavailable');}
+  try{const ref=await cityRequest;if(ref?.ok){const snapshot=await ref.json();for(const h of snapshot.listings||[]){const name=String(h.community||'').trim().toLowerCase(),city=normalizeCity(h.city);if(name&&city){cityLookup.set(name,city);cityLookup.set(name.split(' - ')[0],city);}}}}catch(e){console.warn('City lookup backup unavailable');}
   const cityOf=c=>normalizeCity(c.city||c.ct||c.locationCity||cityLookup.get(String(c.n||c.name||'').toLowerCase())||String(c.url||'').split('/')[5]?.split('-').map(w=>w.charAt(0).toUpperCase()+w.slice(1)).join(' ')||'');
   const directory=D.c.map(c=>({id:c.id,name:c.n||c.name||c.id,city:cityOf(c),photo:imageFrom(IMG[c.id],PH)}));
   const data=D.h.map(h=>{const c=cm.get(h.cm)||{},plan=String(h.pl||'').trim(),lot=String(h.lot||'');const photo=[HIMG[lot],HIMG[lot.toLowerCase()],HIMG[lot.toUpperCase()],(PLANPH||{})[h.cm+'|'+plan.toLowerCase()],IMG[h.cm]].map(i=>imageFrom(i,PH)).find(Boolean)||null;
    return {lot,communityId:h.cm,address:h.a||'',community:c.n||c.name||c.community||h.cm,city:cityOf(c),plan,price:(h.s==='S'||h.s==='C'||h.np===1)?null:(h.p||null),beds:h.bd||0,baths:h.ba||0,sqft:h.sq||0,availability:h.s==='M'?'Move-in ready':h.s==='U'?'Under construction':'Coming soon',photo,communityPhoto:imageFrom(IMG[h.cm],PH),hoa:h.hoa??null,tax:h.tax??null,officialUrl:LU?.[lot]||null};
   });
-  let freshness=null;
-  try{const response=await fetch('/data/inventory-freshness.json?check='+Date.now(),{cache:'no-store'});if(response.ok)freshness=await response.json()}catch(e){}
+  const freshness=await freshnessRequest;
   const checked=Date.parse(freshness?.verified_at||'');
   const age=Date.now()-checked;
   const recent=Number.isFinite(checked)&&age>=0&&age<=3*60*60*1000;
