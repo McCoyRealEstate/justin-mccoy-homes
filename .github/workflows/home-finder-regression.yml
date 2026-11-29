@@ -18,3 +18,30 @@ jobs:
       - run: npm install --no-save playwright
       - run: npx playwright install --with-deps chromium
       - run: node tests/home-finder-browser.cjs
+      - name: Validate generated finder against repository inventory
+        run: |
+          mkdir -p /tmp/finder-build/data
+          cp homepage-v2-preview.html /tmp/finder-build/index.html
+          cp -r areas /tmp/finder-build/
+          cp -r communities /tmp/finder-build/
+          python generate_city_experience.py /tmp/finder-build data/inventory.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path('/tmp/finder-build')
+          home=(p/'index.html').read_text()
+          finder=(p/'home-finder/index.html').read_text()
+          assert home.count('class="hf-entry"')==1
+          assert home.index('id="filters"')<home.index('class="hf-entry"')<home.index('id="homes-heading"')
+          assert home.count('id="filters"')==1
+          assert 'id="finder-form"' not in home
+          assert 'id="finder-form"' in finder
+          assert '/home-finder-engine.js' in finder and '/home-finder.js' in finder
+          assert (p/'home-finder-engine.js').is_file() and (p/'home-finder.js').is_file()
+          feed=json.loads(Path('data/inventory.json').read_text())
+          actual=json.loads((p/'home-finder/inventory.json').read_text())
+          assert actual and len(actual)==len(feed['homes'])
+          assert len({h['lot'] for h in actual})==len(actual)
+          assert {h['lot'] for h in actual}=={h['lot'] for h in feed['homes']}
+          print('Generated finder validated:',len(actual),'homes')
+          PY
