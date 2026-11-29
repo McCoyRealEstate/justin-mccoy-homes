@@ -12,6 +12,7 @@ def run(old,new,missing,classification,runid):
     with tempfile.TemporaryDirectory() as tmp:
         p=Path(tmp); out=p/'lennar_preview';out.mkdir();(p/'data').mkdir()
         shutil.copy(SCRIPT,p/SCRIPT.name)
+        shutil.copy(SCRIPT.with_name('community_lifecycle.py'),p/'community_lifecycle.py')
         baseline=html(old)
         (p/'index.html').write_text(baseline)
         (out/'index-normalized-unpublished.html').write_text(html(new))
