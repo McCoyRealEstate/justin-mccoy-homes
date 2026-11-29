@@ -248,6 +248,8 @@ jobs:
           python enhance_search_schema.py /tmp/site
           python enhance_community_schema.py /tmp/site /tmp/jus3d-community-inventory.json
           python enhance_local_schema.py /tmp/site /tmp/jus3d-community-inventory.json
+          python -m unittest discover -s tests -p test_crawl_links.py
+          python audit_crawl_links.py /tmp/site
           python - <<'PY'
           import json,re
           from pathlib import Path
