@@ -30,5 +30,6 @@ indexurl='https://jus3d.com/areas/'
 body='<h1>Central Florida New Construction</h1><a class="button" href="/">Search all homes</a><h2>Explore by city</h2>'+''.join('<article><h3><a href="/areas/'+slug+'.html">'+esc(display)+', FL</a></h3></article>' for display,slug,_ in links)
 (out/'index.html').write_text(page('Central Florida New Construction Communities | Justin McCoy | Lennar Orlando','Explore new construction communities by city in Central Florida with Justin McCoy.',indexurl,body),encoding='utf-8')
 urls=['https://jus3d.com/',indexurl]+[x[2] for x in links]
+urls=list(dict.fromkeys(urls+['https://jus3d.com/areas/'+f.name for f in sorted(out.glob('*.html')) if f.name!='index.html']))
 (ROOT/'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+''.join('  <url><loc>'+esc(u)+'</loc></url>\n' for u in urls)+'</urlset>\n',encoding='utf-8')
 print('Generated',len(links),'city pages and sitemap')
