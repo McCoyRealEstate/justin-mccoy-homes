@@ -44,6 +44,16 @@ class CommunityLifecycleTests(unittest.TestCase):
             self.assertFalse(verified_removed_listing(
                 {"classification":classification},"hidden-ridge",absent))
 
+    def test_redirect_loop_cannot_be_treated_as_a_confirmed_sale(self):
+        # Lennar may repeatedly redirect between a home and its floor plan.
+        # Only independent affirmative evidence can update its status.
+        item={"classification":"redirect_loop_unverified",
+              "error":"Exceeded 30 redirects.","fallback_http_status":200,
+              "fallback_community_verified":True,"fallback_matching_homesites":0}
+        self.assertFalse(verified_removed_listing(item,"waterlin",{"waterlin":True}))
+        self.assertFalse(verified_removed_listing(
+            {**item,"fallback_matching_homesites":1},"waterlin",{}))
+
     def test_explicit_sold_status_must_be_verified_and_not_active(self):
         sold={"classification":"listing_explicitly_sold","http_status":200,
               "matching_homesite_objects":1,"statuses":["SOLD_OUT"]}

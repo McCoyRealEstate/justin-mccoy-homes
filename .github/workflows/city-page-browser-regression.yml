@@ -11,6 +11,8 @@ on:
       - 'generate_community_pages.py'
       - 'prepare_city_inventory.py'
       - 'community_lifecycle.py'
+      - 'tests/multilingual-browser-regression.mjs'
+      - 'assets/jm-language.js'
 permissions:
   contents: read
 jobs:
@@ -50,6 +52,7 @@ jobs:
             {'id':'meadow-pointe','n':'Meadow Pointe','city':'Groveland'},
             {'id':'hidden-ridge','n':'Hidden Ridge','city':'Groveland'},
             {'id':'villa-mar','n':'Villa Mar','city':'Winter Haven'},
+            {'id':'sold-out-fixture','n':'Sold Out Fixture','city':'Groveland'},
             {'id':'bridgewalk','n':'Bridgewalk','city':'St. Cloud'},
             {'id':'waterlin','n':'Waterlin','city':'St. Cloud'},
             {'id':'crosswinds','n':'Crosswinds','city':'Haines City'},
@@ -58,7 +61,9 @@ jobs:
           for i in range(108):
               cm=['meadow-pointe','hidden-ridge','bridgewalk','waterlin','crosswinds'][i%5]
               homes.append({'lot':str(300000+i),'cm':cm,'pl':'Example','a':str(i+1)+' Test Lane','p':400000+i*100,'bd':4,'ba':3,'sq':2175,'s':'M' if i%4 else 'U'})
-          # Villa Mar has zero verified homes. A Coming Soon listing would keep it active.
+          # Villa Mar has a verified Coming Soon home, so it MUST remain active.
+          # This synthetic home is only used by the isolated browser fixture.
+          homes.append({'lot':'99001','cm':'villa-mar','pl':'Example','a':'Coming Soon Road','p':0,'bd':4,'ba':2,'sq':2000,'s':'C','np':1})
           payload={'D':{'c':directory,'h':homes},'IMG':{},'PH':[],'PLANPH':{},'HIMG':{},'LU':{}}
           (root/'data'/'verified-homepage.json').write_text(json.dumps(payload))
           community_data={'communities':[{'id':c['id'],'community':c['n'],'city':c['city']} for c in directory],
@@ -81,3 +86,4 @@ jobs:
           python -m http.server 8765 --directory /tmp/jus3d-city-test >/tmp/jus3d-city-http.log 2>&1 &
           echo $! >/tmp/jus3d-city-http.pid
           node tests/city-page-browser-regression.mjs
+          node tests/multilingual-browser-regression.mjs

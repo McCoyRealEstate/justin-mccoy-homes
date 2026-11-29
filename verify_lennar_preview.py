@@ -48,9 +48,51 @@ def verify_lennar_listing(lot,url):
             item["classification"]="lot_present_but_redirected"
         else:
             item["classification"]="lot_not_in_page_data"
+    except requests.exceptions.TooManyRedirects as exc:
+        # Lennar occasionally loops between a lot URL and its floor-plan route.
+        # Treat a redirect loop as unknown, never as proof of a sale.
+        item["classification"]="redirect_loop_unverified"
+        item["error"]=str(exc)[:180]
     except Exception as exc:
         item["classification"]="fetch_error"
         item["error"]=str(exc)[:180]
+    return item
+
+def audit_redirect_loop_community(item,lot,community):
+    """Use the canonical official community page as independent positive evidence.
+
+    A missing lot on that page does NOT establish a sale: we keep the
+    previously verified home until a separate listing check confirms it.
+    """
+    if item.get("classification")!="redirect_loop_unverified" or not community or not community.get("url"):
+        return item
+    target=urljoin(BASE,community["url"])
+    item["fallback_community_url"]=target
+    try:
+        r=s.get(target,timeout=35,allow_redirects=True)
+        item["fallback_http_status"]=r.status_code
+        item["fallback_final_url"]=r.url
+        if r.status_code!=200 or canonical(r.url)!=canonical(target):
+            return item
+        st=parse_source_state(r.text)
+        # The root community page often contains collection-level CommunityType
+        # objects rather than a root-level record. Accept only collection URLs
+        # strictly below the known official community path.
+        prefix=canonical(target)+"/"
+        verified=any((canonical(o.get("url") or "")==canonical(target)
+                      or canonical(o.get("url") or "").startswith(prefix))
+                     for o in objects(st,"CommunityType"))
+        item["fallback_community_verified"]=verified
+        if not verified:
+            return item
+        matches=[h for h in objects(st,"HomesiteType") if str(h.get("lotid") or "").lower()==lot]
+        item["fallback_matching_homesites"]=len(matches)
+        item["fallback_statuses"]=sorted({str(h.get("status")) for h in matches})
+        if matches and all(h.get("status") in ("MOVE_IN_READY","UNDER_CONSTRUCTION","COMING_SOON") for h in matches):
+            item["classification"]="present_on_community_page"
+        # If not positively present, retain the home and flag for human review.
+    except Exception as exc:
+        item["fallback_error"]=str(exc)[:180]
     return item
 
 try:
@@ -69,6 +111,10 @@ try:
             continue
         if lot in lu:
             item=verify_lennar_listing(lot,lu[lot])
+            if item.get("classification")=="redirect_loop_unverified":
+                home=bylot[lot]
+                community=next((x for x in data["c"] if x["id"]==home["cm"]),None)
+                item=audit_redirect_loop_community(item,lot,community)
         else:
             # A Coming Soon home may have no published direct listing URL.
             # Check its OWN community page instead of treating it as an importer failure.
