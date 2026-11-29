@@ -1,11 +1,12 @@
 name: SEO Metadata Audit (Read Only)
 on:
   workflow_dispatch:
+  pull_request:
+    paths: ['seo-audit.py', '.github/workflows/seo-metadata-audit.yml', 'areas/**', 'communities/**', 'index.html', 'sitemap.xml', 'robots.txt']
   push:
     branches: [main]
-    paths:
-      - seo-audit.py
-      - .github/workflows/seo-metadata-audit.yml
+  schedule:
+    - cron: '35 12 * * *'
 permissions:
   contents: read
 jobs:
@@ -13,5 +14,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - name: Inspect current homepage SEO metadata
+      - name: Inspect sitemap-wide SEO metadata
         run: python seo-audit.py
+      - uses: actions/upload-artifact@v6
+        with:
+          name: seo-sitewide-report
+          path: seo-sitewide-report.json
