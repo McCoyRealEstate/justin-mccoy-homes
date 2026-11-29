@@ -58,8 +58,7 @@ jobs:
           for i in range(108):
               cm=['meadow-pointe','hidden-ridge','bridgewalk','waterlin','crosswinds'][i%5]
               homes.append({'lot':str(300000+i),'cm':cm,'pl':'Example','a':str(i+1)+' Test Lane','p':400000+i*100,'bd':4,'ba':3,'sq':2175,'s':'M' if i%4 else 'U'})
-          # Villa Mar is in the official directory but has zero available homes.
-          homes.append({'lot':'99001','cm':'villa-mar','pl':'Example','a':'Coming Soon Road','p':0,'bd':4,'ba':2,'sq':2000,'s':'C','np':1})
+          # Villa Mar has zero verified homes. A Coming Soon listing would keep it active.
           payload={'D':{'c':directory,'h':homes},'IMG':{},'PH':[],'PLANPH':{},'HIMG':{},'LU':{}}
           (root/'data'/'verified-homepage.json').write_text(json.dumps(payload))
           community_data={'communities':[{'id':c['id'],'community':c['n'],'city':c['city']} for c in directory],
