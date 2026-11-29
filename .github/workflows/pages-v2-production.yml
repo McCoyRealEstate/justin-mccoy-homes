@@ -342,6 +342,8 @@ jobs:
               for p in (root/folder).glob('*.html'):
                   soup=BeautifulSoup(p.read_text(),'html.parser')
                   if not soup.body: continue
+                  # City search pages already render their own inventory count and freshness.
+                  if soup.select_one('#inventory-checked'): continue
                   script=soup.new_tag('script',src='/assets/inventory-freshness.js',defer=True)
                   soup.body.append(script)
                   p.write_text(str(soup))
