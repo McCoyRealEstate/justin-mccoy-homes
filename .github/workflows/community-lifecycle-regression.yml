@@ -50,7 +50,7 @@ jobs:
           const directory=[villa,active];
           const ready=home('active','Move-in ready');
           assert.deepEqual(group([ready],{directory}).map(g=>g.id),['active']);
-          assert.deepEqual(group([ready,home('villa-mar','Coming soon')],{directory}).map(g=>g.id),['active']);
+          assert.deepEqual(group([ready,home('villa-mar','Coming soon')],{directory}).map(g=>g.id),['active','villa-mar']);
           assert.deepEqual(group([ready,home('villa-mar','Under construction')],{directory:[active]}).map(g=>g.id),['active']);
           assert.equal(group([ready,home('villa-mar','Under construction')],{directory}).length,2);
           assert.equal(group([home('villa-mar','Confirm availability')],{directory}).length,0);
