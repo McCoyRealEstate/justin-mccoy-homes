@@ -1,14 +1,9 @@
 {
-  "verified_at": "2026-11-29T04:31:05.138698+00:00",
-  "source_sha256": "422ec43cb05185af440a2e6d2236250864bf008cdd921b923c5b95951fbb61a1",
-  "refresh_run_id": "46225091597",
-  "homes": 131,
+  "verified_at": "2026-11-29T04:39:57.732010+00:00",
+  "source_sha256": "57d201be1e7be9fe30ce78892da9756a62c1582a55bade812a875217ab9507bf",
+  "refresh_run_id": "46225757663",
+  "homes": 130,
   "communities": 26,
-  "held_removals": [
-    {
-      "lot": "11166720288",
-      "classification": "redirect_loop_unverified"
-    }
-  ],
-  "verification_status": "partial"
+  "held_removals": [],
+  "verification_status": "complete"
 }
