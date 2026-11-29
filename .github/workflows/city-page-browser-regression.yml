@@ -2,7 +2,7 @@ name: City page browser regression
 on:
   workflow_dispatch:
   push:
-    branches: [main, 'maintenance/community-reporting-20261127']
+    branches: [main, 'maintenance/community-reporting-20261127', 'seo/dynamic-city-coverage']
     paths:
       - 'tests/city-page-browser-regression.mjs'
       - '.github/workflows/city-page-browser-regression.yml'
@@ -76,11 +76,11 @@ jobs:
           (root/'data'/'inventory-freshness.json').write_text(json.dumps({'verified_at':'2026-11-27T12:00:00Z','verification_status':'complete','held_removals':[]}))
           (root/'sitemap.xml').write_text('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"/>')
           PY
-          python generate_city_experience.py /tmp/jus3d-city-test
           # Community generator resolves its output relative to its own script.
           cp generate_community_pages.py /tmp/jus3d-city-test/generate_community_pages.py
           cp community_lifecycle.py /tmp/jus3d-city-test/community_lifecycle.py
           (cd /tmp/jus3d-city-test && python generate_community_pages.py data/inventory.json)
+          python generate_city_experience.py /tmp/jus3d-city-test
       - name: Browser-test desktop and mobile city pages
         run: |
           python -m http.server 8765 --directory /tmp/jus3d-city-test >/tmp/jus3d-city-http.log 2>&1 &

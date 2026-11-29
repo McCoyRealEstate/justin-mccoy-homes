@@ -255,9 +255,26 @@ jobs:
               k=re.sub(r'[^a-z0-9]','',str(value).lower())
               return 'stcloud' if k=='saintcloud' else k
           total=0
-          for slug in ('groveland','clermont','minneola','st-cloud','davenport','haines-city','kissimmee','eustis'):
+          from xml.etree import ElementTree as ET
+          from urllib.parse import urlsplit,unquote
+          urls=[e.text for e in ET.parse(root/'sitemap.xml').findall('.//{*}loc')]
+          assert len(urls)==len(set(urls))
+          for url in urls:
+              parsed=urlsplit(url)
+              assert parsed.scheme=='https' and parsed.netloc=='jus3d.com' and not parsed.query and not parsed.fragment, url
+              assert not any(x in ('.','..') for x in unquote(parsed.path).split('/')),url
+              rel=parsed.path.lstrip('/')
+              target=root/(rel+'index.html' if not rel or rel.endswith('/') else rel)
+              assert target.is_file(),url
+              doc=BeautifulSoup(target.read_text(),'html.parser')
+              assert [m.get('href') for m in doc.select('link[rel="canonical"]')]==[url],url
+              assert not any('noindex' in m.get('content','').lower() for m in doc.select('meta[name="robots"]')),url
+          slugs={re.sub(r'[^a-z0-9]+','-',c['city'].lower()).strip('-') for c in directory}
+          slugs={'st-cloud' if x=='saint-cloud' else x for x in slugs}
+          for slug in sorted(slugs):
               page=root/'areas'/(slug+'.html')
-              if not page.exists(): continue
+              assert page.is_file(),page
+              assert 'https://jus3d.com/areas/'+slug+'.html' in urls,slug
               expected={'/communities/'+c['id']+'.html' for c in directory if key(c['city'])==key(slug)}
               soup=BeautifulSoup(page.read_text(),'html.parser')
               actual={a['href'] for a in soup.select('#city-community-seo a[href]')}
