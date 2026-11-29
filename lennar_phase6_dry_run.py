@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Phase 6: read-only publish candidate. Never edits index.html or commits."""
 import copy, datetime, hashlib, json, re, sys
+from community_lifecycle import verified_removed_listing
 from pathlib import Path
 ROOT=Path(__file__).resolve().parent
 OUT=ROOT/'lennar_preview'; OUT.mkdir(exist_ok=True)
@@ -43,16 +44,13 @@ try:
     listings={str(x['lot']).lower():x for x in p5['listings']}
     if absent!=set(listings):raise ValueError('Missing homes were not all verified')
     if len(absent)>15:raise ValueError('Safety limit exceeded: more than 15 removals')
-    allowed={'lot_not_in_page_data','absent_from_community_page'}
+    source_absent={cid:True for cid in p4.get("community_source_absent",[])}
     confirmed=[];hold=[]
     for lot in sorted(absent):
         item=listings[lot]
         classification=item.get('classification')
-        if classification=='lot_not_in_page_data':
-            ok=(item.get('http_status')==200 and item.get('redirected') is True and item.get('matching_homesite_objects')==0 and item.get('final_path_matches_lot') is False)
-        elif classification=='absent_from_community_page':
-            ok=(item.get('http_status')==200 and item.get('matching_homesite_objects')==0 and item.get('direct_listing_available') is False)
-        else:ok=False
+        cid=oldhomes[lot]['cm']
+        ok=verified_removed_listing(item,cid,source_absent)
         # Operator-confirmed sales apply only to the existing missing listing.
         # A newly sourced listing is never suppressed by historical sale evidence.
         if (lot in {'11166720149','11167720276'} and classification == 'fetch_error'
