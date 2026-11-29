@@ -59,7 +59,7 @@ for url in dict.fromkeys(urls):
         issues.append("Missing page: "+url)
         continue
     html=path.read_text(encoding="utf-8")
-    head=re.search(r"<head\\b[^>]*>.*?</head\\s*>",html,re.I|re.S)
+    head=re.search(r"<head\b[^>]*>.*?</head\s*>",html,re.I|re.S)
     if not head:
         issues.append("Missing head: "+url)
         continue
@@ -72,8 +72,8 @@ for url in dict.fromkeys(urls):
     if not title: issues.append("Missing title: "+url)
     if len(desc)!=1 or not desc[0]: issues.append("Missing or duplicate description: "+url)
     if canon!=[url]: issues.append("Canonical mismatch: "+url+" "+str(canon))
-    if any("noindex" in v or re.search(r"\\bnone\\b",v) for v in robots): issues.append("Indexing blocked: "+url)
-    for block in re.findall(r'<script\\b[^>]*type=["\\\']application/ld\\+json["\\\'][^>]*>(.*?)</script\\s*>',head.group(),re.I|re.S):
+    if any("noindex" in v or re.search(r"\bnone\b",v) for v in robots): issues.append("Indexing blocked: "+url)
+    for block in re.findall(r'<script\b[^>]*type=["\\']application/ld\+json["\\'][^>]*>(.*?)</script\s*>',head.group(),re.I|re.S):
         try: json.loads(block)
         except ValueError: issues.append("Invalid JSON-LD: "+url)
     if title: titles[title].append(url)
@@ -85,3 +85,6 @@ for label,values in (("title",titles),("description",descriptions)):
 audit={"sitemap_urls":len(urls),"pages_audited":len(pages),"issues":issues,"pages":pages}
 print(json.dumps(audit,indent=2))
 Path("seo-sitewide-report.json").write_text(json.dumps(audit,indent=2))
+
+if not urls or len(pages)!=len(set(urls)):
+    raise SystemExit("Incomplete sitemap audit: inspect report before merging")
