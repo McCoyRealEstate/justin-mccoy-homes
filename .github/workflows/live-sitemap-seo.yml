@@ -1,0 +1,35 @@
+name: Live sitemap SEO audit
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '35 13 * * *'
+  workflow_run:
+    workflows: ["Publish standalone Homepage V2"]
+    types: [completed]
+  pull_request:
+    paths:
+      - audit_live_sitemap.py
+      - tests/test_live_sitemap.py
+      - .github/workflows/live-sitemap-seo.yml
+permissions:
+  contents: read
+jobs:
+  audit:
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install requests beautifulsoup4
+      - run: python -m unittest discover -s tests -p test_live_sitemap.py -v
+      - name: Audit published sitemap
+        if: github.event_name != 'pull_request'
+        run: python audit_live_sitemap.py live-sitemap-report.json
+      - uses: actions/upload-artifact@v4
+        if: always() && github.event_name != 'pull_request'
+        with:
+          name: live-sitemap-report
+          path: live-sitemap-report.json
+          if-no-files-found: warn
