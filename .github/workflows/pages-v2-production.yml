@@ -419,6 +419,8 @@ jobs:
           body .hero p{margin-block:8px 0!important;line-height:1.5}
           body .section{padding-block:var(--jm-section-space)}
           body main:not(dialog main),body .content{padding-top:var(--jm-content-space)}
+          /* Browse shell starts with its own padded hero; do not add a second top gutter. */
+          body main#main-content{padding-top:0!important;margin-top:0!important}
           body .section-head{margin-bottom:16px}
           @media(max-width:620px){:root{--jm-hero-space:24px;--jm-section-space:28px;--jm-content-space:16px}body .hero h1{margin-block:10px!important}}
           """
