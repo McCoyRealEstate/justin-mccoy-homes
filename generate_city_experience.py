@@ -26,8 +26,10 @@ if (Path(__file__).resolve().parent/'home-finder-body.html').exists():
     finder_footer=re.search(r'<footer class="footer">.*?</footer>',base,re.S).group()
     finder_body=(Path(__file__).resolve().parent/'home-finder-body.html').read_text()
     (finder/'index.html').write_text(finder_head+'<body>'+finder_header+finder_body+finder_footer+'<script defer src="/home-finder.js"></script></body></html>')
-    cta='<div class="wrap" style="margin-block:16px"><a href="/home-finder/" class="pill" style="display:block;text-align:center">Intelligent Home Finder →</a></div>'
-    base=base.replace('<section class="section" id="homes">',cta+'<section class="section" id="homes">',1)
+    cta='<div class="hf-entry" style="text-align:center;margin:8px 0"><a href="/home-finder/" style="display:inline-flex;align-items:center;min-height:44px;gap:8px;color:#102d49;font-size:14px;font-weight:700"><span aria-hidden="true" style="color:#80602c">✦</span> Intelligent Home Finder <span aria-hidden="true">→</span></a></div>'
+    anchor='<div class="section-head browse-results-heading" id="homes-heading">'
+    assert base.count(anchor)==1,'Missing finder placement anchor'
+    base=base.replace(anchor,cta+anchor,1)
     (p/'home-finder.js').write_text((Path(__file__).resolve().parent/'home-finder.js').read_text())
 # Update the existing Search by City navigation without changing its layout.
 nav_pattern=r'(<nav aria-label="New homes by city" class="city-links">).*?(</nav>)'
