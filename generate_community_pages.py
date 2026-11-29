@@ -7,6 +7,7 @@ from pathlib import Path
 from html import escape
 from urllib.parse import quote
 from xml.etree import ElementTree as ET
+from community_lifecycle import community_layout, ACTIVE_AVAILABILITY
 ROOT=Path(__file__).resolve().parent
 data=json.loads(Path(sys.argv[1]).read_text() if len(sys.argv)>1 else (ROOT/'data/inventory.json').read_text())
 targets=[
@@ -61,10 +62,15 @@ for name,city,slug in targets:
         home_cards+='<article class="home-card" data-homesite="'+esc(r.get('lot',''))+'">'+photo_markup+status_markup+photo_credit+'<div class="home-card-top"><span>'+esc(str(r.get('community','')).split(' - ')[-1])+'</span><strong>'+price+'</strong></div><h3>'+esc(plan)+'</h3>'+homesite_markup+'<p class="home-address">'+esc(r.get('address','Address on request'))+', '+esc(city)+', FL</p><p class="home-specs card-spec-icons"><span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 18V8 M21 18v-6H3 M3 15h18 M7 12V8h5v4 M12 12V8h6v4"/></svg>'+esc(r.get('beds','—'))+' Beds</span><span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 12h18v3a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5z M6 12V5a2 2 0 0 1 4 0 M7 20v2 M17 20v2"/></svg>'+esc(r.get('baths','—'))+' Baths</span><span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 7l4-4 14 14-4 4z M8 8l2-2 M12 12l2-2 M16 16l2-2"/></svg>'+sqft+' Sq Ft</span></p><a class="property-details-cta" href="'+esc(inquiry)+'">Property Details →</a></article>'
     filter_ui='<div class="inventory-controls community-search jm-search-panel"><label class="community-search-query">Search<input id="filter-query" type="search" placeholder="Floor plan, address or homesite"></label><label>Floor Plan<select id="filter-plan"><option value="">All Floor Plans</option></select></label><label>Availability<select id="filter-status"><option value="">All Statuses</option><option value="ready">Move-In Ready</option><option value="upcoming">Under Construction</option></select></label><label>Max Price<select id="filter-price"><option value="">Any Price</option><option value="400000">Up To $400,000</option><option value="450000">Up To $450,000</option><option value="500000">Up To $500,000</option><option value="600000">Up To $600,000</option><option value="750000">Up To $750,000</option><option value="1000000">Up To $1,000,000</option></select></label><button type="button" id="community-view-homes">View Homes</button></div><p class="inventory-count" id="inventory-count" aria-live="polite"></p>'
     home_section='<section class="inventory-section"><h2>Available Homes</h2>'+filter_ui+'<div class="home-grid">'+home_cards+'</div></section>'
-    if not any(h.get('availability') in ('Move-in ready','Under construction') for h in homes):
-        counts={c['id']:sum(h.get('community_id')==c['id'] and h.get('availability') in ('Move-in ready','Under construction') for h in data.get('homes',[])) for c in directory}
+    is_sold_out=community_layout(homes)=='still_interested'
+    if is_sold_out:
+        title='Still Interested in '+name+'? | Nearby Lennar Communities'
+        desc='Explore nearby available Lennar communities if '+name+' in '+city+' has no currently verified homes. Contact Justin McCoy about future availability.'
+        counts={c['id']:sum(h.get('community_id')==c['id'] and h.get('availability') in ACTIVE_AVAILABILITY for h in data.get('homes',[])) for c in directory}
         alternatives=sorted((c for c in directory if c['id']!=slug and counts[c['id']]>0),key=lambda c:(proximity(city,c['city']),-counts[c['id']],c['community']))[:3]
-        home_section='<section class="inventory-section"><h2>Still interested in '+esc(name)+'?</h2><p>There are currently no homes listed in this community. Contact me for future availability, or explore nearby Lennar communities.</p><p><a class="button" href="mailto:Justin.McCoy@Lennar.com?subject='+quote('Future availability - '+name)+'">Inquire About Future Availability</a></p></section><section class="content"><h2>Explore Nearby Communities</h2><div class="cards community-directory">'+''.join('<article><h3><a href="/communities/'+esc(c['id'])+'.html">'+esc(c['community'])+'</a></h3><p>'+esc(c['city'])+' · '+str(counts[c['id']])+' available homes</p></article>' for c in alternatives)+'</div></section>'
+        body=body.replace('<h1>'+esc(name)+'</h1>','<h1>Still interested in '+esc(name)+'?</h1>',1)
+        body=body.replace('<a class="button alt" href="/">View Available Homes →</a>','<a class="button alt" href="/communities/">Explore Nearby Communities →</a>',1)
+        home_section='<section class="inventory-section"><h2>Explore your next community</h2><p>There are currently no homes listed in this community. Contact me for future availability, or explore nearby Lennar communities.</p><p><a class="button" href="mailto:Justin.McCoy@Lennar.com?subject='+quote('Future availability - '+name)+'">Inquire About Future Availability</a></p></section><section class="content"><h2>Explore Nearby Communities</h2><div class="cards community-directory">'+''.join('<article><h3><a href="/communities/'+esc(c['id'])+'.html">'+esc(c['community'])+'</a></h3><p>'+esc(c['city'])+' · '+str(counts[c['id']])+' available homes</p></article>' for c in alternatives)+'</div></section>'
     if monument:
         body=body.replace('<section class="hero community-title">','<section class="hero community-title community-photo-hero"><img class="community-hero-image" src="'+esc(monument)+'" alt="'+esc(name)+' community entrance" decoding="async" fetchpriority="high">',1)
     home_section=home_section.replace('class="inventory-section"','class="inventory-section" id="available-homes"',1)
@@ -93,7 +99,7 @@ for name,city,slug in targets:
     assert n==1, 'Legacy community closing section not found: '+slug
     body+='<style>.local-search{padding-top:28px;padding-bottom:28px;border-top:1px solid #dedbd3}.local-search h2{margin:0 0 24px}.city-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.city-links a{display:flex;align-items:center;min-height:44px;padding:12px;border:1px solid #d8d4cb;border-radius:3px;background:#fff;color:#10263d;font-weight:600;text-decoration:none;overflow-wrap:anywhere}@media(min-width:900px){.city-links{grid-template-columns:repeat(4,minmax(0,1fr))}}</style>'
     (out/(slug+'.html')).write_text(render(title,desc,url,body),encoding='utf-8')
-    if any(h.get('availability') in ('Move-in ready','Under construction') for h in homes):
+    if not is_sold_out:
         links.append((name,city,slug,url))
 # Persist the last verified directory so removed communities retain useful landing pages.
 registry_path=ROOT/'data/community-seo-registry.json'
