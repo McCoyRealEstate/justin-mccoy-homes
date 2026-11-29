@@ -1,0 +1,69 @@
+name: Intelligent Home Finder regression
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tests/home-finder-engine.cjs
+      - run: node --check home-finder.js
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/home-finder-browser.cjs
+      - name: Validate generated finder against repository inventory
+        run: |
+          mkdir -p /tmp/finder-build/data
+          cp homepage-v2-preview.html /tmp/finder-build/index.html
+          cp -r areas /tmp/finder-build/
+          cp -r communities /tmp/finder-build/
+          python prepare_city_inventory.py index.html /tmp/finder-snapshot.json
+          python generate_city_experience.py /tmp/finder-build /tmp/finder-snapshot.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path('/tmp/finder-build')
+          home=(p/'index.html').read_text()
+          finder=(p/'home-finder/index.html').read_text()
+          assert home.count('class="hf-entry"')==1
+          assert home.index('id="filters"')<home.index('class="hf-entry"')<home.index('id="homes-heading"')
+          assert home.count('id="filters"')==1
+          assert 'id="finder-form"' not in home
+          assert 'id="finder-form"' in finder
+          assert '/home-finder-engine.js' in finder and '/home-finder.js' in finder
+          assert (p/'home-finder-engine.js').is_file() and (p/'home-finder.js').is_file()
+          feed=json.loads(Path('/tmp/finder-snapshot.json').read_text())
+          actual=json.loads((p/'home-finder/inventory.json').read_text())
+          assert actual and len(actual)==len(feed['homes'])
+          assert len({h['lot'] for h in actual})==len(actual)
+          assert {h['lot'] for h in actual}=={h['lot'] for h in feed['homes']}
+          print('Generated finder validated:',len(actual),'homes')
+          PY
+      - name: Audit live inventory and ownership coverage
+        run: |
+          node <<'JS'
+          const assert=require('node:assert/strict');
+          const {ownershipFees}=require('./home-finder-engine.js');
+          (async()=>{
+            const get=async path=>{const r=await fetch('https://jus3d.com'+path+'?audit='+Date.now(),{cache:'no-store'});assert.ok(r.ok,path);return r.json()};
+            const [feed,fresh]=await Promise.all([get('/data/verified-homepage.json'),get('/data/inventory-freshness.json')]);
+            assert.ok(['complete','partial'].includes(fresh.verification_status));
+            if(fresh.verification_status==='partial')assert.ok(Array.isArray(fresh.held_removals)&&fresh.held_removals.length&&fresh.held_removals.every(x=>x?.lot));
+            const held=new Set((fresh.held_removals||[]).map(x=>String(x.lot).toLowerCase()));
+            const age=Date.now()-Date.parse(fresh.verified_at);assert.ok(age>=0&&age<=10800000,'Live inventory must be recent');
+            const homes=feed.D.h.filter(h=>['M','U','S','C'].includes(h.s)&&!held.has(String(h.lot).toLowerCase()));
+            assert.ok(homes.length>=100);
+            assert.equal(new Set(homes.map(h=>String(h.lot).toLowerCase())).size,homes.length);
+            const priced=homes.filter(h=>['M','U'].includes(h.s)&&Number.isFinite(h.p)&&h.p>0&&!h.np);
+            const covered=priced.filter(h=>ownershipFees(h)!==null);
+            console.log(JSON.stringify({verified_at:fresh.verified_at,excludedUnresolved:held.size,active:homes.length,priced:priced.length,completeOwnership:covered.length,missingOwnership:priced.length-covered.length}));
+            assert.ok(covered.length>0,'No live listings with complete ownership fees');
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          JS
