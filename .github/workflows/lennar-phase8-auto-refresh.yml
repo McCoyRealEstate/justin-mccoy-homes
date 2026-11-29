@@ -37,11 +37,16 @@ jobs:
         with:
           persist-credentials: true
           fetch-depth: 2
+          ref: ${{ github.ref }}
       - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
       - name: Install dependencies
         run: python -m pip install requests beautifulsoup4 pillow
+      - name: Verify current branch baseline
+        run: |
+          git fetch origin "${GITHUB_REF_NAME}"
+          test "$(git rev-parse HEAD)" = "$(git rev-parse FETCH_HEAD)"
       - name: Preserve original website and baseline hash
         run: |
           mkdir -p lennar_publish
@@ -155,7 +160,10 @@ jobs:
           elif changes.returncode==1:
               subprocess.run(['git','commit','-m','Auto-refresh verified Lennar inventory and city pages'],check=True)
               subprocess.run(['git','fetch','origin','main'],check=True)
-              subprocess.run(['git','rebase','origin/main'],check=True)
+              baseline=subprocess.check_output(['git','rev-parse','HEAD^'],text=True).strip()
+              latest=subprocess.check_output(['git','rev-parse','origin/main'],text=True).strip()
+              if baseline != latest:
+                  raise SystemExit('Production changed during refresh; refusing stale publication. Start a fresh workflow against main.')
               subprocess.run(['git','push','origin','HEAD:main'],check=True)
               print('Published homepage and city pages together from verified candidate')
           else:
