@@ -30,6 +30,11 @@ def verified_removed_listing(item, community_id, source_absent):
     # Some sold-out communities remove the original direct listing entirely.
     # Only a confirmed, explicit 404/410 combined with BOTH official directory
     # absences may retire an individual home; transient 5xx/429/timeouts never do.
+    if kind == "listing_explicitly_sold":
+        return (item.get("http_status") == 200 and item.get("matching_homesite_objects", 0) > 0
+                and bool(item.get("statuses"))
+                and all(str(x).upper() in {"SOLD","SOLD_OUT","CLOSED","DISCONTINUED","UNAVAILABLE"}
+                        for x in item["statuses"]))
     if kind == "http_error" and source_absent.get(community_id, False):
         return item.get("http_status") in (404, 410)
     return False
