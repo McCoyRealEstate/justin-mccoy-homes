@@ -8,11 +8,12 @@ const cities = [
   ['haines-city', 'Haines City', new Set(['crosswinds'])],
   ['clermont', 'Clermont', new Set()],
   ['davenport', 'Davenport', new Set()],
+  ['winter-haven', 'Winter Haven', new Set(['villa-mar'])],
 ];
 
 const browser = await chromium.launch({ headless: true });
 try {
-  for (const viewport of [{width: 1440, height: 900}, {width: 390, height: 844}]) {
+  for (const viewport of [{width: 1920, height: 1080}, {width: 1440, height: 900}, {width: 1024, height: 768}, {width: 768, height: 1024}, {width: 390, height: 844}]) {
     for (const [slug, city, allowed] of cities) {
       const page = await browser.newPage({ viewport });
       const errors = [];
@@ -30,9 +31,9 @@ try {
       assert.deepEqual(actual,allowed,city+' community visibility');
       assert.equal(Number.parseInt(await page.locator('#community-count').innerText()),allowed.size);
       const count=Number.parseInt(await page.locator('#count').innerText());
-      const expected={Groveland:44,'St. Cloud':43,'Haines City':21,Clermont:0,Davenport:0}[city];
-      // All 108 active homes are distributed by community; Villa Mar has no inventory.
-      const counts={Groveland:44,'St. Cloud':43,'Haines City':21,Clermont:0,Davenport:0};
+      const expected={Groveland:44,'St. Cloud':43,'Haines City':21,Clermont:0,Davenport:0,'Winter Haven':1}[city];
+      // Villa Mar has one verified Coming Soon home.
+      const counts={Groveland:44,'St. Cloud':43,'Haines City':21,Clermont:0,Davenport:0,'Winter Haven':1};
       assert.equal(count,counts[city],city+' filtered home count');
       assert.equal(await page.locator('body').evaluate(el=>el.scrollWidth>innerWidth+2),false,city+' horizontal overflow');
       assert.deepEqual(errors,[],city+' page JavaScript errors');
@@ -43,6 +44,18 @@ try {
     await page.goto(origin + '/', {waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>/^\d+ communities$/.test(document.querySelector('#community-count')?.textContent||''));
     assert.equal(await page.locator('#community-count').innerText(),'6 communities');
+    const cityLinks=await page.locator('nav[aria-label="New homes by city"] a[href^="/areas/"]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('href')));
+    assert.equal(new Set(cityLinks).size,cityLinks.length);
+    assert.ok(cityLinks.includes('/areas/winter-haven.html'));
+    for(const href of cityLinks) assert.ok((await page.request.get(origin+href)).ok(),href);
+    assert.equal(await page.locator('body').evaluate(el=>el.scrollWidth>innerWidth+2),false);
+    const sitemap=await (await page.request.get(origin+'/sitemap.xml')).text();
+    assert.ok(sitemap.includes('https://jus3d.com/areas/winter-haven.html'));
+    const styles=await page.locator('.hero').evaluate(el=>getComputedStyle(el).backgroundColor);
+    await page.locator('nav[aria-label="New homes by city"] a[href="/areas/winter-haven.html"]').click();
+    assert.equal(await page.locator('.hero').evaluate(el=>getComputedStyle(el).backgroundColor),styles);
+    await page.goto(origin+'/');
+    await page.waitForFunction(()=>/^\d+ communities$/.test(document.querySelector('#community-count')?.textContent||''));
     assert.equal(await page.locator('#community-results a[href="/communities/villa-mar.html"]').count(),1);
     assert.equal(await page.request.get(origin+'/communities/villa-mar.html').then(r=>r.ok()),true);
     const villa=await browser.newPage({viewport});
