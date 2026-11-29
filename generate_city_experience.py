@@ -12,7 +12,7 @@ cities=city_routes(feed['communities'])
 # Update the existing Search by City navigation without changing its layout.
 nav_pattern=r'(<nav aria-label="New homes by city" class="city-links">).*?(</nav>)'
 city_nav=''.join('<a href="/areas/'+slug+'.html">'+escape(city)+' →</a>' for slug,city in cities.items())
-base,n=re.subn(nav_pattern,lambda m:m[1]+city_nav+'<a href="/communities/">All communities →</a>'+m[2],base,count=1,flags=re.S)
+base,n=re.subn(nav_pattern,lambda m:m[1]+city_nav+'<a href="/communities/">All communities →</a><a href="/areas/">All cities →</a>'+m[2],base,count=1,flags=re.S)
 assert n==1,'Missing homepage city navigation'
 (p/'index.html').write_text(base)
 # Keep historical SEO routes functional without advertising inactive cities.
@@ -111,6 +111,15 @@ for slug,city in cities.items():
             intro+=' Community guides include '+', '.join(active_names)+'.'
         if plans:
             intro+=' Floor plans currently represented in our inventory include '+', '.join(plans[:6])+'.'
+        if local_homes:
+            beds=[h['beds'] for h in local_homes if isinstance(h.get('beds'),(int,float)) and h['beds']>0]
+            sizes=[h['sqft'] for h in local_homes if isinstance(h.get('sqft'),(int,float)) and h['sqft']>0]
+            if beds:
+                lo,hi=min(beds),max(beds)
+                intro+=' Listed floor plans offer '+(str(lo) if lo==hi else str(lo)+' to '+str(hi))+' bedrooms.'
+            if sizes:
+                lo,hi=min(sizes),max(sizes)
+                intro+=' Listed home sizes range from '+format(int(lo),',')+' to '+format(int(hi),',')+' square feet.' if lo!=hi else ' Listed home size is '+format(int(lo),',')+' square feet.'
         intro+=' Review current listings for availability and contact Justin McCoy to compare home features and arrange a tour.'
         section=section.replace('</h2>','</h2><p class="sub">'+escape(intro)+'</p>',1)
         marker='<footer class="footer">'
@@ -144,7 +153,7 @@ def directory_hub(kind):
     target=folder/'index.html'
     canonical='https://jus3d.com/'+kind+'/'
     heading='Explore Our Communities' if community_mode else 'Explore by City'
-    description='Find your next home in Central Florida.' if community_mode else 'Discover Lennar new homes across Central Florida.'
+    description='Explore Lennar communities across Central Florida, compare community locations and browse new homes with Orlando New Home Consultant Justin McCoy.' if community_mode else 'Browse Lennar new construction homes by Central Florida city, compare local communities and floor plans, and arrange a tour with Justin McCoy.'
     title=heading+' | Justin McCoy | Lennar Orlando'
     head=base.split('<body>',1)[0]
     head=re.sub(r'<title>.*?</title>',lambda _: '<title>'+escape(title)+'</title>',head,count=1,flags=re.S)
