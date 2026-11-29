@@ -4,9 +4,16 @@ name: Lennar Phase 8 - Automatic Refresh (Every Hour)
 on:
   workflow_dispatch:
   push:
-    branches: [main, maintenance/source-recovery-20261127, maintenance/community-reporting-20261127]
+    branches: [main, maintenance/source-recovery-20261127, maintenance/community-reporting-20261127, fix/reversible-community-lifecycle-20261129]
     paths:
       - '.github/workflows/lennar-phase8-auto-refresh.yml'
+      - 'community_lifecycle.py'
+      - 'build_lennar_preview.py'
+      - 'verify_lennar_preview.py'
+      - 'lennar_phase6_dry_run.py'
+      - 'prepare_city_inventory.py'
+      - 'generate_community_pages.py'
+      - 'tests/test_community_lifecycle.py'
   schedule:
     - cron: '17 * * * *'
 
@@ -38,6 +45,8 @@ jobs:
           mkdir -p lennar_publish
           cp index.html lennar_publish/index-before-phase8.html
           sha256sum index.html | cut -d' ' -f1 > lennar_publish/baseline.sha256
+      - name: Verify reversible community lifecycle rules
+        run: python -m unittest discover -s tests -p test_community_lifecycle.py -v
       - name: Build and independently verify candidate
         run: |
           python build_lennar_preview.py
