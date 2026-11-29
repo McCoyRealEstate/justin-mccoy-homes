@@ -14,6 +14,7 @@ on:
       - 'prepare_city_inventory.py'
       - 'generate_community_pages.py'
       - 'tests/test_community_lifecycle.py'
+      - 'homepage-v2-preview.html'
   schedule:
     - cron: '17 * * * *'
 
