@@ -2,24 +2,16 @@
 import re,sys,json
 from pathlib import Path
 from html import escape
+from city_directory import city_routes, city_slug
 p=Path(sys.argv[1])
 base=(p/'index.html').read_text()
-cities={'groveland':'Groveland','clermont':'Clermont','minneola':'Minneola','st-cloud':'St. Cloud','davenport':'Davenport','haines-city':'Haines City','kissimmee':'Kissimmee','eustis':'Eustis'}
 snapshot=Path(sys.argv[2]) if len(sys.argv)>2 else p/'data/inventory.json'
 feed=json.loads(snapshot.read_text())
 from xml.etree import ElementTree as ET
-def city_slug(value):
-    k=re.sub(r'[^a-z0-9]+','-',str(value).lower()).strip('-')
-    return 'st-cloud' if k in ('saint-cloud','st-cloud') else k
-# Preserve established URLs and add grounded cities from the verified directory.
-for community in feed['communities']:
-    city=str(community.get('city','')).strip()
-    slug=city_slug(city)
-    if slug and re.fullmatch(r'[a-z0-9]+(?:-[a-z0-9]+)*',slug):
-        cities.setdefault(slug,city)
+cities=city_routes(feed['communities'])
 # Update the existing Search by City navigation without changing its layout.
 nav_pattern=r'(<nav aria-label="New homes by city" class="city-links">).*?(</nav>)'
-city_nav=''.join('<a href="/areas/'+slug+'.html">'+escape(city)+' →</a>' for slug,city in cities.items() if (p/'areas'/f'{slug}.html').exists() or any(city_slug(x.get('city',''))==slug for x in feed['communities']))
+city_nav=''.join('<a href="/areas/'+slug+'.html">'+escape(city)+' →</a>' for slug,city in cities.items())
 base,n=re.subn(nav_pattern,lambda m:m[1]+city_nav+'<a href="/communities/">All communities →</a>'+m[2],base,count=1,flags=re.S)
 assert n==1,'Missing homepage city navigation'
 (p/'index.html').write_text(base)
