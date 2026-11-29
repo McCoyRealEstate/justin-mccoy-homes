@@ -37,7 +37,8 @@ jobs:
               p=Path('communities')/(c['id']+'.html')
               soup=BeautifulSoup(p.read_text(),'html.parser')
               hero=soup.select_one('.community-title')
-              assert hero and hero.h1.get_text(strip=True)==c['community'], str(p)
+              expected=(c['community'] if c.get('availability_state')=='active' else 'Still interested in '+c['community']+'?')
+              assert hero and hero.h1.get_text(strip=True)==expected, str(p)
               assert hero.select_one('.community-location'), str(p)
               if c.get('monument_photo'):
                   banner=hero.select_one('img.community-hero-image[src]')
