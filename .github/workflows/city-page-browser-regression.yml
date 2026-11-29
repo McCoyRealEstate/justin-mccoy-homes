@@ -10,6 +10,7 @@ on:
       - 'generate_city_experience.py'
       - 'generate_community_pages.py'
       - 'prepare_city_inventory.py'
+      - 'community_lifecycle.py'
 permissions:
   contents: read
 jobs:
@@ -74,6 +75,7 @@ jobs:
           python generate_city_experience.py /tmp/jus3d-city-test
           # Community generator resolves its output relative to its own script.
           cp generate_community_pages.py /tmp/jus3d-city-test/generate_community_pages.py
+          cp community_lifecycle.py /tmp/jus3d-city-test/community_lifecycle.py
           (cd /tmp/jus3d-city-test && python generate_community_pages.py data/inventory.json)
       - name: Browser-test desktop and mobile city pages
         run: |
