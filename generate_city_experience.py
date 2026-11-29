@@ -9,6 +9,24 @@ snapshot=Path(sys.argv[2]) if len(sys.argv)>2 else p/'data/inventory.json'
 feed=json.loads(snapshot.read_text())
 from xml.etree import ElementTree as ET
 cities=city_routes(feed['communities'])
+# Generate a private-by-default, inventory-backed buyer matching tool.
+finder=p/'home-finder'
+finder.mkdir(exist_ok=True)
+fields=('lot','plan','city','community','price','beds','baths','sqft','availability')
+(finder/'inventory.json').write_text(json.dumps([{k:h.get(k) for k in fields} for h in feed.get('homes',[])]))
+finder_head=base.split('<body>',1)[0]
+finder_head=re.sub(r'<title>.*?</title>','<title>Intelligent Home Finder | Justin McCoy</title>',finder_head,count=1,flags=re.S)
+finder_head=re.sub(r'<link rel="canonical"[^>]*>','<link rel="canonical" href="https://jus3d.com/home-finder/">',finder_head,count=1)
+finder_head=re.sub(r'<script type="application/ld\\+json">.*?</script>','',finder_head,flags=re.S)
+finder_head=re.sub(r'<meta name="description"[^>]*>','<meta name="description" content="Match your preferences to available Lennar Orlando new homes.">',finder_head,count=1)
+finder_head=finder_head.replace('</head>','<meta name="robots" content="noindex,follow"></head>')
+finder_header=re.search(r'<header class="nav">.*?</header>',base,re.S).group()
+finder_header=re.sub(r'href="#([^"]+)"',r'href="/#\\1"',finder_header)
+finder_footer=re.search(r'<footer class="footer">.*?</footer>',base,re.S).group()
+finder_body=(p/'home-finder-body.html').read_text()
+(finder/'index.html').write_text(finder_head+'<body>'+finder_header+finder_body+finder_footer+'<script defer src="/home-finder.js"></script></body></html>')
+cta='<div class="wrap" style="margin-block:16px"><a href="/home-finder/" class="pill" style="display:block;text-align:center">Intelligent Home Finder →</a></div>'
+base=base.replace('<section class="section" id="homes">',cta+'<section class="section" id="homes">',1)
 # Update the existing Search by City navigation without changing its layout.
 nav_pattern=r'(<nav aria-label="New homes by city" class="city-links">).*?(</nav>)'
 city_nav=''.join('<a href="/areas/'+slug+'.html">'+escape(city)+' →</a>' for slug,city in cities.items())
