@@ -108,3 +108,47 @@ if sitemap.exists():
         if (p/'areas'/f'{slug}.html').is_file() and url not in existing:
             ET.SubElement(ET.SubElement(root,ns+'url'),ns+'loc').text=url
     tree.write(sitemap,encoding='utf-8',xml_declaration=True)
+
+# Both directory hubs use the actual production homepage shell, not a parallel theme.
+def directory_hub(kind):
+    community_mode=kind=='communities'
+    folder=p/kind
+    folder.mkdir(exist_ok=True)
+    target=folder/'index.html'
+    canonical='https://jus3d.com/'+kind+'/'
+    heading='Explore Our Communities' if community_mode else 'Explore by City'
+    description='Find your next home in Central Florida.' if community_mode else 'Discover Lennar new homes across Central Florida.'
+    title=heading+' | Justin McCoy | Lennar Orlando'
+    head=base.split('<body>',1)[0]
+    head=re.sub(r'<title>.*?</title>',lambda _: '<title>'+escape(title)+'</title>',head,count=1,flags=re.S)
+    for pattern,value in [(r'<meta name="description"[^>]*>','<meta name="description" content="'+escape(description)+'">'),(r'<link rel="canonical"[^>]*>','<link rel="canonical" href="'+canonical+'">'),(r'<meta property="og:title"[^>]*>','<meta property="og:title" content="'+escape(title)+'">'),(r'<meta property="og:description"[^>]*>','<meta property="og:description" content="'+escape(description)+'">'),(r'<meta property="og:url"[^>]*>','<meta property="og:url" content="'+canonical+'">')]:
+        head,n=re.subn(pattern,lambda _:value,head,count=1)
+        if not n: head=head.replace('</head>',value+'</head>')
+    schema={'@context':'https://schema.org','@type':'CollectionPage','name':title,'url':canonical,'description':description,'isPartOf':{'@id':'https://jus3d.com/#website'}}
+    head=re.sub(r'<script type="application/ld\+json">.*?</script>',lambda _: '<script type="application/ld+json">'+json.dumps(schema)+'</script>',head,count=1,flags=re.S)
+    header=re.search(r'<header class="nav">.*?</header>',base,re.S).group()
+    header=re.sub(r'href="#([^"]+)"',r'href="/#\1"',header)
+    footer=re.search(r'<footer class="footer">.*?</footer>',base,re.S).group()
+    cards=[]
+    if community_mode:
+        for c in sorted(feed['communities'],key=lambda c:c.get('community','').casefold()):
+            ident=str(c.get('id',''))
+            if not re.fullmatch(r'[a-zA-Z0-9_-]+',ident) or not (folder/(ident+'.html')).is_file(): continue
+            name=escape(c.get('community',ident))
+            city=escape(c.get('city',''))
+            photo=c.get('monument_photo') or ''
+            art='<div class="community-art photo"><img loading="lazy" src="'+escape(photo,quote=True)+'" alt="'+name+' community"></div>' if photo.startswith('https://') else '<div class="community-art">'+name+'</div>'
+            cards.append('<article class="community-item">'+art+'<div class="community-info"><h3>'+name+'</h3><p class="loc">'+city+', Florida</p><a href="/communities/'+ident+'.html">Explore Community →</a></div></article>')
+    else:
+        for slug,city in city_routes(feed['communities']).items():
+            cards.append('<a href="/areas/'+slug+'.html">'+escape(city)+', FL →</a>')
+    grid='community-grid' if community_mode else 'city-links'
+    other='/areas/' if community_mode else '/communities/'
+    label='Browse by city' if community_mode else 'All communities'
+    hero='<section class="hero"><div class="wrap hero-in"><div class="eyebrow">Lennar Orlando</div><h1>'+heading+'</h1><p>'+description+'</p></div></section>'
+    content='<main class="section"><div class="wrap"><div class="section-head"><div><div class="kicker">CENTRAL FLORIDA</div><h2>'+('Communities' if community_mode else 'Cities')+'</h2></div></div><nav class="'+grid+'" aria-label="'+heading+'">'+''.join(cards)+'</nav><div class="city-links"><a href="'+other+'">'+label+' →</a><a href="/#homes">Search all homes →</a></div></div></main>'
+    scripts=''.join('<script defer src="/assets/'+name+'"></script>' for name in ('jm-language.js','jm-contact.js') if '/assets/'+name not in head)
+    target.write_text(head+'<body>'+header+hero+content+footer+scripts+'</body></html>',encoding='utf-8')
+    print('Homepage-style directory:',canonical,len(cards))
+directory_hub('communities')
+directory_hub('areas')
