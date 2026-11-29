@@ -26,5 +26,13 @@ for (const [engine,options] of [[chromium,{viewport:{width:1440,height:900}}],[w
  assert.equal(await page.locator('link[rel=canonical]').getAttribute('href'),'https://jus3d.com/'+route+'/');
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  }
+ await page.goto('http://localhost:8765/communities/sold-out-fixture.html');
+ assert.match(await page.locator('h1').innerText(),/Still interested/i);
+ assert.equal(await page.getByText('Last updated',{exact:false}).count(),0);
+ assert.equal(await page.getByRole('heading',{name:/Other Communities in/}).count(),0);
+ assert.equal(await page.getByRole('heading',{name:'Explore Nearby Communities'}).count(),1);
+ assert.ok(await page.locator('.retired-monument').count());
+ assert.ok(await page.locator('.results .home img').count());
+ assert.ok(await page.locator('nav[aria-label="New homes by city"]').count());
  } finally {await browser.close();}
 }
