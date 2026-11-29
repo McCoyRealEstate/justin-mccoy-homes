@@ -75,7 +75,13 @@ def audit_redirect_loop_community(item,lot,community):
         if r.status_code!=200 or canonical(r.url)!=canonical(target):
             return item
         st=parse_source_state(r.text)
-        verified=any(canonical(o.get("url") or "")==canonical(target) for o in objects(st,"CommunityType"))
+        # The root community page often contains collection-level CommunityType
+        # objects rather than a root-level record. Accept only collection URLs
+        # strictly below the known official community path.
+        prefix=canonical(target)+"/"
+        verified=any((canonical(o.get("url") or "")==canonical(target)
+                      or canonical(o.get("url") or "").startswith(prefix))
+                     for o in objects(st,"CommunityType"))
         item["fallback_community_verified"]=verified
         if not verified:
             return item
