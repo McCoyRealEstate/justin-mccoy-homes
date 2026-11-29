@@ -120,37 +120,20 @@ try:
         IMG[cid]=image_data(image)
         known.add(cid)
         report["community_additions"].append(cid)
+    # Never delete community metadata. A sold-out page must keep its URL, image,
+    # SEO identity and a path back to active status when a home returns.
+    from community_lifecycle import community_source_absent
     report["community_removal_candidates"]=[]
     report["community_removals"]=[]
+    report["community_source_absent"]=[]
     discovered_ids={cmid(u) for u in discovered}
-    def eligible_removal(cid,discovered_ids,statuses,active_lots):
-        return cid not in discovered_ids and bool(statuses) and all(x in {"DISCONTINUED","CLOSED"} for x in statuses) and not active_lots
-    assert not eligible_removal("test",{"test"},{"SOLD_OUT"},[])
-    assert not eligible_removal("test",set(),set(),[])
-    assert not eligible_removal("test",set(),{"SOLD_OUT"},["active"])
-    assert not eligible_removal("test",set(),{"SOLD_OUT"},[])
-    assert eligible_removal("test",set(),{"DISCONTINUED"},[])
-    assert eligible_removal("test",set(),{"CLOSED"},[])
-    assert not eligible_removal("test",set(),{"CLOSED","ACTIVE"},[])
-    assert not eligible_removal("test",set(),{"CLOSED"},["coming-soon"])
-    assert not eligible_removal("test",{"test"},{"CLOSED"},[])
-    for c in list(D["c"]):
+    promo_active_ids={cmid(coll(promo_directory,h)) for h in objects(promo_directory,"HomesiteType") if h.get("status") in ("MOVE_IN_READY","UNDER_CONSTRUCTION","COMING_SOON")}
+    for c in D["c"]:
         cid=c["id"]
-        if cid in discovered_ids:continue
-        try:
-            state=read(c["url"])
-            records=[o for o in objects(state,"CommunityType") if cmid(o.get("url"))==cid]
-            statuses={str(o.get("status") or "").upper() for o in records}
-            active=[h for h in objects(state,"HomesiteType") if h.get("status") in ("MOVE_IN_READY","UNDER_CONSTRUCTION","COMING_SOON")]
-            baseline_lots=[h for h in D["h"] if h["cm"]==cid]
-            promo_lots=[h for h in objects(promo_directory,"HomesiteType") if cmid(coll(promo_directory,h))==cid and h.get("status") in ("MOVE_IN_READY","UNDER_CONSTRUCTION","COMING_SOON")]
-            approved=eligible_removal(cid,discovered_ids,statuses,active+baseline_lots+promo_lots)
-            report["community_removal_candidates"].append({"community":cid,"statuses":sorted(statuses),"approved":approved})
-            if approved:
-                D["c"].remove(c);IMG.pop(cid,None)
-                report["community_removals"].append(cid)
-        except Exception as exc:
-            report["community_removal_candidates"].append({"community":cid,"approved":False,"reason":str(exc)[:150]})
+        absent=community_source_absent(cid,discovered_ids,promo_active_ids)
+        report["community_removal_candidates"].append({"community":cid,"source_absent":absent,"removed":False})
+        if absent:report["community_source_absent"].append(cid)
+    report["community_source_unavailable"]=[]
     communities={c["id"]:c for c in D["c"]}
     oldhomes={lot(h):h for h in D["h"]}
     if len(oldhomes)!=len(D["h"]):fail("Duplicate baseline lot IDs")
@@ -168,9 +151,21 @@ try:
     report["monument_updates"]=[]
     report["monument_retained"]=[]
     for c in D["c"]:
-        state=read(c["url"])
+        # A community can disappear from Lennar's site once the final home sells.
+        # Only skip an unreadable page when BOTH successfully parsed official
+        # directories omit it AND the promo feed has no active homes there.
+        absent=c["id"] in report["community_source_absent"]
+        try:
+            state=read(c["url"])
+        except Exception as exc:
+            if not absent:raise
+            report["community_source_unavailable"].append({"community":c["id"],"reason":str(exc)[:150]})
+            continue
         ch=objects(state,"HomesiteType")
-        if not ch and not any(canon(o.get("url"))==canon(c["url"]) for o in objects(state,"CommunityType")):fail("Community page unverified: "+c["id"])
+        if not ch and not any(canon(o.get("url"))==canon(c["url"]) for o in objects(state,"CommunityType")):
+            if not absent:fail("Community page unverified: "+c["id"])
+            report["community_source_unavailable"].append({"community":c["id"],"reason":"No matching official community or homesite object"})
+            continue
         page_states[c["id"]]=state
         exact=[o for o in objects(state,"CommunityType") if cmid(o.get("url"))==c["id"]]
         exact.sort(key=lambda o: (canon(o.get("url"))!=canon(c["url"]),len(canon(o.get("url"))),canon(o.get("url"))))
@@ -212,7 +207,7 @@ try:
                 if not k or (k in soon and soon[k][0]!=c["id"]):fail("Duplicate Coming Soon lot")
                 soon[k]=(c["id"],h,state)
     report["source"]={"available":len(available),"coming_soon":len(soon),"communities":len(page_states),"fee_records":len(fees),"photo_urls":sum(safephoto(photo(h)) for h in available)}
-    if len(page_states)!=len(communities):fail("Not all community pages loaded")
+    if len(page_states)+len(report["community_source_unavailable"])!=len(communities):fail("Unaccounted community source")
     if len(soon)<max(5,len(soon_old)*.5):fail("Coming Soon count unexpectedly low")
     # For this first full preview, do not remove ANY existing homes.
     D=copy.deepcopy(D);LU=copy.deepcopy(LU);PH=list(PH);HIMG=dict(HIMG);PLANPH=dict(PLANPH)
