@@ -2,9 +2,15 @@ name: Community lifecycle regression
 on:
   workflow_dispatch:
   push:
-    branches: [main, 'maintenance/community-reporting-20261127']
+    branches: [main, 'maintenance/community-reporting-20261127', 'fix/reversible-community-lifecycle-20261129']
     paths:
       - generate_community_pages.py
+      - community_lifecycle.py
+      - build_lennar_preview.py
+      - verify_lennar_preview.py
+      - lennar_phase6_dry_run.py
+      - prepare_city_inventory.py
+      - tests/test_community_lifecycle.py
       - test_community_lifecycle.py
       - homepage-v2-preview.html
       - generate_city_experience.py
@@ -21,6 +27,10 @@ jobs:
         with:
           python-version: '3.12'
       - run: python test_community_lifecycle.py
+      - name: Verify reversible lifecycle and source failure protection
+        run: |
+          python -m py_compile community_lifecycle.py build_lennar_preview.py verify_lennar_preview.py lennar_phase6_dry_run.py prepare_city_inventory.py generate_community_pages.py
+          python -m unittest discover -s tests -p test_community_lifecycle.py -v
       - name: Verify homepage community grouping with real JavaScript
         run: |
           python - <<'PY'

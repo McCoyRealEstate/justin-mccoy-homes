@@ -9,6 +9,7 @@ import tempfile
 with tempfile.TemporaryDirectory() as tmp:
     root=pathlib.Path(tmp)
     shutil.copy(pathlib.Path(__file__).with_name('generate_community_pages.py'),root)
+    shutil.copy(pathlib.Path(__file__).with_name('community_lifecycle.py'),root)
     (root/'data').mkdir()
     (root/'sitemap.xml').write_text('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"/>')
     bridge={'id':'bridgewalk','community':'Bridgewalk','city':'St. Cloud'}
@@ -31,8 +32,8 @@ with tempfile.TemporaryDirectory() as tmp:
     coming_soon=home(bridge,'9')
     coming_soon['availability']='Coming soon'
     coming=render([bridge,nearby],[coming_soon,home(nearby,'2')])
-    assert 'Still interested in Bridgewalk?' in coming
-    assert 'href="/communities/bridgewalk.html"' not in hub.read_text()
+    assert '<h2>Available Homes</h2>' in coming and 'Still interested in Bridgewalk?' not in coming
+    assert 'href="/communities/bridgewalk.html"' in hub.read_text()
     assert (root/'sitemap.xml').read_text().count('https://jus3d.com/communities/bridgewalk.html')==1
     removed=render([nearby],[home(nearby,'2')])
     assert 'Still interested in Bridgewalk?' in removed and 'not currently listed in our active directory' in removed

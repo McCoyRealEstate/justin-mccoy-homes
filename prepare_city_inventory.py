@@ -42,7 +42,7 @@ if len(out)<15:raise SystemExit('Insufficient grounded city/community mappings')
 ids={c['id']:c for c in out}
 counts={i:0 for i in ids}
 for h in homes:
-    if h.get('cm') in counts and h.get('s') in ('M','U') and h.get('np')!=1:counts[h['cm']]+=1
+    if h.get('cm') in counts and h.get('s') in ('M','U','S','C'):counts[h['cm']]+=1
 listings=[{'community':c['community'],'city':c['city'],'verified_home_count':counts[c['id']]} for c in out if counts[c['id']]>0]
 if not listings:raise SystemExit('No verified community listings')
 # Separate verified home details for community presentation. Preserve the original
@@ -56,6 +56,7 @@ def image(v):
     return v if isinstance(v,str) and v.startswith(('data:image/','https://cdn.lennar.com/','https://lennar.bynder.com/','https://www.lennar.com/')) else ''
 for c in out:
     c['monument_photo']=image(IMG.get(c['id']))
+    c['availability_state']='active' if counts[c['id']]>0 else 'still_interested'
 def photo(h):
     lot=str(h['lot'])
     for k in (lot,lot.lower(),lot.upper()):
@@ -66,7 +67,7 @@ def photo(h):
 home_listings=[]
 for h in homes:
     c=ids.get(h.get('cm'))
-    if not c:continue
+    if not c or h.get('s') not in ('M','U','S','C'):continue
     status=h.get('s')
     is_soon=status in ('S','C') or h.get('np')==1
     price=h.get('p')

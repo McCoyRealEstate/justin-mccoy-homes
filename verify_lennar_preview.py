@@ -39,7 +39,10 @@ def verify_lennar_listing(lot,url):
         item["matching_homesite_objects"]=len(matches)
         item["statuses"]=sorted({str(h.get("status")) for h in matches})
         item["final_path_matches_lot"]=canonical(r.url).split("/")[-1]==lot
-        if matches and item["final_path_matches_lot"] and not item["redirected"]:
+        explicitly_sold={"SOLD","SOLD_OUT","CLOSED","DISCONTINUED","UNAVAILABLE"}
+        if matches and item["final_path_matches_lot"] and not item["redirected"] and item["statuses"] and all(x.upper() in explicitly_sold for x in item["statuses"]):
+            item["classification"]="listing_explicitly_sold"
+        elif matches and item["final_path_matches_lot"] and not item["redirected"]:
             item["classification"]="listing_present"
         elif matches:
             item["classification"]="lot_present_but_redirected"
