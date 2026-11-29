@@ -64,7 +64,7 @@ for slug,city in cities.items():
         schema['mentions']=[{'@type':'WebPage','name':name,'url':'https://jus3d.com/communities/'+ident+'.html'} for ident,name in links]
         s=re.sub(r'<script type="application/ld\+json">.*?</script>',lambda _: '<script type="application/ld+json">'+json.dumps(schema)+'</script>',s,count=1,flags=re.S)
         # Use the existing footer area and native link styling; no new hero or controls.
-        section='<section class="wrap" id="city-community-seo" aria-label="Lennar communities in '+escape(city)+'"><h2>Lennar communities in '+escape(city)+'</h2><p>Explore community details, floor plans and current availability.</p><p>'+ ' · '.join('<a href="/communities/'+ident+'.html">'+escape(name)+'</a>' for ident,name in links)+'</p></section>'
+        section='<section class="section local-search" id="city-community-seo" aria-label="Lennar communities in '+escape(city)+'"><div class="wrap"><h2>Communities in '+escape(city)+'</h2><nav class="city-links" aria-label="Community guides">'+''.join('<a href="/communities/'+ident+'.html">'+escape(name)+' →</a>' for ident,name in links)+'</nav></div></section>'
         marker='<footer class="footer">'
         assert s.count(marker)==1, 'Missing or ambiguous city footer insertion point'
         s=s.replace(marker,section+marker,1)
