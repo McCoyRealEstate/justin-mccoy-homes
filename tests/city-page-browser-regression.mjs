@@ -42,13 +42,13 @@ try {
     const page=await browser.newPage({viewport});
     await page.goto(origin + '/', {waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>/^\d+ communities$/.test(document.querySelector('#community-count')?.textContent||''));
-    assert.equal(await page.locator('#community-count').innerText(),'5 communities');
-    assert.equal(await page.locator('#community-results a[href="/communities/villa-mar.html"]').count(),0);
+    assert.equal(await page.locator('#community-count').innerText(),'6 communities');
+    assert.equal(await page.locator('#community-results a[href="/communities/villa-mar.html"]').count(),1);
     assert.equal(await page.request.get(origin+'/communities/villa-mar.html').then(r=>r.ok()),true);
     const villa=await browser.newPage({viewport});
     await villa.goto(origin+'/communities/villa-mar.html');
-    assert.equal(await villa.getByRole('heading',{name:/Still interested in Villa Mar/i}).count(),1);
-    assert.equal(await villa.getByRole('link',{name:'Inquire About Future Availability'}).count(),1);
+    assert.equal(await villa.getByRole('heading',{name:'Villa Mar',exact:true}).count(),1);
+    assert.equal(await villa.getByRole('heading',{name:'Available Homes',exact:true}).count(),1);
     await villa.close();
     await page.close();
   }
