@@ -2,7 +2,7 @@ name: City page browser regression
 on:
   workflow_dispatch:
   push:
-    branches: [main, 'maintenance/community-reporting-20261127']
+    branches: [main, 'maintenance/community-reporting-20261127' , fix/coming-soon-multilingual-verification-20261129]
     paths:
       - 'tests/city-page-browser-regression.mjs'
       - '.github/workflows/city-page-browser-regression.yml'
