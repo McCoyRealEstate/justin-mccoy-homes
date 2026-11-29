@@ -27,7 +27,9 @@ jobs:
           d=json.loads(Path('/tmp/city-inventory.json').read_text())
           assert d['verified_count']>=100
           assert len(d['listings'])>=15
-          assert len(list(Path('areas').glob('*.html'))) == 9
+          from city_directory import city_routes
+          expected=city_routes(d['communities'])
+          assert {p.stem for p in Path('areas').glob('*.html') if p.stem!='index'} >= set(expected)
           urls=[e.text for e in ET.parse('sitemap.xml').findall('.//{*}loc')]
           assert len(urls)==len(set(urls)), 'Duplicate sitemap URLs'
           for p in Path('areas').glob('*.html'):
