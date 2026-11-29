@@ -15,3 +15,6 @@ jobs:
           node-version: '22'
       - run: node tests/home-finder-engine.cjs
       - run: node --check home-finder.js
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/home-finder-browser.cjs
