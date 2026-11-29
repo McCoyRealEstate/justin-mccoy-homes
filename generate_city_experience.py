@@ -26,7 +26,7 @@ if (Path(__file__).resolve().parent/'home-finder-body.html').exists():
     finder_footer=re.search(r'<footer class="footer">.*?</footer>',base,re.S).group()
     finder_body=(Path(__file__).resolve().parent/'home-finder-body.html').read_text()
     (finder/'index.html').write_text(finder_head+'<body>'+finder_header+finder_body+finder_footer+'<script defer src="/assets/jm-language.js"></script><script defer src="/home-finder-engine.js"></script><script defer src="/home-finder.js?v='+__import__('hashlib').sha256((Path(__file__).resolve().parent/'home-finder.js').read_bytes()).hexdigest()[:16]+'"></script></body></html>')
-    cta='<div class="hf-entry" style="text-align:center;margin:8px 0"><a href="/home-finder/" style="display:inline-flex;align-items:center;min-height:44px;gap:8px;color:#102d49;font-size:14px;font-weight:700"><span aria-hidden="true" style="color:#80602c">✦</span> Intelligent Home Finder <span aria-hidden="true">→</span></a></div>'
+    cta='<div class="hf-entry" style="text-align:center;margin:12px 0 20px"><a href="/home-finder/" style="display:flex;box-sizing:border-box;width:100%;max-width:420px;margin:0 auto;align-items:center;justify-content:center;min-height:48px;gap:10px;padding:12px 16px;background:#d2b176;color:#102d49;border:1px solid #b89557;border-radius:9px;font-size:15px;font-weight:700;text-decoration:none"><span aria-hidden="true">✦</span> Intelligent Home Finder <span aria-hidden="true">→</span></a></div>'
     anchor='<div class="section-head browse-results-heading" id="homes-heading">'
     assert base.count(anchor)==1,'Missing finder placement anchor'
     base=base.replace(anchor,cta+anchor,1)
