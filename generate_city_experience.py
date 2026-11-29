@@ -86,6 +86,33 @@ for slug,city in cities.items():
         s=re.sub(r'<script type="application/ld\+json">.*?</script>',lambda _: '<script type="application/ld+json">'+json.dumps(schema)+'</script>',s,count=1,flags=re.S)
         # Use the existing footer area and native link styling; no new hero or controls.
         section='<section class="section local-search" id="city-community-seo" aria-label="Lennar communities in '+escape(city)+'"><div class="wrap"><h2>Communities in '+escape(city)+'</h2><nav class="city-links" aria-label="Community guides">'+''.join('<a href="/communities/'+ident+'.html">'+escape(name)+' →</a>' for ident,name in links)+'</nav></div></section>'
+        # Use verified local inventory relationships rather than generic SEO filler.
+        active_ids={str(c['id']) for c in directory if c.get('availability_state') not in ('retired','sold_out')}
+        local_homes=[h for h in feed.get('homes',[]) if str(h.get('community_id')) in active_ids and city_key(h.get('city',''))==city_key(city)]
+        plans=sorted({str(h['plan']) for h in local_homes if h.get('plan')},key=str.casefold)
+        active_names=[name for ident,name in links if ident in active_ids and not name.lower().startswith('still interested in')]
+        local_copy={
+            'groveland':'Compare Groveland communities and floor plans in Lake County.',
+            'clermont':'Explore Clermont new construction options in Lake County.',
+            'minneola':'Compare new homes and community options in Minneola, Lake County.',
+            'st-cloud':'Explore St. Cloud communities and new construction options in Osceola County.',
+            'davenport':'Compare Davenport community locations and available floor plans.',
+            'haines-city':'Explore Haines City new construction in Polk County.',
+            'kissimmee':'Compare Kissimmee new home options in Osceola County.',
+            'eustis':'Explore Eustis new construction in Lake County.',
+            'dundee':'Compare Dundee new homes in Polk County.',
+            'eagle-lake':'Explore Eagle Lake community options in Polk County.',
+            'edgewater':'Explore Edgewater new construction in Volusia County.',
+            'lake-wales':'Compare Lake Wales new homes in Polk County.',
+            'winter-haven':'Explore Winter Haven new construction in Polk County.',
+        }
+        intro=local_copy.get(slug,'Explore new construction options in '+city+', Florida.')
+        if active_names:
+            intro+=' Community guides include '+', '.join(active_names)+'.'
+        if plans:
+            intro+=' Floor plans currently represented in our inventory include '+', '.join(plans[:6])+'.'
+        intro+=' Review current listings for availability and contact Justin McCoy to compare home features and arrange a tour.'
+        section=section.replace('</h2>','</h2><p class="sub">'+escape(intro)+'</p>',1)
         marker='<footer class="footer">'
         assert s.count(marker)==1, 'Missing or ambiguous city footer insertion point'
         s=s.replace(marker,section+marker,1)
