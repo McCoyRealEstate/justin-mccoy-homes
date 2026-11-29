@@ -46,3 +46,22 @@ jobs:
           assert {h['lot'] for h in actual}=={h['lot'] for h in feed['homes']}
           print('Generated finder validated:',len(actual),'homes')
           PY
+      - name: Audit live inventory and ownership coverage
+        run: |
+          node <<'JS'
+          const assert=require('node:assert/strict');
+          const {ownershipFees}=require('./home-finder-engine.js');
+          (async()=>{
+            const get=async path=>{const r=await fetch('https://jus3d.com'+path+'?audit='+Date.now(),{cache:'no-store'});assert.ok(r.ok,path);return r.json()};
+            const [feed,fresh]=await Promise.all([get('/data/verified-homepage.json'),get('/data/inventory-freshness.json')]);
+            assert.equal(fresh.verification_status,'complete');
+            const age=Date.now()-Date.parse(fresh.verified_at);assert.ok(age>=0&&age<=10800000,'Live inventory must be recent');
+            const homes=feed.D.h.filter(h=>['M','U','S','C'].includes(h.s));
+            assert.ok(homes.length>=100);
+            assert.equal(new Set(homes.map(h=>String(h.lot).toLowerCase())).size,homes.length);
+            const priced=homes.filter(h=>['M','U'].includes(h.s)&&Number.isFinite(h.p)&&h.p>0&&!h.np);
+            const covered=priced.filter(h=>ownershipFees(h)!==null);
+            console.log(JSON.stringify({verified_at:fresh.verified_at,active:homes.length,priced:priced.length,completeOwnership:covered.length,missingOwnership:priced.length-covered.length}));
+            assert.ok(covered.length>0,'No live listings with complete ownership fees');
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          JS
