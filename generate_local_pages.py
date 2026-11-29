@@ -17,7 +17,7 @@ def page(title,desc,canonical,body):
 out=ROOT/'areas';out.mkdir(exist_ok=True)
 links=[]
 for name,display in cities.items():
-    communities=sorted({r['community'] for r in data['listings'] if city_slug(r.get('city',''))==name})
+    communities=sorted({r['community'] for r in (data.get('communities') or data['listings']) if city_slug(r.get('city',''))==name})
     if not communities:continue
     url='https://jus3d.com/areas/'+name+'.html'
     title='Lennar New Homes in '+display+', FL | Justin McCoy'
