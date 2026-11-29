@@ -246,6 +246,7 @@ jobs:
           python generate_property_previews.py /tmp/site
           python generate_city_experience.py /tmp/site /tmp/jus3d-community-inventory.json
           python enhance_search_schema.py /tmp/site
+          python enhance_community_schema.py /tmp/site /tmp/jus3d-community-inventory.json
           python - <<'PY'
           import json,re
           from pathlib import Path
