@@ -1,5 +1,6 @@
 {
   "brentwood2": {
+    "availability_state": "active",
     "city": "Davenport",
     "community": "Brentwood",
     "id": "brentwood2",
@@ -7,6 +8,7 @@
     "url": "https://www.lennar.com/new-homes/florida/orlando/davenport/brentwood2"
   },
   "bridgewalk": {
+    "availability_state": "active",
     "city": "Saint Cloud",
     "community": "Bridgewalk",
     "id": "bridgewalk",
@@ -14,6 +16,7 @@
     "url": "https://www.lennar.com/new-homes/florida/orlando/saint-cloud/bridgewalk"
   },
   "crosswinds": {
+    "availability_state": "active",
     "city": "Haines City",
     "community": "Crosswinds",
     "id": "crosswinds",
@@ -21,6 +24,7 @@
     "url": "https://www.lennar.com/new-homes/florida/orlando/haines-city/crosswinds"
   },
   "grandview-townhomes": {
+    "availability_state": "active",
     "city": "Davenport",
     "community": "Grandview Townhomes",
     "id": "grandview-townhomes",
@@ -28,6 +32,7 @@
     "url": "https://www.lennar.com/new-homes/florida/orlando/davenport/grandview-townhomes"
   },
   "groves-at-grenelefe": {
+    "availability_state": "active",
     "city": "Haines City",
     "community": "Groves at Grenelefe",
     "id": "groves-at-grenelefe",
@@ -35,6 +40,7 @@
     "url": "https://www.lennar.com/new-homes/florida/orlando/haines-city/groves-at-grenelefe"
   },
   "hidden-ridge": {
+    "availability_state": "still_interested",
     "city": "Groveland",
     "community": "Hidden Ridge",
     "id": "hidden-ridge",
@@ -42,6 +48,7 @@
     "url": "https://www.lennar.com/new-homes/florida/orlando/groveland/hidden-ridge"
   },
   "hunt-club-groves": {
+    "availability_state": "active",
     "city": "Lake Wales",
     "community": "Hunt Club Groves",
     "id": "hunt-club-groves",
@@ -49,6 +56,7 @@
     "url": "https://www.lennar.com/new-homes/florida/orlando/lake-wales/hunt-club-groves"
   },
   "knightsbridge": {
+    "availability_state": "active",
     "city": "Kissimmee",
     "community": "Knightsbridge",
     "id": "knightsbridge",
@@ -56,6 +64,7 @@
     "url": "https://www.lennar.com/new-homes/florida/orlando/kissimmee/knightsbridge"
   },
   "lennar-at-esplanade": {
+    "availability_state": "active",
     "city": "Kissimmee",
     "community": "Lennar at Esplanade",
     "id": "lennar-at-esplanade",
@@ -63,6 +72,7 @@
     "url": "https://www.lennar.com/new-homes/florida/orlando/kissimmee/lennar-at-esplanade"
   },
   "meadow-pointe": {
+    "availability_state": "active",
     "city": "Groveland",
     "community": "Meadow Pointe",
     "id": "meadow-pointe",
@@ -70,6 +80,7 @@
     "url": "https://www.lennar.com/new-homes/florida/orlando/groveland/meadow-pointe"
   },
   "pine-meadows": {
+    "availability_state": "active",
     "city": "Eustis",
     "community": "Pine Meadows",
     "id": "pine-meadows",
@@ -77,6 +88,7 @@
     "url": "https://www.lennar.com/new-homes/florida/orlando/eustis/pine-meadows"
   },
   "providence": {
+    "availability_state": "active",
     "city": "Davenport",
     "community": "Providence",
     "id": "providence",
@@ -84,6 +96,7 @@
     "url": "https://www.lennar.com/new-homes/florida/orlando/davenport/providence"
   },
   "ranches-at-lake-mcleod": {
+    "availability_state": "active",
     "city": "Eagle Lake",
     "community": "Ranches at Lake McLeod",
     "id": "ranches-at-lake-mcleod",
@@ -91,6 +104,7 @@
     "url": "https://www.lennar.com/new-homes/florida/orlando/eagle-lake/ranches-at-lake-mcleod"
   },
   "reedy-isle": {
+    "availability_state": "active",
     "city": "Davenport",
     "community": "Reedy Isle",
     "id": "reedy-isle",
@@ -98,6 +112,7 @@
     "url": "https://www.lennar.com/new-homes/florida/orlando/davenport/reedy-isle"
   },
   "sanctuary-at-wellness-ridge2": {
+    "availability_state": "active",
     "city": "Clermont",
     "community": "Sanctuary at Wellness Ridge",
     "id": "sanctuary-at-wellness-ridge2",
@@ -105,6 +120,7 @@
     "url": "https://www.lennar.com/new-homes/florida/orlando/clermont/sanctuary-at-wellness-ridge2"
   },
   "scenic-terrace": {
+    "availability_state": "active",
     "city": "Haines City",
     "community": "Scenic Terrace",
     "id": "scenic-terrace",
@@ -112,6 +128,7 @@
     "url": "https://www.lennar.com/new-homes/florida/orlando/haines-city/scenic-terrace"
   },
   "serenity-at-peace-creek-reserve": {
+    "availability_state": "active",
     "city": "Winter Haven",
     "community": "Serenity at Peace Creek Reserve",
     "id": "serenity-at-peace-creek-reserve",
@@ -119,6 +136,7 @@
     "url": "https://www.lennar.com/new-homes/florida/orlando/winter-haven/serenity-at-peace-creek-reserve"
   },
   "sugarloaf-ridge": {
+    "availability_state": "active",
     "city": "Minneola",
     "community": "Sugarloaf Ridge",
     "id": "sugarloaf-ridge",
@@ -126,6 +144,7 @@
     "url": "https://www.lennar.com/new-homes/florida/orlando/minneola/sugarloaf-ridge"
   },
   "the-glades-at-crossprairie": {
+    "availability_state": "active",
     "city": "Saint Cloud",
     "community": "The Glades at Crossprairie",
     "id": "the-glades-at-crossprairie",
@@ -133,6 +152,7 @@
     "url": "https://www.lennar.com/new-homes/florida/orlando/saint-cloud/the-glades-at-crossprairie"
   },
   "the-parks-at-edgewater": {
+    "availability_state": "active",
     "city": "Edgewater",
     "community": "The Parks at Edgewater",
     "id": "the-parks-at-edgewater",
@@ -140,6 +160,7 @@
     "url": "https://www.lennar.com/new-homes/florida/orlando/edgewater/the-parks-at-edgewater"
   },
   "villa-mar": {
+    "availability_state": "still_interested",
     "city": "Winter Haven",
     "community": "Villa Mar",
     "id": "villa-mar",
@@ -147,6 +168,7 @@
     "url": "https://www.lennar.com/new-homes/florida/orlando/winter-haven/villa-mar"
   },
   "waterlin": {
+    "availability_state": "active",
     "city": "Saint Cloud",
     "community": "Waterlin",
     "id": "waterlin",
@@ -154,6 +176,7 @@
     "url": "https://www.lennar.com/new-homes/florida/orlando/saint-cloud/waterlin"
   },
   "waterstone": {
+    "availability_state": "active",
     "city": "Groveland",
     "community": "Waterstone",
     "id": "waterstone",
@@ -161,6 +184,7 @@
     "url": "https://www.lennar.com/new-homes/florida/orlando/groveland/waterstone"
   },
   "wellness-ridge": {
+    "availability_state": "active",
     "city": "Clermont",
     "community": "Wellness Ridge",
     "id": "wellness-ridge",
@@ -168,6 +192,7 @@
     "url": "https://www.lennar.com/new-homes/florida/orlando/clermont/wellness-ridge"
   },
   "westview": {
+    "availability_state": "active",
     "city": "Kissimmee",
     "community": "Westview",
     "id": "westview",
@@ -175,6 +200,7 @@
     "url": "https://www.lennar.com/new-homes/florida/orlando/kissimmee/westview"
   },
   "woodland-ranch-estates": {
+    "availability_state": "active",
     "city": "Dundee",
     "community": "Woodland Ranch Estates",
     "id": "woodland-ranch-estates",
