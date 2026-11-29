@@ -17,6 +17,12 @@ for community in feed['communities']:
     slug=city_slug(city)
     if slug and re.fullmatch(r'[a-z0-9]+(?:-[a-z0-9]+)*',slug):
         cities.setdefault(slug,city)
+# Update the existing Search by City navigation without changing its layout.
+nav_pattern=r'(<nav aria-label="New homes by city" class="city-links">).*?(</nav>)'
+city_nav=''.join('<a href="/areas/'+slug+'.html">'+escape(city)+' →</a>' for slug,city in cities.items() if (p/'areas'/f'{slug}.html').exists() or any(city_slug(x.get('city',''))==slug for x in feed['communities']))
+base,n=re.subn(nav_pattern,lambda m:m[1]+city_nav+'<a href="/communities/">All communities →</a>'+m[2],base,count=1,flags=re.S)
+assert n==1,'Missing homepage city navigation'
+(p/'index.html').write_text(base)
 for slug,city in cities.items():
     file=p/'areas'/f'{slug}.html'
     if file.exists():
