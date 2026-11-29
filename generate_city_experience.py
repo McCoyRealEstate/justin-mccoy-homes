@@ -153,3 +153,46 @@ def directory_hub(kind):
     print('Homepage-style directory:',canonical,len(cards))
 directory_hub('communities')
 directory_hub('areas')
+
+# Reuse the same homepage shell for every no-inventory community landing page.
+registry_file=p/'data/community-seo-registry.json'
+registry=json.loads(registry_file.read_text()) if registry_file.exists() else {}
+known={**registry,**{c['id']:c for c in feed['communities']}}
+for file in sorted((p/'communities').glob('*.html')):
+    if file.stem=='index':continue
+    old=file.read_text()
+    if not re.search(r'<h1>Still interested in .*?</h1>',old,re.I|re.S):continue
+    c=known.get(file.stem,{})
+    heading=re.search(r'<h1>(Still interested in .*?)</h1>',old,re.I|re.S).group(1)
+    name=heading[len('Still interested in '):].rstrip('?')
+    city=escape(c.get('city',''))
+    photo=c.get('monument_photo') or registry.get(file.stem,{}).get('monument_photo','')
+    if not photo:
+        m=re.search(r'<img class="community-hero-image" src="([^"]+)"',old)
+        if m:
+            from html import unescape
+            photo=unescape(m.group(1))
+    head=base.split('<body>',1)[0]
+    for pattern in [r'<title>.*?</title>',r'<meta name="description"[^>]*>',r'<link rel="canonical"[^>]*>',r'<meta property="og:title"[^>]*>',r'<meta property="og:description"[^>]*>',r'<meta property="og:url"[^>]*>',r'<script type="application/ld\+json">.*?</script>']:
+        m=re.search(pattern,old,re.S)
+        if m:head=re.sub(pattern,lambda _:m.group(),head,count=1,flags=re.S)
+    header=re.search(r'<header class="nav">.*?</header>',base,re.S).group()
+    header=re.sub(r'href="#([^"]+)"',r'href="/#\1"',header)
+    footer=re.search(r'<footer class="footer">.*?</footer>',base,re.S).group()
+    art='<img class="retired-monument" src="'+escape(photo,quote=True)+'" alt="'+name+' community entrance">' if photo.startswith(('https://','data:image/')) else ''
+    cards=[]
+    section=re.search(r'<h2>Explore Nearby Communities</h2>(.*?)</section>',old,re.S)
+    if section:
+        for item in re.finditer(r'<article>.*?<a href="/communities/([^"]+)\.html">(.*?)</a>.*?<p>(.*?)</p>.*?</article>',section.group(1),re.S):
+            ident,label,detail=item.groups()
+            alternative=known.get(ident,{})
+            image=alternative.get('monument_photo') or ''
+            visual='<img loading="lazy" src="'+escape(image,quote=True)+'" alt="'+label+' community">' if image.startswith(('https://','data:image/')) else '<strong>'+label+'</strong>'
+            cards.append('<article class="home"><div class="visual">'+visual+'</div><div class="home-body"><h3>'+label+'</h3><p class="loc">'+detail+'</p><a class="pill" href="/communities/'+escape(ident,quote=True)+'.html">Explore Community →</a></div></article>')
+    inquiry=re.search(r'href="(mailto:[^"]+)"[^>]*>Inquire About (?:Future )?Availability</a>',old)
+    href=inquiry.group(1) if inquiry else 'mailto:Justin.McCoy@Lennar.com'
+    hero='<section class="hero retired-hero">'+art+'<div class="wrap hero-in"><div class="eyebrow">Lennar Communities</div><h1>'+heading+'</h1><p>'+city+', Florida</p></div></section>'
+    content='<main class="section"><div class="wrap"><h2>Explore your next community</h2><p class="sub">There are currently no homes listed in this community. Contact me for future availability, or explore nearby Lennar communities.</p><a class="pill" href="'+href+'">Inquire About Future Availability</a><h2 style="margin-top:32px">Explore Nearby Communities</h2><div class="results">'+''.join(cards)+'</div><section class="local-search" style="margin-top:32px"><h2>Search by City</h2><nav class="city-links" aria-label="New homes by city">'+city_nav+'<a href="/communities/">All communities →</a></nav></section></div></main>'
+    scripts=''.join('<script defer src="/assets/'+n+'"></script>' for n in ('jm-language.js','jm-contact.js') if '/assets/'+n not in head)
+    css='<style>.retired-hero .retired-monument{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.retired-hero:has(.retired-monument):after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#071b30e8,#071b3060);pointer-events:none}.retired-hero .hero-in{z-index:1}.results .home .pill{margin-top:16px}</style>'
+    file.write_text(head+'<body>'+header+hero+content+footer+css+scripts+'</body></html>',encoding='utf-8')
