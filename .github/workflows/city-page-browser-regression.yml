@@ -8,6 +8,7 @@ on:
       - '.github/workflows/city-page-browser-regression.yml'
       - 'homepage-v2-preview.html'
       - 'generate_city_experience.py'
+      - 'city_directory.py'
       - 'generate_community_pages.py'
       - 'prepare_city_inventory.py'
       - 'community_lifecycle.py'
@@ -77,6 +78,7 @@ jobs:
           (root/'sitemap.xml').write_text('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"/>')
           PY
           # Community generator resolves its output relative to its own script.
+          cp city_directory.py /tmp/jus3d-city-test/
           cp generate_community_pages.py /tmp/jus3d-city-test/generate_community_pages.py
           cp community_lifecycle.py /tmp/jus3d-city-test/community_lifecycle.py
           (cd /tmp/jus3d-city-test && python generate_community_pages.py data/inventory.json)
