@@ -5,6 +5,8 @@ on:
       - apply_seo.py
       - enhance_search_schema.py
       - enhance_community_schema.py
+      - enhance_local_schema.py
+      - tests/test_local_schema.py
       - tests/test_community_schema.py
       - tests/test_search_schema.py
       - .github/workflows/pages-v2-production.yml
@@ -27,6 +29,7 @@ jobs:
         run: |
           python -m unittest discover -s tests -p test_search_schema.py -v
           python -m unittest discover -s tests -p test_community_schema.py -v
+          python -m unittest discover -s tests -p test_local_schema.py -v
       - name: Compile scripts and validate SEO on synthetic HTML
         run: |
           python -m py_compile apply_seo.py generate_social_preview.py lennar_phase8_finalize.py
