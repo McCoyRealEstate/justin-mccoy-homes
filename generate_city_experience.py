@@ -124,7 +124,7 @@ for slug,city in cities.items():
         section=section.replace('</h2>','</h2><p class="sub">'+escape(intro)+'</p>',1)
         marker='<footer class="footer">'
         assert s.count(marker)==1, 'Missing or ambiguous city footer insertion point'
-        s=s.replace(marker,section+marker,1)
+        s=s.replace('</main>'+marker,section+'</main>'+marker,1) if '</main>'+marker in s else s.replace(marker,section+marker,1)
         assert s.count('id="city-community-seo"')==1, 'City link section not inserted'
         assert all('/communities/'+ident+'.html' in s for ident,_ in links)
         print('Crawlable city community links:',city,len(links))
