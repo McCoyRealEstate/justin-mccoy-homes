@@ -31,7 +31,7 @@ try {
       assert.equal(Number.parseInt(await page.locator('#community-count').innerText()),allowed.size);
       const count=Number.parseInt(await page.locator('#count').innerText());
       const expected={Groveland:44,'St. Cloud':43,'Haines City':21,Clermont:0,Davenport:0}[city];
-      // All 108 active homes are distributed by community, plus one Coming Soon in Villa Mar.
+      // All 108 active homes are distributed by community; Villa Mar has no inventory.
       const counts={Groveland:44,'St. Cloud':43,'Haines City':21,Clermont:0,Davenport:0};
       assert.equal(count,counts[city],city+' filtered home count');
       assert.equal(await page.locator('body').evaluate(el=>el.scrollWidth>innerWidth+2),false,city+' horizontal overflow');
