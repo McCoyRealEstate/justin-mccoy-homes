@@ -52,6 +52,7 @@ jobs:
             {'id':'meadow-pointe','n':'Meadow Pointe','city':'Groveland'},
             {'id':'hidden-ridge','n':'Hidden Ridge','city':'Groveland'},
             {'id':'villa-mar','n':'Villa Mar','city':'Winter Haven'},
+            {'id':'sold-out-fixture','n':'Sold Out Fixture','city':'Groveland'},
             {'id':'bridgewalk','n':'Bridgewalk','city':'St. Cloud'},
             {'id':'waterlin','n':'Waterlin','city':'St. Cloud'},
             {'id':'crosswinds','n':'Crosswinds','city':'Haines City'},
