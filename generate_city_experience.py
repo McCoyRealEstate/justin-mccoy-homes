@@ -26,7 +26,7 @@ if (Path(__file__).resolve().parent/'home-finder-body.html').exists():
     finder_footer=re.search(r'<footer class="footer">.*?</footer>',base,re.S).group()
     finder_body=(Path(__file__).resolve().parent/'home-finder-body.html').read_text()
     (finder/'index.html').write_text(finder_head+'<body>'+finder_header+finder_body+finder_footer+'<script defer src="/assets/jm-language.js"></script><script defer src="/home-finder-engine.js"></script><script defer src="/home-finder.js?v='+__import__('hashlib').sha256((Path(__file__).resolve().parent/'home-finder.js').read_bytes()).hexdigest()[:16]+'"></script></body></html>')
-    cta='<div class="hf-entry" style="text-align:center;margin:12px 0 20px"><a href="/home-finder/" style="display:flex;box-sizing:border-box;width:100%;max-width:420px;margin:0 auto;align-items:center;justify-content:center;min-height:48px;gap:10px;padding:12px 16px;background:#d2b176;color:#102d49;border:1px solid #b89557;border-radius:9px;font-size:15px;font-weight:700;text-decoration:none"><span aria-hidden="true">✦</span> Intelligent Home Finder <span aria-hidden="true">→</span></a></div>'
+    cta='<div class="hf-entry" style="text-align:center;margin:12px 0 20px"><a href="/home-finder/" style="display:flex;box-sizing:border-box;width:75%;max-width:340px;margin:0 auto;align-items:center;justify-content:space-between;min-height:40px;gap:6px;padding:7px 10px;background:#d2b176;color:#102d49;border:1px solid #b89557;border-radius:9px;font-size:clamp(11px,3.2vw,14px);font-weight:600;text-decoration:none"><span aria-hidden="true">✦</span> Intelligent Home Finder <span aria-hidden="true" style="margin-left:auto;font-size:20px;line-height:1">›</span></a></div>'
     anchor='<div class="section-head browse-results-heading" id="homes-heading">'
     assert base.count(anchor)==1,'Missing finder placement anchor'
     base=base.replace(anchor,cta+anchor,1)
@@ -262,7 +262,10 @@ for file in sorted((p/'communities').glob('*.html')):
 home=p/'index.html'
 home_html=home.read_text()
 assert '<footer class="footer">' in home_html
-home.write_text(home_html.replace('<footer class="footer">','<div class="wrap" style="text-align:center;padding:12px 0"><a href="/about/" style="color:#102d49;font-weight:600">About Me</a></div><footer class="footer">',1))
+# Keep the crawlable profile link in the existing city navigation grid, not a standalone row.
+home_html,n=re.subn(r'(<nav aria-label="New homes by city" class="city-links">)(.*?)(</nav>)',lambda m:m.group(1)+m.group(2)+'<a href="/about/">About Me →</a>'+m.group(3),home_html,count=1,flags=re.S)
+assert n==1,'Missing static city navigation for profile link'
+home.write_text(home_html)
 
 # A compact professional profile, generated from the same production shell.
 about=p/'about'
