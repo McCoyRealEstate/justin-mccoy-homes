@@ -255,3 +255,37 @@ for file in sorted((p/'communities').glob('*.html')):
     scripts=''.join('<script defer src="/assets/'+n+'"></script>' for n in ('jm-language.js','jm-contact.js') if '/assets/'+n not in head)
     css='<style>.retired-hero .retired-monument{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.retired-hero:has(.retired-monument):after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#071b30e8,#071b3060);pointer-events:none}.retired-hero .hero-in{z-index:1}.results .home .pill{margin-top:16px}</style>'
     file.write_text(head+'<body>'+header+hero+content+footer+css+scripts+'</body></html>',encoding='utf-8')
+
+
+# A compact professional profile, generated from the same production shell.
+about=p/'about'
+about.mkdir(exist_ok=True)
+canonical='https://jus3d.com/about/'
+title='About Justin McCoy | Lennar Orlando New Home Consultant'
+description='Meet Justin McCoy, New Home Consultant with Lennar Orlando. A straightforward, personal approach to buying a new construction home in Central Florida.'
+head=base.split('<body>',1)[0]
+head=re.sub(r'<meta name="robots"[^>]*>','',head,flags=re.I)
+for pattern,value in [(r'<title>.*?</title>','<title>'+escape(title)+'</title>'),(r'<meta name="description"[^>]*>','<meta name="description" content="'+escape(description)+'">'),(r'<link rel="canonical"[^>]*>','<link rel="canonical" href="'+canonical+'">'),(r'<meta property="og:title"[^>]*>','<meta property="og:title" content="'+escape(title)+'">'),(r'<meta property="og:description"[^>]*>','<meta property="og:description" content="'+escape(description)+'">'),(r'<meta property="og:url"[^>]*>','<meta property="og:url" content="'+canonical+'">')]:
+    head,n=re.subn(pattern,lambda _:value,head,count=1,flags=re.S)
+    if not n: head=head.replace('</head>',value+'</head>')
+person={'@type':'Person','@id':'https://jus3d.com/#justin-mccoy','name':'Justin McCoy','jobTitle':'New Home Consultant','url':canonical,'image':'https://jus3d.com/assets/justin-mccoy-headshot.webp','worksFor':{'@type':'Organization','name':'Lennar','url':'https://www.lennar.com/'},'sameAs':['https://www.instagram.com/mccoyrealestate/','https://www.linkedin.com/in/justinmccoyrealtor','https://www.facebook.com/JusRealtor']}
+schema={'@context':'https://schema.org','@type':'ProfilePage','@id':canonical+'#webpage','url':canonical,'name':title,'description':description,'mainEntity':person,'isPartOf':{'@id':'https://jus3d.com/#website'}}
+head=re.sub(r'<script type="application/ld\+json">.*?</script>','',head,flags=re.S)
+head=head.replace('</head>','<script type="application/ld+json">'+json.dumps(schema)+'</script><style>.about-profile{max-width:680px;margin:auto;padding:36px 22px;text-align:center}.about-profile h1{font:400 clamp(32px,5vw,46px)/1.15 Georgia,serif;color:#102d49;margin:12px 0}.about-profile p{font-size:16px;line-height:1.7;text-align:left;margin:16px 0}.about-profile .about-portrait{display:block;width:144px;height:144px;object-fit:cover;border-radius:50%;border:2px solid #d5b174;margin:0 auto 16px}.about-profile .about-role{text-align:center;color:#657482;font-size:14px;margin:0 0 24px}.about-profile h2{font:400 25px/1.3 Georgia,serif;text-align:left;margin:28px 0 12px}.about-profile .jm-advisor{background:transparent;color:#102d49;padding:16px 0 0}.about-profile .jm-advisor h2{color:#102d49}.about-profile .jm-advisor-actions a:not(.jm-advisor-wa){background:#102d49;color:white}.about-profile .jm-advisor-social a{color:#102d49}</style></head>')
+header=re.search(r'<header class="nav">.*?</header>',base,re.S).group()
+header=re.sub(r'href="#([^"]+)"',r'href="/#\1"',header)
+footer=re.search(r'<footer class="footer">.*?</footer>',base,re.S).group()
+fragment=(Path(__file__).resolve().parent/'assets/advisor-section.html').read_text()
+# Reuse the original signature and contact actions, without repeating the portrait.
+fragment=re.sub(r'<img\b[^>]*>','',fragment,count=1)
+fragment=re.sub(r'<div class="jm-advisor-role">.*?</div>','',fragment,count=1,flags=re.S)
+body='<main id="main-content"><article class="about-profile"><img class="about-portrait" src="/assets/justin-mccoy-headshot.webp" alt="Justin McCoy" width="144" height="144"><h1>About Justin McCoy</h1><p class="about-role">New Home Consultant | Lennar Homes – Orlando Division</p><h2>A simpler approach to buying a new home.</h2><p>Buying a home is a big decision, but the process doesn’t have to be complicated.</p><p>With over 18 years of experience in sales, hospitality and customer relationships, I’ve built my career around understanding people, earning their trust and helping them make confident decisions.</p><p>Today, as a New Home Consultant with Lennar, I help families find the right home throughout Central Florida. My approach is simple: provide accurate information, communicate openly and make the experience as seamless as possible.</p><p>Whether you’re purchasing your first home, relocating to Florida or looking for more space for your family, I’m here to help.</p>'+fragment+'</article></main>'
+(about/'index.html').write_text(head+'<body>'+header+body+footer+'</body></html>',encoding='utf-8')
+if sitemap.exists():
+    tree=ET.parse(sitemap)
+    root=tree.getroot()
+    if canonical not in {e.text for e in root.findall(ns+'url/'+ns+'loc')}:
+        ET.SubElement(ET.SubElement(root,ns+'url'),ns+'loc').text=canonical
+    tree.write(sitemap,encoding='utf-8',xml_declaration=True)
+assert body.count('<h1>')==1 and body.count('class="jm-advisor"')==1
+print('Generated professional profile:',canonical)

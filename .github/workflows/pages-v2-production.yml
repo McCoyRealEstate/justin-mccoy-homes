@@ -507,7 +507,9 @@ jobs:
               # One canonical advisor section across existing and newly generated browse pages.
               fragment=(root/'assets/advisor-section.html').read_text()
               old=soup.select_one('section.advisor, section.jm-advisor')
-              if old:
+              if page == root/'about/index.html':
+                  assert old is not None, 'About profile missing contact section'
+              elif old:
                   s=s.replace(str(old),fragment,1) if str(old) in s else re.sub(r'<section\b[^>]*class="advisor"[^>]*>.*?</section>',lambda m:fragment,s,count=1,flags=re.S)
               else:
                   s=re.sub(r'(?=<footer\b|</body>)',lambda m:fragment,s,count=1,flags=re.I)
