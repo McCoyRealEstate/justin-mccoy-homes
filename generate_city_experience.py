@@ -257,6 +257,13 @@ for file in sorted((p/'communities').glob('*.html')):
     file.write_text(head+'<body>'+header+hero+content+footer+css+scripts+'</body></html>',encoding='utf-8')
 
 
+# Expose the profile through a static link in the existing homepage content.
+# The production crawl audit runs before shared JavaScript navigation is injected.
+home=p/'index.html'
+home_html=home.read_text()
+assert '<footer class="footer">' in home_html
+home.write_text(home_html.replace('<footer class="footer">','<div class="wrap" style="text-align:center;padding:12px 0"><a href="/about/" style="color:#102d49;font-weight:600">About Me</a></div><footer class="footer">',1))
+
 # A compact professional profile, generated from the same production shell.
 about=p/'about'
 about.mkdir(exist_ok=True)
