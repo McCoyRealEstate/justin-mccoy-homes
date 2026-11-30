@@ -275,7 +275,7 @@ head=head.replace('</head>','<script type="application/ld+json">'+json.dumps(sch
 header=re.search(r'<header class="nav">.*?</header>',base,re.S).group()
 header=re.sub(r'href="#([^"]+)"',r'href="/#\1"',header)
 footer=re.search(r'<footer class="footer">.*?</footer>',base,re.S).group()
-fragment=(p/'assets/advisor-section.html').read_text()
+fragment=(Path(__file__).resolve().parent/'assets/advisor-section.html').read_text()
 # Reuse the original signature and contact actions, without repeating the portrait.
 fragment=re.sub(r'<img\b[^>]*>','',fragment,count=1)
 fragment=re.sub(r'<div class="jm-advisor-role">.*?</div>','',fragment,count=1,flags=re.S)
