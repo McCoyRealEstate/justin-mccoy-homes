@@ -139,7 +139,9 @@ jobs:
           assert '<meta name="description"' in s and 'application/ld+json' in s
           from bs4 import BeautifulSoup
           seo=BeautifulSoup(s,'html.parser')
-          assert seo.title.get_text(strip=True)=='Justin McCoy | Lennar Orlando New Home Consultant'
+          assert seo.title.get_text(strip=True)=='Justin McCoy | New Home Consultant | Lennar Homes Orlando'
+          assert seo.select_one('meta[property="og:title"]')['content']==seo.title.get_text(strip=True)
+          assert seo.select_one('meta[name="twitter:title"]')['content']==seo.title.get_text(strip=True)
           assert len(seo.select('link[rel="canonical"]'))==1
           assert seo.select_one('link[rel="canonical"]')['href']=='https://jus3d.com/'
           assert not any('noindex' in m.get('content','').lower() for m in seo.select('meta[name="robots"]'))
