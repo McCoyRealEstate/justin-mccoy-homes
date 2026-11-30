@@ -23,9 +23,15 @@ function preferences(trigger){
     b.addEventListener('click',()=>{choice(value);panel.remove();if(trigger)trigger.focus();});actions.append(b);
   }
   panel.append(heading,note,actions);document.body.append(panel);
-  const position=()=>{const controls=[document.getElementById('connect-toggle'),document.getElementById('connect-options')].filter(e=>e&&e.getClientRects().length);const top=Math.min(window.innerHeight,...controls.map(e=>e.getBoundingClientRect().top));panel.style.bottom=Math.max(16,window.innerHeight-top+12)+'px';panel.style.maxHeight='max(0px,'+(top-24)+'px)';};
-  position();window.addEventListener('resize',position);const observer=new MutationObserver(position);const toggle=document.getElementById('connect-toggle');const options=document.getElementById('connect-options');for(const el of [toggle,options])if(el)observer.observe(el,{attributes:true,attributeFilter:['class','style','hidden','aria-expanded']});
-  panel.addEventListener('click',()=>{if(!panel.isConnected){window.removeEventListener('resize',position);observer.disconnect();}});
+  let frame=0;
+  const position=()=>{const viewport=window.visualViewport;const height=viewport?viewport.height+viewport.offsetTop:window.innerHeight;const controls=[document.getElementById('connect-toggle'),document.getElementById('connect-options')].filter(e=>e&&e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden');const top=Math.min(height,...controls.map(e=>e.getBoundingClientRect().top));const bottom=Math.max(16,window.innerHeight-top+12);panel.style.bottom=bottom+'px';panel.style.maxHeight=Math.max(0,window.innerHeight-bottom-16)+'px';};
+  const schedule=()=>{if(!frame)frame=requestAnimationFrame(()=>{frame=0;if(panel.isConnected)position();});};
+  const observer=new MutationObserver(records=>{if(records.some(r=>!panel.contains(r.target)))schedule();});
+  observer.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class','style','hidden','aria-expanded']});
+  const resize=new ResizeObserver(schedule);resize.observe(document.body);resize.observe(panel);
+  window.addEventListener('resize',schedule);window.addEventListener('scroll',schedule,true);window.visualViewport?.addEventListener('resize',schedule);window.visualViewport?.addEventListener('scroll',schedule);
+  position();schedule();
+  panel.addEventListener('click',()=>{if(!panel.isConnected){observer.disconnect();resize.disconnect();cancelAnimationFrame(frame);window.removeEventListener('resize',schedule);window.removeEventListener('scroll',schedule,true);window.visualViewport?.removeEventListener('resize',schedule);window.visualViewport?.removeEventListener('scroll',schedule);}});
   if(trigger)actions.firstElementChild.focus();
 }
 function init(){
