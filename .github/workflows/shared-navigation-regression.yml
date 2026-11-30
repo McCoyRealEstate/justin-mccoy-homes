@@ -54,6 +54,9 @@ jobs:
                   await connect.waitFor();
                   assert.equal(await connect.count(),1,path+' duplicate contact button');
                   assert(!(await optionsPanel.isVisible()),path+' contact options open by default');
+                  const cookie=page.locator('#jm-cookie-banner');
+                  await cookie.waitFor();
+                  assert(await cookie.isVisible(),path+' missing first-visit consent');
                   await connect.click();
                   assert(await optionsPanel.isVisible(),path+' contact menu not opening');
                   assert(await optionsPanel.locator('a[href^="tel:"]').isVisible(),path+' missing call action');
@@ -61,6 +64,7 @@ jobs:
                   assert(await optionsPanel.locator('a[href="/appointments/"]').isVisible(),path+' missing appointment calendar action');
                   assert.equal(await optionsPanel.evaluate(e=>getComputedStyle(e).backgroundColor),'rgba(0, 0, 0, 0)',path+' unwanted contact panel background');
                   await connect.click();
+                  assert(await cookie.isVisible(),path+' consent banner unexpectedly dismissed');
                   const hero=page.locator('.hero').first();
                   if(await hero.count())assert.equal(await hero.evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(8, 27, 46)',path+' inconsistent hero background');
 
