@@ -50,7 +50,7 @@ for slug,city in cities.items():
         if not any(city_slug(x.get('city',''))==slug for x in feed['communities']): continue
         file.parent.mkdir(parents=True,exist_ok=True)
         url='https://jus3d.com/areas/'+slug+'.html'
-        title='Lennar New Homes in '+city+', FL | Justin McCoy'
+        title=city+', FL | New Construction Homes | Lennar'
         desc='Explore Lennar new construction homes and communities in '+city+', Florida. Browse available homes and connect with Justin McCoy, New Home Consultant.'
         old='<title>'+escape(title)+'</title><meta name="description" content="'+escape(desc)+'"><link rel="canonical" href="'+url+'"><meta property="og:title" content="'+escape(title)+'"><meta property="og:description" content="'+escape(desc)+'"><meta property="og:url" content="'+url+'">'
     s=base
