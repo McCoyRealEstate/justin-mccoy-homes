@@ -16,9 +16,9 @@ function preferences(trigger){
   if(document.getElementById('jm-cookie-banner'))return;
   const panel=document.createElement('section');panel.id='jm-cookie-banner';panel.setAttribute('role','region');panel.setAttribute('aria-labelledby','jm-cookie-heading');
   const heading=document.createElement('h2');heading.id='jm-cookie-heading';heading.textContent='Your privacy matters';
-  const note=document.createElement('p');note.textContent='We use optional Google Analytics cookies to understand website usage and improve your home search. Essential features remain available if you decline.';
+  const note=document.createElement('p');note.textContent='We use optional Google Analytics cookies to understand website usage and improve your home search. Declining all disables optional analytics; essential features remain available.';
   const actions=document.createElement('div');actions.className='jm-cookie-actions';
-  for(const [label,value] of [['Decline optional','no'],['Accept all','yes']]){
+  for(const [label,value] of [['Decline All','no'],['Allow All','yes']]){
     const b=document.createElement('button');b.type='button';b.className='jm-cookie-'+value;b.textContent=label;
     b.addEventListener('click',()=>{choice(value);panel.remove();if(trigger)trigger.focus();});actions.append(b);
   }
@@ -26,9 +26,9 @@ function preferences(trigger){
   if(trigger)actions.firstElementChild.focus();
 }
 function init(){
-  const style=document.createElement('style');style.textContent='#jm-cookie-banner{position:fixed;z-index:2147483000;left:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));width:min(420px,calc(100% - 32px));max-height:calc(100dvh - 32px);overflow:auto;box-sizing:border-box;background:#071b30;color:#fff;border:1px solid #d8b372;border-radius:14px;padding:18px;box-shadow:0 8px 32px #0005;font:14px/1.45 system-ui,sans-serif}#jm-cookie-banner h2{font:600 18px/1.3 system-ui,sans-serif;margin:0 0 8px;color:#fff}#jm-cookie-banner p{margin:0 0 14px;color:#d3e0eb}.jm-cookie-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.jm-cookie-actions button{font:600 13px/1.3 system-ui,sans-serif;min-height:44px;padding:8px;border:1px solid #d8b372;border-radius:7px;cursor:pointer}.jm-cookie-no{background:#071b30;color:white}.jm-cookie-yes{background:#d8b372;color:#071b30}#jm-cookie-settings{font:inherit;font-size:11px;color:inherit;background:none;border:0;padding:2px 0;text-decoration:underline;cursor:pointer;opacity:.85}#jm-cookie-banner button:focus-visible,#jm-cookie-settings:focus-visible{outline:2px solid #fff;outline-offset:3px}';document.head.append(style);
+  const style=document.createElement('style');style.textContent='#jm-cookie-banner{position:fixed;z-index:2147483000;left:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));width:min(420px,calc(100% - 32px));max-height:calc(100dvh - 32px);overflow:auto;box-sizing:border-box;background:#071b30;color:#fff;border:1px solid #d8b372;border-radius:14px;padding:18px;box-shadow:0 8px 32px #0005;font:14px/1.45 system-ui,sans-serif}#jm-cookie-banner h2{font:600 18px/1.3 system-ui,sans-serif;margin:0 0 8px;color:#fff}#jm-cookie-banner p{margin:0 0 14px;color:#d3e0eb}.jm-cookie-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.jm-cookie-actions button{font:600 13px/1.3 system-ui,sans-serif;min-height:44px;padding:8px;border:1px solid #d8b372;border-radius:7px;cursor:pointer}.jm-cookie-no{background:#071b30;color:white}.jm-cookie-yes{background:#d8b372;color:#071b30}#jm-cookie-settings{font:inherit;font-size:inherit;color:#d5b174;background:none;border:0;padding:0;text-decoration:underline;text-underline-offset:3px;cursor:pointer;white-space:nowrap}#jm-cookie-banner button:focus-visible,#jm-cookie-settings:focus-visible{outline:2px solid #fff;outline-offset:3px}';document.head.append(style);
   const footer=document.querySelector('footer')||document.body;
-  const button=document.createElement('button');button.id='jm-cookie-settings';button.type='button';button.textContent='Privacy & cookies';button.addEventListener('click',()=>preferences(button));footer.append(button);
+  const button=document.createElement('button');button.id='jm-cookie-settings';button.type='button';button.textContent='Privacy & Cookies';button.addEventListener('click',()=>preferences(button));const disclosure=footer.querySelector('.jm-footer-inner > p');if(disclosure){disclosure.append(document.createTextNode(' '),button);}else footer.append(button);
   let saved=null;try{saved=localStorage.getItem('jm-analytics-consent');}catch{}
   if(saved==='yes')choice('yes');else if(saved==='no')choice('no');else preferences();
 }
