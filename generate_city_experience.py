@@ -262,9 +262,9 @@ for file in sorted((p/'communities').glob('*.html')):
 home=p/'index.html'
 home_html=home.read_text()
 assert '<footer class="footer">' in home_html
-# Keep the crawlable profile link in the existing city navigation grid, not a standalone row.
-home_html,n=re.subn(r'(<nav aria-label="New homes by city" class="city-links">)(.*?)(</nav>)',lambda m:m.group(1)+m.group(2)+'<a href="/about/">About Me →</a>'+m.group(3),home_html,count=1,flags=re.S)
-assert n==1,'Missing static city navigation for profile link'
+# Keep the profile crawlable through the existing footer identity before shared footer injection.
+home_html,n=re.subn(r'(<p class="footer-identity">)© Justin McCoy',r'\1© <a href="/about/" style="color:inherit;text-decoration:none">Justin McCoy</a>',home_html,count=1)
+assert n==1,'Missing static footer identity for profile link'
 home.write_text(home_html)
 
 # A compact professional profile, generated from the same production shell.
