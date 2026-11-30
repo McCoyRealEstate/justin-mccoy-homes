@@ -40,7 +40,7 @@ for name,city,slug in targets:
     rows=sorted({str(r['community']) for r in data['listings'] if str(r.get('community','')).lower().split(' - ')[0]==name.lower()})
     if not rows:rows=[name]
     url='https://jus3d.com/communities/'+slug+'.html'
-    title='Lennar '+name+' New Homes | '+city+', FL'
+    title=name+' | New Construction Homes | '+city+', FL'
     desc='Explore Lennar homes at '+name+' in '+city+', Florida. Browse available homes and floor plans, and connect with Justin McCoy, New Home Consultant.'
     official_link=OFFICIAL_COMMUNITY_URLS.get(name)
     official_cta=('<a class="button alt" href="'+esc(official_link)+'" target="_blank" rel="noopener noreferrer">Official Lennar Community →</a>' if official_link else '')

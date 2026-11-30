@@ -20,7 +20,7 @@ for name,display in cities.items():
     communities=sorted({r['community'] for r in (data.get('communities') or data['listings']) if city_slug(r.get('city',''))==name})
     if not communities:continue
     url='https://jus3d.com/areas/'+name+'.html'
-    title='Lennar New Homes in '+display+', FL | Justin McCoy'
+    title=display+', FL | New Construction Homes | Lennar'
     desc='Explore Lennar new construction homes and communities in '+display+', Florida. Browse available homes and connect with Justin McCoy, New Home Consultant.'
     cards=''.join('<article><h3>'+esc(c)+'</h3><a href="/">View Homes</a></article>' for c in communities)
     body='<p><a href="/areas/">Central Florida communities</a> / '+esc(display)+'</p><h1>New Construction Homes in '+esc(display)+', Florida</h1><p>Lennar communities, available homes and pricing in '+esc(display)+'.</p><a class="button" href="/">Browse available homes</a><h2>Lennar communities in '+esc(display)+'</h2>'+cards+'<h2>Private Tours &amp; Inquiries</h2><p><a href="mailto:Justin.McCoy@Lennar.com">Email Justin McCoy</a> · <a href="tel:+14075725398">407-572-5398</a></p>'
