@@ -23,6 +23,9 @@ function preferences(trigger){
     b.addEventListener('click',()=>{choice(value);panel.remove();if(trigger)trigger.focus();});actions.append(b);
   }
   panel.append(heading,note,actions);document.body.append(panel);
+  const position=()=>{const controls=[document.getElementById('connect-toggle'),document.getElementById('connect-options')].filter(e=>e&&e.getClientRects().length);const top=Math.min(window.innerHeight,...controls.map(e=>e.getBoundingClientRect().top));panel.style.bottom=Math.max(16,window.innerHeight-top+12)+'px';panel.style.maxHeight='max(0px,'+(top-24)+'px)';};
+  position();window.addEventListener('resize',position);const observer=new MutationObserver(position);const toggle=document.getElementById('connect-toggle');const options=document.getElementById('connect-options');for(const el of [toggle,options])if(el)observer.observe(el,{attributes:true,attributeFilter:['class','style','hidden','aria-expanded']});
+  panel.addEventListener('click',()=>{if(!panel.isConnected){window.removeEventListener('resize',position);observer.disconnect();}});
   if(trigger)actions.firstElementChild.focus();
 }
 function init(){
