@@ -574,11 +574,13 @@ jobs:
           rm -rf /tmp/site/preview
           rm -f /tmp/site/redesign-preview.html
           rm -rf /tmp/site/.github
+          python install_analytics.py /tmp/site
+          python -m unittest discover -s tests -p test_analytics_install.py
           python - <<'PY'
           import os,json,hashlib
           from pathlib import Path
           root=Path('/tmp/site')
-          files=['index.html','assets/ownership-details.js','assets/community-property-detail.js','data/verified-homepage.json','assets/design-foundation.css','assets/listing-card.css','assets/utility-design.css','assets/search-interface.css','assets/property-details.css','assets/page-spacing.css']
+          files=['assets/jm-analytics.js','index.html','assets/ownership-details.js','assets/community-property-detail.js','data/verified-homepage.json','assets/design-foundation.css','assets/listing-card.css','assets/utility-design.css','assets/search-interface.css','assets/property-details.css','assets/page-spacing.css']
           manifest={'commit':Path('/tmp/jus3d-source-commit').read_text().strip(),'run_id':os.environ['GITHUB_RUN_ID'],'test_selection':json.loads(Path('/tmp/jus3d-test-selection.json').read_text()),'files':{p:hashlib.sha256((root/p).read_bytes()).hexdigest() for p in files}}
           (root/'data/build-version.json').write_text(json.dumps(manifest))
           PY
@@ -600,6 +602,7 @@ jobs:
           node --check /tmp/site/assets/ownership-details.js
           node --check /tmp/site/assets/community-property-detail.js
           node --check /tmp/site/assets/compare-selection.js
+          node --check /tmp/site/assets/jm-analytics.js
       - uses: actions/upload-pages-artifact@v3
         with:
           path: /tmp/site
