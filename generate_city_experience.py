@@ -26,7 +26,7 @@ if (Path(__file__).resolve().parent/'home-finder-body.html').exists():
     finder_footer=re.search(r'<footer class="footer">.*?</footer>',base,re.S).group()
     finder_body=(Path(__file__).resolve().parent/'home-finder-body.html').read_text()
     (finder/'index.html').write_text(finder_head+'<body>'+finder_header+finder_body+finder_footer+'<script defer src="/assets/jm-language.js"></script><script defer src="/home-finder-engine.js"></script><script defer src="/home-finder.js?v='+__import__('hashlib').sha256((Path(__file__).resolve().parent/'home-finder.js').read_bytes()).hexdigest()[:16]+'"></script></body></html>')
-    cta='<div class="hf-entry" style="text-align:center;margin:12px 0 20px"><a href="/home-finder/" style="display:flex;box-sizing:border-box;width:100%;max-width:420px;margin:0 auto;align-items:center;justify-content:center;min-height:48px;gap:10px;padding:12px 16px;background:#d2b176;color:#102d49;border:1px solid #b89557;border-radius:9px;font-size:15px;font-weight:700;text-decoration:none"><span aria-hidden="true">✦</span> Intelligent Home Finder <span aria-hidden="true">→</span></a></div>'
+    cta='<div class="hf-entry" style="text-align:center;margin:12px 0 20px"><a href="/home-finder/" style="display:flex;box-sizing:border-box;width:fit-content;max-width:calc(100% - 24px);margin:0 auto;align-items:center;justify-content:center;min-height:44px;gap:8px;padding:4px 5px 4px 12px;background:linear-gradient(180deg,#e2c38c,#cba568);color:#102d49;border:1px solid #b89557;border-radius:999px;box-shadow:0 3px 7px #102d491c,inset 0 1px 0 #f7e4bb;font-size:clamp(12px,3.5vw,14px);line-height:1.2;font-weight:650;text-decoration:none"><span style="display:flex;align-items:center;justify-content:center;gap:5px;min-width:0"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" style="flex-shrink:0;display:block" fill="currentColor"><path d="M10 0 Q10 8 19 9 Q10 10 10 18 Q9 10 1 9 Q9 8 10 0Z"/><path d="M19 11 Q19 16 24 17 Q19 18 19 23 Q18 18 14 17 Q18 16 19 11Z"/><path d="M5 15 Q5 19 10 20 Q5 21 5 24 Q4 21 0 20 Q4 19 5 15Z"/></svg><span style="text-align:center">Intelligent Home Finder</span></span><span aria-hidden="true" style="display:grid;place-items:center;flex-shrink:0;width:30px;height:30px;border-radius:50%;background:#102d49;color:#e2c38c;font-size:19px;line-height:1">→</span></a></div>'
     anchor='<div class="section-head browse-results-heading" id="homes-heading">'
     assert base.count(anchor)==1,'Missing finder placement anchor'
     base=base.replace(anchor,cta+anchor,1)
@@ -262,7 +262,10 @@ for file in sorted((p/'communities').glob('*.html')):
 home=p/'index.html'
 home_html=home.read_text()
 assert '<footer class="footer">' in home_html
-home.write_text(home_html.replace('<footer class="footer">','<div class="wrap" style="text-align:center;padding:12px 0"><a href="/about/" style="color:#102d49;font-weight:600">About Me</a></div><footer class="footer">',1))
+# Keep the crawlable profile link in the existing city navigation grid, not a standalone row.
+home_html,n=re.subn(r'(<nav aria-label="New homes by city" class="city-links">)(.*?)(</nav>)',lambda m:m.group(1)+m.group(2)+'<a href="/about/">About Me →</a>'+m.group(3),home_html,count=1,flags=re.S)
+assert n==1,'Missing static city navigation for profile link'
+home.write_text(home_html)
 
 # A compact professional profile, generated from the same production shell.
 about=p/'about'
