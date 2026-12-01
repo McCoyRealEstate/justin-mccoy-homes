@@ -5,7 +5,7 @@ const fs=require('node:fs');
 const source=fs.readFileSync('assets/jm-analytics.js','utf8');
 function setup(consent,chooser){
  const calls=[],listeners={};
- const element=()=>({append(){},addEventListener(){}});
+ const element=()=>({append(){},addEventListener(){},querySelector(){return null;}});
  const document={readyState:'complete',head:element(),body:element(),createElement:element,querySelector:()=>null,getElementById:id=>id==='jm-contact-choice'&&chooser?{}:null,addEventListener:(name,fn)=>listeners[name]=fn};
  const window={gtag:(...args)=>calls.push(args)};
  vm.runInNewContext(source,{window,document,URL,location:new URL('https://jus3d.com/appointments/?private=secret'),localStorage:{getItem:()=>consent,setItem(){}}});
