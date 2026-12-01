@@ -1,7 +1,7 @@
 (()=>{'use strict';
 if(window.jmAnalytics || location.hostname!=='jus3d.com')return;
 const id='G-L2BF6D54DT';
-const events=new Set(['home_finder_start','view_property','add_favorite','compare_homes','schedule_tour','whatsapp_click','call_click','email_click','incentive_click','virtual_tour_click','view_profile']);
+const events=new Set(['home_finder_start','home_finder_complete','view_property','add_favorite','compare_homes','schedule_tour','tour_request_started','call_click','sms_click','whatsapp_click','email_click','incentive_click','virtual_tour_click','view_profile']);
 const page=location.origin+location.pathname;
 let enabled=false;
 function track(name){if(enabled&&events.has(name))window.gtag('event',name,{page_location:page,page_referrer:''});}
@@ -45,10 +45,10 @@ document.addEventListener('click',e=>{const el=e.target.closest?.('a,button');if
 if(el.matches('[data-save][aria-pressed="false"]'))event='add_favorite';
 else if(el.matches('button.property-details-cta[data-id],.home-card > a'))event='view_property';
 else if(el.matches('.property-tour-launch'))event='virtual_tour_click';
-else if(href.startsWith('tel:'))event='call_click';
+else if(href.startsWith('tel:')){if(el.closest('#jm-contact-choice')||!document.getElementById('jm-contact-choice')||!href.replace(/[^0-9]/g,'').match(/^(?:1)?4075725398$/))event='call_click';}
 else if(href.startsWith('mailto:'))event='email_click';
-else if(['wa.me','api.whatsapp.com','web.whatsapp.com'].includes(url.hostname))event='whatsapp_click';
-else if(href.startsWith('sms:')&&/incentiv/i.test(href))event='incentive_click';
+else if(['wa.me','api.whatsapp.com','web.whatsapp.com'].includes(url.hostname))event=el.closest('#jm-contact-choice')&&/incentiv/i.test(href)?'incentive_click':'whatsapp_click';
+else if(href.startsWith('sms:')){if(el.closest('#jm-contact-choice')||!document.getElementById('jm-contact-choice'))event=/incentiv/i.test(href)?'incentive_click':'sms_click';}
 else if(href&&url.origin===location.origin){if(url.pathname==='/appointments/')event='schedule_tour';else if(url.pathname==='/compare/')event='compare_homes';else if(url.pathname==='/home-finder/')event='home_finder_start';else if(url.pathname==='/about/')event='view_profile';}
 if(event)track(event);
 },true);
