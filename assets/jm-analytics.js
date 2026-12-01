@@ -45,7 +45,7 @@ document.addEventListener('click',e=>{const el=e.target.closest?.('a,button');if
 if(el.matches('[data-save][aria-pressed="false"]'))event='add_favorite';
 else if(el.matches('button.property-details-cta[data-id],.home-card > a'))event='view_property';
 else if(el.matches('.property-tour-launch'))event='virtual_tour_click';
-else if(href.startsWith('tel:')){if(el.closest('#jm-contact-choice')||!document.getElementById('jm-contact-choice')||!href.replace(/[^0-9]/g,'').endsWith('14075725398'))event='call_click';}
+else if(href.startsWith('tel:')){if(el.closest('#jm-contact-choice')||!document.getElementById('jm-contact-choice')||!href.replace(/[^0-9]/g,'').match(/^(?:1)?4075725398$/))event='call_click';}
 else if(href.startsWith('mailto:'))event='email_click';
 else if(['wa.me','api.whatsapp.com','web.whatsapp.com'].includes(url.hostname))event=el.closest('#jm-contact-choice')&&/incentiv/i.test(href)?'incentive_click':'whatsapp_click';
 else if(href.startsWith('sms:')){if(el.closest('#jm-contact-choice')||!document.getElementById('jm-contact-choice'))event=/incentiv/i.test(href)?'incentive_click':'sms_click';}
