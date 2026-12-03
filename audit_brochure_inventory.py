@@ -32,19 +32,15 @@ def safe_click(page, locator, timeout=10000):
             page.wait_for_timeout(1000)
 
 def inspect_rows(page):
-    # Match rendered leaf text, including numeric and alphanumeric homesites.
-    return page.locator("body").evaluate(r"""body => {
-      const text = body.innerText.split("Available Homesites").pop().split("\nTour\n")[0];
-      const ids = new Set(text.split(/\n/).map(x=>x.trim()).filter(x=>/^[A-Z]{0,3}\d{2,6}$/.test(x)));
-      return Array.from(body.querySelectorAll("*")).filter(e=>e.children.length===0 && ids.has(e.textContent.trim()) && e.getClientRects().length).map(e=>{
-        let row=e;
-        for(let i=0;i<6 && row.parentElement;i++){
-          if(/\$[\d,]+/.test(row.innerText||"") && /\bbd\b/.test(row.innerText||"")) break;
-          row=row.parentElement;
-        }
-        return {homesite:e.textContent.trim(),text:row.innerText,html:row.outerHTML.slice(0,8000)};
-      });
-    }""")
+    # Select actual table rows, not price-dependent ancestors or arbitrary numbers.
+    return page.locator("body").evaluate(r"""body => Array.from(
+      body.querySelectorAll('[class*="BrochureHomesiteTable_gridRow__"]')
+    ).filter(row=>row.getClientRects().length && row.querySelector('[class*="BrochureHomesiteTable_homesiteNumber__"]'))
+    .map(row=>({
+      homesite:row.querySelector('[class*="BrochureHomesiteTable_homesiteNumber__"]').innerText.trim(),
+      text:row.innerText,
+      html:row.outerHTML
+    }))""")
 
 def main():
     report={"authorizes_removal":False,"complete":False,"responses":[],"pages":[]}
