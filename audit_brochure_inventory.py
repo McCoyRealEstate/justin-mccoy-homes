@@ -31,7 +31,7 @@ def main():
                 b=page.get_by_role("button",name=label,exact=True)
                 if b.count() and b.first.is_visible(): b.first.click(timeout=3000); break
             for _ in range(40):
-                controls=page.get_by_text(re.compile(r"^view more$",re.I),exact=True)
+                controls=page.get_by_text(re.compile(r"^view (more|all)$",re.I),exact=True)
                 visible=[x for x in controls.all() if x.is_visible()]
                 if not visible: break
                 before=page.locator("body").inner_text()
@@ -46,14 +46,14 @@ def main():
                 tab=page.get_by_text("Availability",exact=True)
                 if tab.count() and tab.first.is_visible(): tab.first.click(timeout=5000)
                 for _ in range(40):
-                    more=page.get_by_text(re.compile(r"^view more$",re.I),exact=True)
+                    more=page.get_by_text(re.compile(r"^view (more|all)$",re.I),exact=True)
                     visible=[x for x in more.all() if x.is_visible()]
                     if not visible: break
                     before=page.locator("body").inner_text()
                     visible[0].click(timeout=5000)
                     page.wait_for_timeout(1000)
                     if page.locator("body").inner_text()==before: break
-                report["pages"].append({"url":page.url,"community":"Meadow Pointe","text":page.locator("body").inner_text()[:60000]})
+                report["pages"].append({"url":page.url,"community":"Meadow Pointe","text":page.locator("body").inner_text()[:60000],"availability_rows":page.get_by_text(re.compile(r"^M\\d+$")).evaluate_all("(xs)=>xs.map(x=>({text:x.innerText,html:x.parentElement.parentElement.outerHTML.slice(0,6000)}))")})
             links=page.locator("a[href]").evaluate_all("(xs)=>xs.map(x=>({text:x.innerText,url:x.href}))")
             report["directory"]={"url":page.url,"title":page.title(),"text":page.locator("body").inner_text()[:60000],"links":links}
             page.screenshot(path="brochure-directory.png",full_page=True)
@@ -65,7 +65,7 @@ def main():
                     tab=page.get_by_text("Availability",exact=True)
                     if tab.count() and tab.first.is_visible(): tab.first.click(timeout=5000)
                     for _ in range(40):
-                        more=page.get_by_text(re.compile(r"^view more$",re.I),exact=True)
+                        more=page.get_by_text(re.compile(r"^view (more|all)$",re.I),exact=True)
                         visible=[x for x in more.all() if x.is_visible()]
                         if not visible: break
                         before=page.locator("body").inner_text()
@@ -76,7 +76,7 @@ def main():
                 except Exception as exc: report["pages"].append({"url":url,"error":str(exc)})
         finally:
             Path("brochure-source-audit.json").write_text(json.dumps(report,indent=2))
-            print(json.dumps({"directory":report.get("directory",{}),"responses":[x for x in report["responses"] if x["host"]=="www.lennar.com" and not any(t in x["path"] for t in ("experiments","onetrust","auth/session"))][:40],"community_control":report.get("community_control"),"pages":[{"url":x["url"],"error":x.get("error"),"text":x.get("text","")[:12000]} for x in report["pages"]]},indent=2))
+            print(json.dumps({"directory":report.get("directory",{}),"responses":[x for x in report["responses"] if x["host"]=="www.lennar.com" and not any(t in x["path"] for t in ("experiments","onetrust","auth/session"))][:40],"community_control":report.get("community_control"),"pages":[{"url":x["url"],"error":x.get("error"),"availability_rows":x.get("availability_rows",[]),"availability_text":x.get("text","").split("Available Homesites")[-1][:12000]} for x in report["pages"]]},indent=2))
             browser.close()
     if not report["pages"]: raise RuntimeError("No brochure links discovered; inspect rendered directory and network report")
 if __name__=="__main__": main()
