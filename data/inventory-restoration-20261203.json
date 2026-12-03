@@ -1,0 +1,93 @@
+{
+  "baseline_sha256": "ca737034a957da0466e01438762847025b9ed8fc56ea77bedf245ac3ae9d44b6",
+  "listings": [
+    {
+      "home": {
+        "a": "4438 Seagrape Avenue",
+        "s": "U",
+        "p": 478990,
+        "w": 478990,
+        "bd": 4,
+        "ba": 3.0,
+        "sq": 2366,
+        "g": 2,
+        "pl": "Mccartney",
+        "cm": "the-glades-at-crossprairie",
+        "lot": "11177720109",
+        "miss": 0,
+        "hoa": 115,
+        "tax": 1.52,
+        "collection_url": "/new-homes/florida/orlando/saint-cloud/the-glades-at-crossprairie/classic-collection",
+        "features": {
+          "stories": 1,
+          "amenities": [
+            "Swimming Pool",
+            "Clubhouse",
+            "Fitness Center",
+            "Dog Park",
+            "Playground"
+          ]
+        },
+        "ownership": {
+          "source": "/new-homes/florida/orlando/saint-cloud/the-glades-at-crossprairie/classic-collection",
+          "collection": "Classic Collection",
+          "hoa": 115,
+          "tax": 1.52,
+          "assessment": 1674.1,
+          "hoa_monthly": true,
+          "assessment_monthly": false
+        }
+      },
+      "url": "saint-cloud/the-glades-at-crossprairie/classic-collection/mccartney/11177720109",
+      "photo_sha256": "9dbd0d0aa1f4be3b530d4e46d89f21e6be722da4364eb04bb1b172638992f978"
+    },
+    {
+      "home": {
+        "a": "5704 PORTICO PLACE",
+        "s": "U",
+        "p": 313290,
+        "w": 313290,
+        "bd": 4,
+        "ba": 2.0,
+        "sq": 1600,
+        "g": 2,
+        "pl": "Sentosa",
+        "cm": "westview",
+        "lot": "26375720401",
+        "miss": 0,
+        "hoa": 124.98,
+        "tax": 1.48,
+        "collection_url": "/new-homes/florida/orlando/kissimmee/westview/cottage-collection",
+        "features": {
+          "stories": 1,
+          "amenities": [
+            "Swimming Pool",
+            "Playground",
+            "Clubhouse",
+            "Dog Park",
+            "Fitness Center",
+            "Splash Park",
+            "Baseball Field",
+            "Basketball Court",
+            "Tennis Court",
+            "Soccer Field",
+            "Pickleball Court",
+            "Volleyball Court",
+            "Trail"
+          ]
+        },
+        "ownership": {
+          "source": "/new-homes/florida/orlando/kissimmee/westview/cottage-collection",
+          "collection": "Cottage Collection",
+          "hoa": 124.98,
+          "tax": 1.48,
+          "assessment": 1715.28,
+          "hoa_monthly": true,
+          "assessment_monthly": false
+        }
+      },
+      "url": "kissimmee/westview/cottage-collection/sentosa/26375720401",
+      "photo_sha256": "f1e6bcfe35741b9e925f14d11451f6cf8be3b4f2317972ba36ca6aa2354bb71e"
+    }
+  ]
+}

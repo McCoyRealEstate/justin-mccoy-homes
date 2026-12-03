@@ -97,6 +97,22 @@ try:
         else:h.pop('np',None)
     remaining={str(h['lot']).lower():h for h in new['h']}
     lu=copy.deepcopy(constant(candidate,'LU')[0]); himg=copy.deepcopy(constant(candidate,'HIMG')[0])
+    restoration = json.loads((ROOT/'data/inventory-restoration-20261203.json').read_text())
+    if baseline_sha == restoration['baseline_sha256']:
+        photos = constant(candidate, 'PH')[0]
+        photo_indices = {hashlib.sha256(photo.encode()).hexdigest(): index
+                         for index, photo in enumerate(photos) if photo}
+        for record in restoration['listings']:
+            home = record['home']
+            lot = home['lot']
+            if lot in newhomes:
+                continue
+            if not record['url'].endswith('/' + lot):
+                raise ValueError('Restoration URL does not match homesite ' + lot)
+            himg[lot] = photo_indices[record['photo_sha256']]
+            lu[lot] = record['url']
+            new['h'].append(home)
+            remaining[lot] = home
     for lot in confirmed:
         lu.pop(lot,None);himg.pop(lot,None)
     if any(lot in lu or lot in himg or lot in remaining for lot in confirmed):raise ValueError('Removal left dangling home-specific references')

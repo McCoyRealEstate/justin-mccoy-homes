@@ -6,14 +6,18 @@ LOT='11166720149'
 def home(lot,price=400000):
     return dict(lot=lot,cm='c0',s='M',p=price,a='Test address')
 def html(homes):
-    vals=dict(D=dict(h=homes,c=[dict(id='c'+str(i)) for i in range(20)]),LU={h['lot']:h['lot'] for h in homes},PH=[],HIMG={},PLANPH={},IMG={},IMPORTED='',UPDATED='')
+    vals=dict(D=dict(h=homes,c=[dict(id='c'+str(i)) for i in range(20)]),LU={h['lot']:h['lot'] for h in homes},PH=['fixture-photo'],HIMG={},PLANPH={},IMG={},IMPORTED='',UPDATED='')
     return '\n'.join('const '+k+' = '+json.dumps(v)+';' for k,v in vals.items())+'\nif (h.s === "S" || h.s === "C") h.np = 1'
-def run(old,new,missing,classification,runid):
+def run(old,new,missing,classification,runid,restoration=None):
     with tempfile.TemporaryDirectory() as tmp:
         p=Path(tmp); out=p/'lennar_preview';out.mkdir();(p/'data').mkdir()
         shutil.copy(SCRIPT,p/SCRIPT.name)
         shutil.copy(SCRIPT.with_name('community_lifecycle.py'),p/'community_lifecycle.py')
         baseline=html(old)
+        baseline_hash = hashlib.sha256(baseline.encode()).hexdigest()
+        fixture = dict(baseline_sha256=baseline_hash if restoration else 'different-baseline',
+                       listings=restoration or [])
+        (p/'data/inventory-restoration-20261203.json').write_text(json.dumps(fixture))
         (p/'index.html').write_text(baseline)
         (out/'index-normalized-unpublished.html').write_text(html(new))
         (p/'data/inventory-freshness.json').write_text(json.dumps(dict(refresh_run_id=runid)))
@@ -75,3 +79,15 @@ r, returned_waterlin = run(confirmed_baseline, base + [updated_waterlin, home(sa
                            [sanctuary], 'redirect_loop_unverified', '47147005942')
 assert updated_waterlin in returned_waterlin and not r['removed']
 print('PASS current source inventory takes precedence over the Waterlin sale confirmation')
+
+restored = home('restored', 313290)
+restoration = [dict(home=restored, url='community/plan/restored',
+                    photo_sha256=hashlib.sha256(b'fixture-photo').hexdigest())]
+r, restored_candidate = run(base, base, [], '', 'later', restoration)
+assert restored_candidate[-1] == restored and r['added'][0]['lot'] == 'restored'
+reappeared = home('restored', 315290)
+r, current_candidate = run(base, base + [reappeared], [], '', 'later', restoration)
+assert current_candidate[-1] == reappeared
+r, later_candidate = run(base, base, [], '', 'later')
+assert later_candidate == base and not r['added']
+print('PASS restoration is scoped to the reviewed baseline and current source inventory takes precedence')
