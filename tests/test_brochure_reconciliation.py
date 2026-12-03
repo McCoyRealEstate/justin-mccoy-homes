@@ -1,5 +1,5 @@
 import unittest
-from brochure_reconciliation import eligible_new_community, normalize_row, compare_community
+from brochure_reconciliation import eligible_new_community, normalize_row, compare_community, match_existing_addresses, review_snapshot
 
 class BrochureReconciliationTests(unittest.TestCase):
     def test_empty_community(self):
@@ -24,3 +24,16 @@ class BrochureReconciliationTests(unittest.TestCase):
     def test_duplicate_rejected(self):
         with self.assertRaises(ValueError):
             compare_community([{"homesite":"001"},{"homesite":"001"}],[])
+
+    def test_address_match_preserves_long_id(self):
+        result=match_existing_addresses([{"address":"738 TUNDRA LOOP","homesite":"M147","status":"S","price":437490}], [{"a":"738 Tundra Loop","lot":"11151720035"}])
+        self.assertEqual(result["matches"][0]["lot"],"11151720035")
+        self.assertEqual(result["matches"][0]["price"],437490)
+        self.assertFalse(result["authorizes_removal"])
+    def test_duplicate_address_rejected(self):
+        with self.assertRaises(ValueError):
+            match_existing_addresses([], [{"a":"1 Main St"},{"a":"1 MAIN ST"}])
+    def test_empty_snapshot_unverified(self):
+        self.assertFalse(review_snapshot({"availability_rows":[]})["verified"])
+    def test_failed_snapshot_unverified(self):
+        self.assertFalse(review_snapshot({"error":"timeout"})["verified"])
