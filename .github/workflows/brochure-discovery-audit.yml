@@ -8,6 +8,7 @@ on:
       - 'inventory_removal_policy.py'
       - 'tests/test_inventory_removal_policy.py'
       - 'brochure_reconciliation.py'
+      - 'brochure_price_overlay.py'
       - 'report_brochure_discrepancies.py'
       - 'tests/test_brochure_reconciliation.py'
   workflow_dispatch:
@@ -41,4 +42,5 @@ jobs:
             brochure-source-audit.json
             brochure-directory.png
             brochure-discrepancies.json
+            brochure-price-candidates.json
           if-no-files-found: warn
