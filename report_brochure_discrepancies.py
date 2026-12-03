@@ -30,7 +30,7 @@ def main():
                 for row in item["matches"]:
                     old=by_lot[row["lot"]]
                     proposed=apply_price_overlay(old,row,snapshot_verified=True)
-                    if proposed.get("brochure_price_verified"):
+                    if proposed.get("brochure_price_verified") and (old.get("np") or old.get("p")!=proposed.get("p") or old.get("w")!=proposed.get("w")):
                         price_candidates.append({"lot":row["lot"],"community":cid,"before":old,"after":proposed})
                     old_price=None if old.get("np") else old.get("p")
                     if old.get("s")!=row["status"] or old_price!=row["price"]:
