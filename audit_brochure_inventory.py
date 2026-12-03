@@ -2,7 +2,19 @@
 import json
 from pathlib import Path
 from urllib.parse import urljoin, urlparse
-from audit_community_sources import read, BASE
+from audit_community_sources import session, BASE
+from bs4 import BeautifulSoup
+
+def read(url):
+    response = session.get(url, timeout=60)
+    response.raise_for_status()
+    soup = BeautifulSoup(response.text, 'html.parser')
+    tag = soup.find('script', id='__NEXT_DATA__')
+    payload = json.loads(tag.string) if tag and tag.string else {}
+    props = payload.get('props', {}).get('pageProps', {})
+    state = props.get('initialApolloState') or {}
+    print(json.dumps({'url': url, 'final_url': response.url, 'title': soup.title.get_text(strip=True) if soup.title else None, 'page_props_keys': sorted(props), 'page_props_shapes': {k: sorted(v)[:50] if isinstance(v, dict) else type(v).__name__ for k,v in props.items()}, 'links': sorted({a['href'] for a in soup.find_all('a', href=True)})[:200], 'scripts': [s.get('src') for s in soup.find_all('script', src=True)]}, default=str))
+    return state, soup
 
 DIRECTORY = BASE + "/brochure"
 
@@ -35,6 +47,8 @@ def main():
             report["pages"].append({"url": url, "error": str(exc), "complete": False})
     Path("brochure-source-audit.json").write_text(json.dumps(report, indent=2))
     print(json.dumps(report, indent=2))
+    if not report["pages"]:
+        raise RuntimeError("No community brochure pages discovered; browser discovery required")
 
 if __name__ == "__main__":
     main()
