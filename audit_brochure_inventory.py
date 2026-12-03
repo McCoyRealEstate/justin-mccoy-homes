@@ -1,54 +1,66 @@
-"""Read-only probe of the official brochure directory; never authorizes removal."""
-import json
+"""Read-only browser discovery; never authorizes inventory removal."""
+import json,re
 from pathlib import Path
-from urllib.parse import urljoin, urlparse
-from audit_community_sources import session, BASE
-from bs4 import BeautifulSoup
+from urllib.parse import urlsplit
+from playwright.sync_api import sync_playwright
 
-def read(url):
-    response = session.get(url, timeout=60)
-    response.raise_for_status()
-    soup = BeautifulSoup(response.text, 'html.parser')
-    tag = soup.find('script', id='__NEXT_DATA__')
-    payload = json.loads(tag.string) if tag and tag.string else {}
-    props = payload.get('props', {}).get('pageProps', {})
-    state = props.get('initialApolloState') or {}
-    print(json.dumps({'url': url, 'final_url': response.url, 'title': soup.title.get_text(strip=True) if soup.title else None, 'page_props_keys': sorted(props), 'page_props_shapes': {k: sorted(v)[:50] if isinstance(v, dict) else type(v).__name__ for k,v in props.items()}, 'links': sorted({a['href'] for a in soup.find_all('a', href=True)})[:200], 'scripts': [s.get('src') for s in soup.find_all('script', src=True)]}, default=str))
-    return state, soup
-
-DIRECTORY = BASE + "/brochure"
-
-def summarize(state, soup, url):
-    links = sorted({urljoin(url, a["href"]) for a in soup.find_all("a", href=True)
-                    if "brochure" in urlparse(urljoin(url, a["href"])).path.lower()
-                    and urlparse(urljoin(url, a["href"])).hostname in {"www.lennar.com", "lennar.com"}})
-    homes = [{"lot": v.get("lotid"), "status": v.get("status"), "price": v.get("price"),
-              "url": v.get("url")} for v in state.values()
-             if isinstance(v, dict) and v.get("__typename") == "HomesiteType"]
-    return {"url": url, "brochure_links": links, "homes": homes,
-            "root_query_keys": sorted(state.get("ROOT_QUERY", {}).keys()),
-            "view_more_controls": sum("view more" in b.get_text(" ", strip=True).lower()
-                                      for b in soup.find_all(["button", "a"])),
-            "complete": False}
-
+DIRECTORY="https://www.lennar.com/new-homes/florida/orlando/brochure"
 def main():
-    state, soup = read(DIRECTORY)
-    directory = summarize(state, soup, DIRECTORY)
-    report = {"directory": directory, "pages": [], "authorizes_removal": False}
-    for url in directory["brochure_links"]:
-        if url.rstrip("/") == DIRECTORY.rstrip("/"):
-            continue
-        if not urlparse(url).path.startswith("/new-homes/florida/orlando/"):
-            continue
+    report={"authorizes_removal":False,"complete":False,"responses":[],"pages":[]}
+    with sync_playwright() as pw:
+        browser=pw.chromium.launch(headless=True)
+        page=browser.new_page()
+        def response(r):
+            if r.request.resource_type not in ("xhr","fetch"): return
+            try:
+                if "json" not in r.headers.get("content-type",""): return
+                data=r.json()
+                def shape(x,depth=0):
+                    if depth>=4: return type(x).__name__
+                    if isinstance(x,dict): return {k:shape(v,depth+1) for k,v in list(x.items())[:40]}
+                    if isinstance(x,list): return {"count":len(x),"sample":shape(x[0],depth+1) if x else None}
+                    return type(x).__name__
+                u=urlsplit(r.url)
+                report["responses"].append({"host":u.hostname,"path":u.path,"status":r.status,"shape":shape(data)})
+            except Exception: pass
+        page.on("response",response)
         try:
-            state, soup = read(url)
-            report["pages"].append(summarize(state, soup, url))
-        except Exception as exc:
-            report["pages"].append({"url": url, "error": str(exc), "complete": False})
-    Path("brochure-source-audit.json").write_text(json.dumps(report, indent=2))
-    print(json.dumps(report, indent=2))
-    if not report["pages"]:
-        raise RuntimeError("No community brochure pages discovered; browser discovery required")
-
-if __name__ == "__main__":
-    main()
+            page.goto(DIRECTORY,wait_until="domcontentloaded",timeout=60000)
+            page.wait_for_timeout(12000)
+            for label in ("Accept All Cookies","Accept All"):
+                b=page.get_by_role("button",name=label,exact=True)
+                if b.count() and b.first.is_visible(): b.first.click(timeout=3000); break
+            for _ in range(40):
+                controls=page.get_by_text(re.compile(r"^view more$",re.I),exact=True)
+                visible=[x for x in controls.all() if x.is_visible()]
+                if not visible: break
+                before=page.locator("body").inner_text()
+                visible[0].click(timeout=5000)
+                page.wait_for_timeout(1500)
+                if page.locator("body").inner_text()==before: break
+            links=page.locator("a[href]").evaluate_all("(xs)=>xs.map(x=>({text:x.innerText,url:x.href}))")
+            report["directory"]={"url":page.url,"title":page.title(),"text":page.locator("body").inner_text()[:60000],"links":links}
+            page.screenshot(path="brochure-directory.png",full_page=True)
+            candidates=sorted({x["url"] for x in links if urlsplit(x["url"]).hostname=="www.lennar.com" and "/new-homes/florida/orlando/" in urlsplit(x["url"]).path and "brochure" in x["url"].lower() and x["url"].rstrip("/")!=DIRECTORY})
+            for url in candidates[:100]:
+                try:
+                    page.goto(url,wait_until="domcontentloaded",timeout=45000)
+                    page.wait_for_timeout(3000)
+                    tab=page.get_by_text("Availability",exact=True)
+                    if tab.count() and tab.first.is_visible(): tab.first.click(timeout=5000)
+                    for _ in range(40):
+                        more=page.get_by_text(re.compile(r"^view more$",re.I),exact=True)
+                        visible=[x for x in more.all() if x.is_visible()]
+                        if not visible: break
+                        before=page.locator("body").inner_text()
+                        visible[0].click(timeout=5000)
+                        page.wait_for_timeout(1000)
+                        if page.locator("body").inner_text()==before: break
+                    report["pages"].append({"url":page.url,"text":page.locator("body").inner_text()[:60000],"links":page.locator("a[href]").evaluate_all("(xs)=>xs.map(x=>({text:x.innerText,url:x.href}))")})
+                except Exception as exc: report["pages"].append({"url":url,"error":str(exc)})
+        finally:
+            Path("brochure-source-audit.json").write_text(json.dumps(report,indent=2))
+            print(json.dumps({"directory":report.get("directory",{}),"responses":report["responses"][:40],"pages":[{"url":x["url"],"error":x.get("error"),"text":x.get("text","")[:1500]} for x in report["pages"]]},indent=2))
+            browser.close()
+    if not report["pages"]: raise RuntimeError("No brochure links discovered; inspect rendered directory and network report")
+if __name__=="__main__": main()
