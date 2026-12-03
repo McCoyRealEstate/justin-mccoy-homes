@@ -37,3 +37,16 @@ class BrochureReconciliationTests(unittest.TestCase):
         self.assertFalse(review_snapshot({"availability_rows":[]})["verified"])
     def test_failed_snapshot_unverified(self):
         self.assertFalse(review_snapshot({"error":"timeout"})["verified"])
+
+    def test_verified_price_overlay(self):
+        from brochure_price_overlay import apply_price_overlay
+        home={"lot":"2636072M147","s":"S","np":1,"p":1}
+        evidence={"lot":"2636072M147","status":"S","price":437490}
+        result=apply_price_overlay(home,evidence,snapshot_verified=True)
+        self.assertEqual(result["p"],437490)
+        self.assertNotIn("np",result)
+        self.assertEqual(home["np"],1)
+        self.assertEqual(apply_price_overlay(result,None)["np"],1)
+    def test_price_overlay_rejects_wrong_lot(self):
+        from brochure_price_overlay import apply_price_overlay
+        self.assertEqual(apply_price_overlay({"lot":"a","s":"S"},{"lot":"b","status":"S","price":437490},snapshot_verified=True)["np"],1)
