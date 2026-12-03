@@ -35,3 +35,11 @@ def compare_community(brochure_rows, existing_rows):
                             for field in ("status", "price")
                             if source[k].get(field) != existing[k].get(field)],
             "authorizes_removal": False}
+
+def eligible_new_community(rows, *, community_verified=False):
+    """Directory membership alone is never sufficient for publication."""
+    return community_verified is True and any(
+        row.get("status") in {"M", "U", "S"} and
+        isinstance(row.get("homesite"), str) and bool(row["homesite"].strip())
+        for row in rows
+    )
