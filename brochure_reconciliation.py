@@ -100,3 +100,64 @@ def match_existing_addresses(brochure_rows, existing_rows):
             "unmatched_brochure": [source[k] for k in sorted(source.keys()-existing.keys())],
             "unmatched_existing": [existing[k]["lot"] for k in sorted(existing.keys()-source.keys())],
             "authorizes_removal": False}
+
+
+# Structured evidence is intentionally separate from rendered brochure rows.
+# It may corroborate availability for review, never public prices or removals.
+def exact_orlando_community_url(url):
+    from urllib.parse import urlsplit
+    p = urlsplit(url or "")
+    parts = p.path.strip("/").split("/")
+    if p.scheme not in ("", "https") or (p.netloc and p.netloc.lower() not in ("www.lennar.com", "lennar.com")):
+        raise ValueError("Not an official Lennar URL")
+    if len(parts) != 5 or parts[:3] != ["new-homes", "florida", "orlando"] or parts[3] in ("promo", "brochure") or not all(parts):
+        raise ValueError("Not an exact Orlando community route")
+    return "/" + "/".join(parts)
+
+def structured_active_lots(state, community_path, *, require_exact_community=True):
+    active = {"MOVE_IN_READY", "UNDER_CONSTRUCTION", "COMING_SOON"}
+    def resolve(x):
+        return state.get(x["__ref"], {}) if isinstance(x, dict) and x.get("__ref") else (x if isinstance(x, dict) else {})
+    def path(url):
+        from urllib.parse import urlsplit
+        u = urlsplit(url or "")
+        if u.scheme not in ("", "https") or (u.netloc and u.netloc.lower() not in ("www.lennar.com", "lennar.com")):
+            return ""
+        return u.path.rstrip("/")
+    objects = [x for x in state.values() if isinstance(x, dict)]
+    if require_exact_community and not any(x.get("__typename") == "CommunityType" and path(x.get("url")) == community_path for x in objects):
+        raise ValueError("Exact community object missing")
+    result = {}
+    for x in objects:
+        if x.get("__typename") != "HomesiteType" or x.get("status") not in active:
+            continue
+        plan = resolve(x.get("plan"))
+        collection = resolve(plan.get("community"))
+        route = path(collection.get("url"))
+        if not route:
+            raise ValueError("Active homesite has no verifiable community route")
+        if route != community_path and not route.startswith(community_path + "/"):
+            continue
+        lot = str(x.get("lotid") or x.get("lot") or "").strip().lower()
+        if not lot or (lot in result and result[lot] != x["status"]):
+            raise ValueError("Missing or conflicting homesite identity")
+        result[lot] = x["status"]
+    return result
+
+def corroborate_structured_availability(brochure_state, community_state, promo_state, community_url):
+    route = exact_orlando_community_url(community_url)
+    brochure = structured_active_lots(brochure_state, route)
+    community = structured_active_lots(community_state, route)
+    promo = structured_active_lots(promo_state, route, require_exact_community=False)
+    # Coming Soon can be absent from promo. Require it to agree with the
+    # exact brochure payload; all other listings need independent agreement.
+    known = {**community, **brochure, **promo}
+    for lot, status in known.items():
+        sources = [x[lot] for x in (brochure, community, promo) if lot in x]
+        if len(set(sources)) != 1 or lot not in community or (lot not in brochure and lot not in promo):
+            raise ValueError("Structured sources disagree on active homesites")
+        if status == "COMING_SOON" and lot not in brochure:
+            raise ValueError("Coming Soon missing from brochure payload")
+    return {"classification": "structured_active_corroborated" if known else "structured_zero_active_observed",
+            "active_lots": known, "brochure_lots": brochure, "community_lots": community, "promo_lots": promo,
+            "public_prices_verified": False, "authorizes_removal": False}

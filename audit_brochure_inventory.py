@@ -52,6 +52,56 @@ def inspect_rows(page):
       html:row.outerHTML
     }))""")
 
+
+def recover_structured_coverage(report):
+    """Bounded, read-only requests for exact routes; never synthesize table rows."""
+    import requests
+    from lennar_source_payload import parse_source_state
+    from lennar_source_retry import configure_source_session
+    from brochure_reconciliation import exact_orlando_community_url, corroborate_structured_availability
+    session=configure_source_session(requests.Session())
+    session.headers.update({"User-Agent":"Mozilla/5.0 Chrome/131.0.0.0 Safari/537.36","Accept-Language":"en-US,en;q=0.9"})
+    def fetch_exact(url):
+        response=session.get(url,timeout=(8,20))
+        response.raise_for_status()
+        expected=urlsplit(url)
+        actual=urlsplit(response.url)
+        if actual.scheme!="https" or actual.hostname not in ("www.lennar.com","lennar.com") or actual.path.rstrip("/")!=expected.path.rstrip("/"):
+            raise ValueError("Source redirected away from exact requested route")
+        return parse_source_state(response.text)
+    pending=[p for p in report["pages"] if p.get("error") or not p.get("availability_rows")]
+    if not pending:
+        return
+    try:
+        promo=fetch_exact(DIRECTORY.rsplit("/",1)[0]+"/promo/olhlen_nhc_inventory")
+        if sum(isinstance(v,dict) and v.get("__typename")=="HomesiteType" and v.get("status") in ("MOVE_IN_READY","UNDER_CONSTRUCTION") for v in promo.values()) < 50:
+            raise ValueError("Promo payload appears truncated")
+    except Exception as exc:
+        report["structured_fallback_error"]=str(exc)[:250]
+        return
+    for page in pending:
+        try:
+            url=page.get("url","")
+            if not urlsplit(url).path.rstrip("/").endswith("/brochure"):
+                raise ValueError("No exact community brochure route")
+            root=url.rstrip("/").removesuffix("/brochure")
+            exact_orlando_community_url(root)
+            brochure=fetch_exact(root+"/brochure")
+            community=fetch_exact(root)
+            # Verify the directory label as well as the exact route, so a
+            # previous navigation failure cannot misattribute a different page.
+            route=exact_orlando_community_url(root)
+            def named_root(state):
+                return any(isinstance(v,dict) and v.get("__typename")=="CommunityType" and
+                    urlsplit(v.get("url") or "").path.rstrip("/")==route and
+                    str(v.get("name") or "").strip().casefold()==page["community"].strip().casefold()
+                    for v in state.values())
+            if not (named_root(brochure) and named_root(community)):
+                raise ValueError("Directory label not verified against exact community")
+            page["structured_evidence"]=corroborate_structured_availability(brochure,community,promo,root)
+        except Exception as exc:
+            page["structured_error"]=str(exc)[:250]
+
 def main():
     report={"authorizes_removal":False,"complete":False,"responses":[],"pages":[]}
     with sync_playwright() as pw:
@@ -118,5 +168,14 @@ def main():
             Path("brochure-source-audit.json").write_text(json.dumps(report,indent=2))
             print(json.dumps({"directory":report.get("directory",{}),"responses":[x for x in report["responses"] if x["host"]=="www.lennar.com" and not any(t in x["path"] for t in ("experiments","onetrust","auth/session"))][:40],"community_control":report.get("community_control"),"pages":[{"url":x["url"],"error":x.get("error"),"community":x.get("community"),"classification":x.get("classification"),"row_count":len(x.get("availability_rows",[])),"availability_rows":[{"homesite":y["homesite"],"text":y["text"],"status_classes":re.findall(r"BrochureHomesiteTable_(?:moveInReady|underConstruction|comingSoon|sold)__[A-Za-z0-9_]+",y["html"])} for y in x.get("availability_rows",[])],"availability_text":x.get("text","").split("Available Homesites")[-1][:12000]} for x in report["pages"]]},indent=2))
             browser.close()
-    if not report["pages"] or any(x.get("error") or not x.get("availability_rows") for x in report["pages"]): raise RuntimeError("Incomplete brochure coverage; inspect audit artifact before reconciliation")
+    recover_structured_coverage(report)
+    from brochure_reconciliation import review_snapshot
+    report["public_table_coverage"] = sum(review_snapshot(p)["verified"] for p in report["pages"])
+    report["structured_coverage"] = sum(bool(p.get("structured_evidence")) for p in report["pages"])
+    report["unresolved_communities"] = [p["community"] for p in report["pages"] if not review_snapshot(p)["verified"] and not p.get("structured_evidence")]
+    report["complete"] = bool(report["pages"]) and not report["unresolved_communities"]
+    report["public_price_coverage_complete"] = bool(report["pages"]) and report["public_table_coverage"] == len(report["pages"])
+    Path("brochure-source-audit.json").write_text(json.dumps(report,indent=2))
+    print(json.dumps({"public_table_coverage":report["public_table_coverage"],"structured_coverage":report["structured_coverage"],"unresolved_communities":report["unresolved_communities"],"public_price_coverage_complete":report["public_price_coverage_complete"],"structured_fallback":[{"community":p["community"],"evidence":p.get("structured_evidence"),"error":p.get("structured_error")} for p in report["pages"] if p.get("structured_evidence") or p.get("structured_error")]},indent=2))
+    if not report["complete"]: raise RuntimeError("Incomplete availability coverage; inspect audit artifact before reconciliation")
 if __name__=="__main__": main()

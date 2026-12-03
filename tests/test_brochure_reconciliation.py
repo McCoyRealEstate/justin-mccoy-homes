@@ -146,3 +146,46 @@ class BrochureReconciliationTests(unittest.TestCase):
         evidence = {"lot": "123001", "status": "S", "price": 405000, "previous_price": 400000}
         result = apply_price_overlay(home, evidence, snapshot_verified=True)
         self.assertEqual((result["p"], result["w"]), (405000, 405000))
+
+
+class StructuredCoverageTests(unittest.TestCase):
+    route="/new-homes/florida/orlando/kissimmee/example"
+    def state(self, lots):
+        st={"root":{"__typename":"CommunityType","url":self.route},
+            "collection":{"__typename":"CommunityType","url":self.route+"/classic"},
+            "plan":{"community":{"__ref":"collection"}}}
+        for lot,status in lots.items():
+            st[lot]={"__typename":"HomesiteType","lotid":lot,"status":status,"plan":{"__ref":"plan"},"price":999999}
+        return st
+    def test_three_exact_empty_sources_are_observation_only(self):
+        from brochure_reconciliation import corroborate_structured_availability
+        result=corroborate_structured_availability(self.state({}),self.state({}),self.state({}),self.route)
+        self.assertEqual(result["classification"],"structured_zero_active_observed")
+        self.assertFalse(result["authorizes_removal"])
+        self.assertFalse(result["public_prices_verified"])
+    def test_active_without_table_corroborated_without_price(self):
+        from brochure_reconciliation import corroborate_structured_availability
+        lots={"001":"MOVE_IN_READY"}
+        result=corroborate_structured_availability(self.state({}),self.state(lots),self.state(lots),self.route)
+        self.assertEqual(result["active_lots"],lots)
+        self.assertNotIn("999999",str(result))
+    def test_coming_soon_requires_brochure_payload(self):
+        from brochure_reconciliation import corroborate_structured_availability
+        lots={"001":"COMING_SOON"}
+        self.assertEqual(corroborate_structured_availability(self.state(lots),self.state(lots),self.state({}),self.route)["active_lots"],lots)
+        with self.assertRaises(ValueError):
+            corroborate_structured_availability(self.state({}),self.state(lots),self.state(lots),self.route)
+    def test_disagreement_and_wrong_route_rejected(self):
+        from brochure_reconciliation import corroborate_structured_availability
+        with self.assertRaises(ValueError):
+            corroborate_structured_availability(self.state({"001":"MOVE_IN_READY"}),self.state({}),self.state({}),self.route)
+        with self.assertRaises(ValueError):
+            corroborate_structured_availability(self.state({}),self.state({}),self.state({}),self.route+"/other")
+    def test_structured_review_cannot_generate_price_candidates(self):
+        data={"c":[{"id":"example"}],"h":[{"cm":"example","lot":"001","s":"S","np":1,"p":1}]}
+        audit={"pages":[{"url":"https://www.lennar.com"+self.route+"/brochure","error":"no table","structured_evidence":{"active_lots":{"001":"COMING_SOON"},"public_prices_verified":False}}]}
+        report,candidates=reconcile(audit,data)
+        self.assertEqual(candidates,[])
+        self.assertEqual(report["inventory_without_verified_brochure"],{"example":["001"]})
+        self.assertEqual(report["structured_review_communities"],["example"])
+        self.assertFalse(report["authorizes_removal"])

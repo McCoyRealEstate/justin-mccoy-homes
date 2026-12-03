@@ -18,6 +18,9 @@ def reconcile(audit, data):
         item={"community":page.get("community"),"id":cid,"verified":snapshot["verified"]}
         if not snapshot["verified"]:
             item["reason"]=page.get("classification") or snapshot["reason"]
+            if page.get("structured_evidence"):
+                item["structured_evidence"]=page["structured_evidence"]
+                item["structured_review_only"]=True
         elif cid not in communities:
             item["new_community_review"]=snapshot["rows"]
         else:
@@ -47,6 +50,7 @@ def reconcile(audit, data):
         "authorizes_removal": False,
         "communities": results,
         "inventory_without_verified_brochure": unverified_inventory,
+        "structured_review_communities": [item["id"] for item in results if item.get("structured_review_only")],
     }, price_candidates
 
 
