@@ -21,10 +21,18 @@ def main():
             item["new_community_review"]=snapshot["rows"]
         else:
             try:
-                item.update(match_existing_addresses(snapshot["rows"],[h for h in data["h"] if h["cm"]==cid]))
+                existing=[h for h in data["h"] if h["cm"]==cid]
+                item.update(match_existing_addresses(snapshot["rows"],existing))
+                by_lot={h["lot"]:h for h in existing}
+                item["changes"]=[]
+                for row in item["matches"]:
+                    old=by_lot[row["lot"]]
+                    old_price=None if old.get("np") else old.get("p")
+                    if old.get("s")!=row["status"] or old_price!=row["price"]:
+                        item["changes"].append({"lot":row["lot"],"homesite":row["homesite"],"old_status":old.get("s"),"new_status":row["status"],"old_display_price":old_price,"new_price":row["price"]})
             except ValueError as exc:
                 item.update(verified=False,reason=str(exc))
         results.append(item)
     Path("brochure-discrepancies.json").write_text(json.dumps({"authorizes_removal":False,"communities":results},indent=2))
-    print(json.dumps([{"community":x["community"],"verified":x["verified"],"matches":len(x.get("matches",[])),"unmatched_existing":len(x.get("unmatched_existing",[])),"unmatched_brochure":len(x.get("unmatched_brochure",[])),"reason":x.get("reason")} for x in results],indent=2))
+    print(json.dumps([{"community":x["community"],"verified":x["verified"],"matches":len(x.get("matches",[])),"changes":x.get("changes",[]),"unmatched_existing":len(x.get("unmatched_existing",[])),"unmatched_brochure":len(x.get("unmatched_brochure",[])),"reason":x.get("reason")} for x in results],indent=2))
 if __name__=="__main__": main()
