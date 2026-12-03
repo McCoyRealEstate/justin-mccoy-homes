@@ -112,6 +112,13 @@ try:
         matches=[o for o in objects(state,"CommunityType") if canon(o.get("url"))==canon(url)]
         if len(matches)!=1: fail("Unverified new community: "+url)
         obj=matches[0]
+        # Directory membership is not evidence of available inventory.
+        active_statuses=("MOVE_IN_READY","UNDER_CONSTRUCTION","COMING_SOON")
+        active_here=any(h.get("status") in active_statuses and lot(h) and cmid(coll(state,h))==cid for h in objects(state,"HomesiteType"))
+        active_promo=any(h.get("status") in active_statuses and lot(h) and cmid(coll(promo_directory,h))==cid for h in objects(promo_directory,"HomesiteType"))
+        if not (active_here or active_promo):
+            report.setdefault("community_additions_deferred",[]).append({"community":cid,"reason":"No verified available homesite"})
+            continue
         name=obj.get("name")
         hero=obj.get("heroImage") or {}
         image=hero.get("url","")
