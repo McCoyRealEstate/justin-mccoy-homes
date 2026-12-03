@@ -69,6 +69,20 @@ try:
                 and json.loads((ROOT/'data/inventory-freshness.json').read_text()).get('refresh_run_id') == '46310213161'):
             ok=True
             item['classification']='operator_confirmed_sale_20261129'
+        # Dated operator review applies only to the exact reviewed baseline.
+        # Positive source inventory always wins because this loop handles absent lots only.
+        if json.loads((ROOT/'data/inventory-freshness.json').read_text()).get('refresh_run_id') == '47013326702':
+            if lot in {'11144720592','11167720345'} and classification not in ('listing_present','present_on_community_page'):
+                ok=True
+                item['classification']='operator_confirmed_sale_20261203'
+            elif lot in {'11151720035','11177720109','26375720401'}:
+                ok=False
+        # The Dec 3 production refresh still held this confirmed sale after
+        # redirect verification. Scope the confirmation to that exact snapshot.
+        if (lot == '11167720345' and classification == 'redirect_loop_unverified'
+                and json.loads((ROOT/'data/inventory-freshness.json').read_text()).get('refresh_run_id') == '47147005942'):
+            ok=True
+            item['classification']='operator_confirmed_sale_20261203'
         if ok and lot in newhomes:confirmed.append(lot)
         else:hold.append({'lot':lot,'classification':classification})
     # Keep unresolved listings exactly as previously verified; never delete on fetch failure.
@@ -83,6 +97,22 @@ try:
         else:h.pop('np',None)
     remaining={str(h['lot']).lower():h for h in new['h']}
     lu=copy.deepcopy(constant(candidate,'LU')[0]); himg=copy.deepcopy(constant(candidate,'HIMG')[0])
+    restoration = json.loads((ROOT/'data/inventory-restoration-20261203.json').read_text())
+    if baseline_sha == restoration['baseline_sha256']:
+        photos = constant(candidate, 'PH')[0]
+        photo_indices = {hashlib.sha256(photo.encode()).hexdigest(): index
+                         for index, photo in enumerate(photos) if photo}
+        for record in restoration['listings']:
+            home = record['home']
+            lot = home['lot']
+            if lot in newhomes:
+                continue
+            if not record['url'].endswith('/' + lot):
+                raise ValueError('Restoration URL does not match homesite ' + lot)
+            himg[lot] = photo_indices[record['photo_sha256']]
+            lu[lot] = record['url']
+            new['h'].append(home)
+            remaining[lot] = home
     for lot in confirmed:
         lu.pop(lot,None);himg.pop(lot,None)
     if any(lot in lu or lot in himg or lot in remaining for lot in confirmed):raise ValueError('Removal left dangling home-specific references')
