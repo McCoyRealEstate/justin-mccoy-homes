@@ -69,6 +69,14 @@ try:
                 and json.loads((ROOT/'data/inventory-freshness.json').read_text()).get('refresh_run_id') == '46310213161'):
             ok=True
             item['classification']='operator_confirmed_sale_20261129'
+        # Dated operator review applies only to the exact reviewed baseline.
+        # Positive source inventory always wins because this loop handles absent lots only.
+        if json.loads((ROOT/'data/inventory-freshness.json').read_text()).get('refresh_run_id') == '47013326702':
+            if lot in {'11144720592','11167720345'} and classification not in ('listing_present','present_on_community_page'):
+                ok=True
+                item['classification']='operator_confirmed_sale_20261203'
+            elif lot in {'11151720035','11177720109','26375720401'}:
+                ok=False
         if ok and lot in newhomes:confirmed.append(lot)
         else:hold.append({'lot':lot,'classification':classification})
     # Keep unresolved listings exactly as previously verified; never delete on fetch failure.
