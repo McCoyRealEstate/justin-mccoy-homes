@@ -4,12 +4,11 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from brochure_reconciliation import review_snapshot, match_existing_addresses
 
-def main():
-    audit=json.loads(Path("brochure-source-audit.json").read_text())
-    html=Path("index.html").read_text()
-    match=re.search(r"(?m)^const\s+D\s*=\s*",html)
-    data=json.JSONDecoder().raw_decode(html[match.end():])[0]
+def reconcile(audit, data):
     communities={c["id"]:c for c in data["c"]}
+    homes_by_community = {}
+    for home in data["h"]:
+        homes_by_community.setdefault(home["cm"], []).append(home)
     results=[]
     price_candidates=[]
     for page in audit["pages"]:
@@ -23,7 +22,7 @@ def main():
             item["new_community_review"]=snapshot["rows"]
         else:
             try:
-                existing=[h for h in data["h"] if h["cm"]==cid]
+                existing = homes_by_community.get(cid, [])
                 item.update(match_existing_addresses(snapshot["rows"],existing))
                 by_lot={h["lot"]:h for h in existing}
                 item["changes"]=[]
@@ -38,8 +37,29 @@ def main():
             except ValueError as exc:
                 item.update(verified=False,reason=str(exc))
         results.append(item)
+    verified_ids = {item["id"] for item in results if item["verified"]}
+    unverified_inventory = {
+        cid: sorted(home["lot"] for home in homes)
+        for cid, homes in sorted(homes_by_community.items())
+        if cid not in verified_ids
+    }
+    return {
+        "authorizes_removal": False,
+        "communities": results,
+        "inventory_without_verified_brochure": unverified_inventory,
+    }, price_candidates
+
+
+def main():
+    audit = json.loads(Path("brochure-source-audit.json").read_text())
+    html = Path("index.html").read_text()
+    match = re.search(r"(?m)^const\s+D\s*=\s*", html)
+    data = json.JSONDecoder().raw_decode(html[match.end():])[0]
+    report, price_candidates = reconcile(audit, data)
+    results = report["communities"]
+    print("Inventory without verified brochure coverage:", report["inventory_without_verified_brochure"])
     Path("brochure-price-candidates.json").write_text(json.dumps({"publish":False,"candidates":price_candidates},indent=2))
     print("Verified price overlay candidates:",len(price_candidates))
-    Path("brochure-discrepancies.json").write_text(json.dumps({"authorizes_removal":False,"communities":results},indent=2))
+    Path("brochure-discrepancies.json").write_text(json.dumps(report,indent=2))
     print(json.dumps([{"community":x["community"],"verified":x["verified"],"matches":len(x.get("matches",[])),"changes":x.get("changes",[]),"unmatched_existing":len(x.get("unmatched_existing",[])),"existing_review_ids":x.get("unmatched_existing",[]),"unmatched_brochure":len(x.get("unmatched_brochure",[])),"brochure_review_rows":x.get("unmatched_brochure",[]),"reason":x.get("reason")} for x in results],indent=2))
 if __name__=="__main__": main()

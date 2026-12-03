@@ -1,7 +1,35 @@
 import unittest
+from report_brochure_discrepancies import reconcile
 from brochure_reconciliation import eligible_new_community, normalize_row, compare_community, match_existing_addresses, review_snapshot
 
 class BrochureReconciliationTests(unittest.TestCase):
+    def test_report_keeps_inventory_visible_when_brochure_pages_are_unverified(self):
+        data = {
+            "c": [{"id": cid} for cid in ("verified", "failed", "missing")],
+            "h": [
+                {"cm": "verified", "lot": "1001", "a": "1 Main St", "s": "M", "p": 350000},
+                {"cm": "failed", "lot": "2001"},
+                {"cm": "missing", "lot": "3001"},
+            ],
+        }
+        audit = {"pages": [
+            {
+                "url": "https://www.lennar.com/verified/brochure",
+                "availability_rows": [{
+                    "homesite": "001",
+                    "html": "BrochureHomesiteTable_moveInReady__abc",
+                    "text": "001\n$355,000\n4 bd\nPlan\n1 MAIN ST",
+                }],
+            },
+            {"url": "https://www.lennar.com/failed/brochure", "error": "timeout"},
+        ]}
+        report, candidates = reconcile(audit, data)
+        self.assertEqual(report["inventory_without_verified_brochure"], {
+            "failed": ["2001"], "missing": ["3001"],
+        })
+        self.assertFalse(report["authorizes_removal"])
+        self.assertEqual([candidate["lot"] for candidate in candidates], ["1001"])
+
     def test_empty_community(self):
         self.assertFalse(eligible_new_community([], community_verified=True))
     def test_unverified_community(self):
