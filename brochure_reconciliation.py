@@ -8,6 +8,9 @@ def normalize_row(row):
     html = row.get("html", "")
     statuses = set(re.findall(r"BrochureHomesiteTable_(moveInReady|underConstruction|comingSoon)__", html))
     lines = [line.strip() for line in row.get("text", "").splitlines() if line.strip()]
+    # A genuinely empty price cell can disappear from rendered innerText.
+    if len(lines)==4 and statuses=={"comingSoon"} and re.search(r"\bbd\b",lines[1]):
+        lines.insert(1,"")
     if len(statuses) != 1 or len(lines) != 5 or lines[0] != row.get("homesite"):
         raise ValueError("Unverified brochure row")
     prices = re.findall(r"\$[\d,]+", lines[1])
