@@ -77,47 +77,35 @@ def main():
                 safe_click(page, visible[0], timeout=5000)
                 page.wait_for_timeout(1500)
                 if page.locator("body").inner_text()==before: break
-            menu=page.get_by_text("Meadow Pointe",exact=True)
-            if menu.count() and menu.first.is_visible():
-                report["community_control"]=menu.first.evaluate("(e)=>e.outerHTML.slice(0,3000)")
-                safe_click(page, menu.first)
-                page.wait_for_timeout(5000)
-                dismiss_consent(page)
-                tab=page.get_by_text("Availability",exact=True)
-                if tab.count() and tab.first.is_visible(): safe_click(page, tab.first, timeout=5000)
-                for _ in range(40):
-                    more=page.get_by_text(re.compile(r"^view (more|all)$",re.I),exact=True)
-                    visible=[x for x in more.all() if x.is_visible()]
-                    if not visible: break
-                    before=page.locator("body").inner_text()
-                    safe_click(page, visible[0], timeout=5000)
-                    page.wait_for_timeout(1000)
-                    if page.locator("body").inner_text()==before: break
-                report["pages"].append({"url":page.url,"community":"Meadow Pointe","text":page.locator("body").inner_text()[:60000], "availability_rows":inspect_rows(page)})
-            links=page.locator("a[href]").evaluate_all("(xs)=>xs.map(x=>({text:x.innerText,url:x.href}))")
-            report["directory"]={"url":page.url,"title":page.title(),"text":page.locator("body").inner_text()[:60000],"links":links}
+            directory_text=page.locator("body").inner_text()
+            report["directory"]={"url":page.url,"title":page.title(),"text":directory_text}
             page.screenshot(path="brochure-directory.png",full_page=True)
-            candidates=sorted({x["url"] for x in links if urlsplit(x["url"]).hostname=="www.lennar.com" and "/new-homes/florida/orlando/" in urlsplit(x["url"]).path and "brochure" in x["url"].lower() and x["url"].rstrip("/")!=DIRECTORY})
-            for url in candidates[:100]:
+            names=directory_text.split("All Communities",1)[-1].split("This website uses cookies",1)[0].splitlines()
+            names=list(dict.fromkeys(n.strip() for n in names if n.strip()))
+            report["community_names"]=names
+            for name in names:
                 try:
-                    page.goto(url,wait_until="domcontentloaded",timeout=45000)
-                    page.wait_for_timeout(3000)
-                    dismiss_consent(page)
-                    tab=page.get_by_text("Availability",exact=True)
-                    if tab.count() and tab.first.is_visible(): safe_click(page, tab.first, timeout=5000)
+                    page.goto(DIRECTORY,wait_until="domcontentloaded",timeout=45000)
+                    menu=page.get_by_text(name,exact=True).first
+                    menu.wait_for(state="visible",timeout=20000)
+                    safe_click(page,menu)
+                    page.wait_for_url("**/brochure",timeout=20000)
+                    page.get_by_text("Available Homesites",exact=True).first.wait_for(state="visible",timeout=20000)
                     for _ in range(40):
-                        more=page.get_by_text(re.compile(r"^view (more|all)$",re.I),exact=True)
-                        visible=[x for x in more.all() if x.is_visible()]
+                        controls=page.get_by_text(re.compile(r"^view (more|all)$",re.I),exact=True)
+                        visible=[x for x in controls.all() if x.is_visible()]
                         if not visible: break
                         before=page.locator("body").inner_text()
-                        safe_click(page, visible[0], timeout=5000)
+                        safe_click(page,visible[0],timeout=5000)
                         page.wait_for_timeout(1000)
                         if page.locator("body").inner_text()==before: break
-                    report["pages"].append({"url":page.url,"text":page.locator("body").inner_text()[:60000],"availability_rows":inspect_rows(page),"links":page.locator("a[href]").evaluate_all("(xs)=>xs.map(x=>({text:x.innerText,url:x.href}))")})
-                except Exception as exc: report["pages"].append({"url":url,"error":str(exc)})
+                    rows=inspect_rows(page)
+                    report["pages"].append({"community":name,"url":page.url,"availability_rows":rows,"text":page.locator("body").inner_text()[:60000]})
+                except Exception as exc:
+                    report["pages"].append({"community":name,"url":page.url,"error":str(exc)})
         finally:
             Path("brochure-source-audit.json").write_text(json.dumps(report,indent=2))
-            print(json.dumps({"directory":report.get("directory",{}),"responses":[x for x in report["responses"] if x["host"]=="www.lennar.com" and not any(t in x["path"] for t in ("experiments","onetrust","auth/session"))][:40],"community_control":report.get("community_control"),"pages":[{"url":x["url"],"error":x.get("error"),"availability_rows":x.get("availability_rows",[]),"availability_text":x.get("text","").split("Available Homesites")[-1][:12000]} for x in report["pages"]]},indent=2))
+            print(json.dumps({"directory":report.get("directory",{}),"responses":[x for x in report["responses"] if x["host"]=="www.lennar.com" and not any(t in x["path"] for t in ("experiments","onetrust","auth/session"))][:40],"community_control":report.get("community_control"),"pages":[{"url":x["url"],"error":x.get("error"),"community":x.get("community"),"row_count":len(x.get("availability_rows",[])),"availability_rows":[{"homesite":y["homesite"],"text":y["text"],"status_classes":re.findall(r"BrochureHomesiteTable_(?:moveInReady|underConstruction|comingSoon|sold)__[A-Za-z0-9_]+",y["html"])} for y in x.get("availability_rows",[])],"availability_text":x.get("text","").split("Available Homesites")[-1][:12000]} for x in report["pages"]]},indent=2))
             browser.close()
-    if not report["pages"]: raise RuntimeError("No brochure links discovered; inspect rendered directory and network report")
+    if not any(x.get("availability_rows") for x in report["pages"]): raise RuntimeError("No structured brochure rows discovered")
 if __name__=="__main__": main()
