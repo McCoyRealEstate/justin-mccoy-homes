@@ -34,5 +34,5 @@ def main():
                 item.update(verified=False,reason=str(exc))
         results.append(item)
     Path("brochure-discrepancies.json").write_text(json.dumps({"authorizes_removal":False,"communities":results},indent=2))
-    print(json.dumps([{"community":x["community"],"verified":x["verified"],"matches":len(x.get("matches",[])),"changes":x.get("changes",[]),"unmatched_existing":len(x.get("unmatched_existing",[])),"unmatched_brochure":len(x.get("unmatched_brochure",[])),"reason":x.get("reason")} for x in results],indent=2))
+    print(json.dumps([{"community":x["community"],"verified":x["verified"],"matches":len(x.get("matches",[])),"changes":x.get("changes",[]),"unmatched_existing":len(x.get("unmatched_existing",[])),"existing_review_ids":x.get("unmatched_existing",[]),"unmatched_brochure":len(x.get("unmatched_brochure",[])),"brochure_review_rows":x.get("unmatched_brochure",[]),"reason":x.get("reason")} for x in results],indent=2))
 if __name__=="__main__": main()
