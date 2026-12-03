@@ -1,0 +1,37 @@
+"""Read-only comparison helpers; never publish or authorize removal."""
+import re
+from inventory_removal_policy import verified_price
+
+STATUS = {"moveInReady": "M", "underConstruction": "U", "comingSoon": "S"}
+
+def normalize_row(row):
+    html = row.get("html", "")
+    statuses = set(re.findall(r"BrochureHomesiteTable_(moveInReady|underConstruction|comingSoon)__", html))
+    lines = [line.strip() for line in row.get("text", "").splitlines() if line.strip()]
+    if len(statuses) != 1 or len(lines) != 5 or lines[0] != row.get("homesite"):
+        raise ValueError("Unverified brochure row")
+    prices = re.findall(r"\$[\d,]+", lines[1])
+    return {"homesite": lines[0], "status": STATUS[statuses.pop()],
+            "price": verified_price(prices[0], exact_homesite=True, brochure_complete=True) if prices else None,
+            "previous_price": verified_price(prices[1], exact_homesite=True, brochure_complete=True) if len(prices)==2 else None,
+            "details": lines[2], "plan": lines[3], "address": lines[4]}
+
+def compare_community(brochure_rows, existing_rows):
+    """Compare within one verified community, preserving leading zeroes."""
+    def index(rows):
+        result = {}
+        for row in rows:
+            key = str(row["homesite"]).strip().upper()
+            if not key or key in result:
+                raise ValueError("Missing or ambiguous homesite identifier")
+            result[key] = row
+        return result
+    source, existing = index(brochure_rows), index(existing_rows)
+    return {"brochure_only": sorted(source.keys()-existing.keys()),
+            "existing_only_review": sorted(existing.keys()-source.keys()),
+            "differences": [{"homesite": k, "field": field, "brochure": source[k].get(field),
+                             "existing": existing[k].get(field)}
+                            for k in sorted(source.keys() & existing.keys())
+                            for field in ("status", "price")
+                            if source[k].get(field) != existing[k].get(field)],
+            "authorizes_removal": False}
