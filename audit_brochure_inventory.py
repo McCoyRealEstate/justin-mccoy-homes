@@ -89,7 +89,11 @@ def main():
                     menu=page.get_by_text(name,exact=True).first
                     menu.wait_for(state="visible",timeout=20000)
                     safe_click(page,menu)
-                    page.wait_for_url("**/brochure",timeout=20000)
+                    page.wait_for_url(lambda url: url.rstrip("/") != DIRECTORY and url.rstrip("/").endswith("/brochure"),timeout=20000)
+                    dismiss_consent(page)
+                    tab=page.get_by_text("Availability",exact=True).first
+                    if tab.is_visible():
+                        safe_click(page,tab,timeout=5000)
                     page.get_by_text("Available Homesites",exact=True).first.wait_for(state="visible",timeout=20000)
                     for _ in range(40):
                         controls=page.get_by_text(re.compile(r"^view (more|all)$",re.I),exact=True)
@@ -102,10 +106,10 @@ def main():
                     rows=inspect_rows(page)
                     report["pages"].append({"community":name,"url":page.url,"availability_rows":rows,"text":page.locator("body").inner_text()[:60000]})
                 except Exception as exc:
-                    report["pages"].append({"community":name,"url":page.url,"error":str(exc)})
+                    report["pages"].append({"community":name,"url":page.url,"error":str(exc),"text":page.locator("body").inner_text()[:12000]})
         finally:
             Path("brochure-source-audit.json").write_text(json.dumps(report,indent=2))
             print(json.dumps({"directory":report.get("directory",{}),"responses":[x for x in report["responses"] if x["host"]=="www.lennar.com" and not any(t in x["path"] for t in ("experiments","onetrust","auth/session"))][:40],"community_control":report.get("community_control"),"pages":[{"url":x["url"],"error":x.get("error"),"community":x.get("community"),"row_count":len(x.get("availability_rows",[])),"availability_rows":[{"homesite":y["homesite"],"text":y["text"],"status_classes":re.findall(r"BrochureHomesiteTable_(?:moveInReady|underConstruction|comingSoon|sold)__[A-Za-z0-9_]+",y["html"])} for y in x.get("availability_rows",[])],"availability_text":x.get("text","").split("Available Homesites")[-1][:12000]} for x in report["pages"]]},indent=2))
             browser.close()
-    if not any(x.get("availability_rows") for x in report["pages"]): raise RuntimeError("No structured brochure rows discovered")
+    if not report["pages"] or any(x.get("error") or not x.get("availability_rows") for x in report["pages"]): raise RuntimeError("Incomplete brochure coverage; inspect audit artifact before reconciliation")
 if __name__=="__main__": main()
