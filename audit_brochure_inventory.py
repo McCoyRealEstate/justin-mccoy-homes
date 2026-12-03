@@ -58,7 +58,7 @@ def recover_structured_coverage(report):
     import requests
     from lennar_source_payload import parse_source_state
     from lennar_source_retry import configure_source_session
-    from brochure_reconciliation import exact_orlando_community_url, corroborate_structured_availability
+    from brochure_reconciliation import resolve_brochure_route, scoped_community_objects, corroborate_structured_availability
     session=configure_source_session(requests.Session())
     session.headers.update({"User-Agent":"Mozilla/5.0 Chrome/131.0.0.0 Safari/537.36","Accept-Language":"en-US,en;q=0.9"})
     def fetch_exact(url):
@@ -79,25 +79,29 @@ def recover_structured_coverage(report):
     except Exception as exc:
         report["structured_fallback_error"]=str(exc)[:250]
         return
+    html=Path("index.html").read_text()
+    match=re.search(r"(?m)^const\s+D\s*=\s*",html)
+    baseline=json.JSONDecoder().raw_decode(html[match.end():])[0]["c"]
     for page in pending:
         try:
-            url=page.get("url","")
-            if not urlsplit(url).path.rstrip("/").endswith("/brochure"):
-                raise ValueError("No exact community brochure route")
-            root=url.rstrip("/").removesuffix("/brochure")
-            exact_orlando_community_url(root)
+            route,binding=resolve_brochure_route(page,baseline)
+            root="https://www.lennar.com"+route
+            page["structured_route"]={"url":root,"binding":binding}
+            # If the provider challenges access, record it and do not attempt
+            # to circumvent the challenge. Other official pages remain useful
+            # evidence but cannot establish complete brochure coverage.
+            if page.get("classification")=="source_access_challenge":
+                from brochure_reconciliation import structured_active_lots
+                community=fetch_exact(root)
+                page["secondary_availability_review"]={
+                    "community_lots":structured_active_lots(community,route,allow_scoped_collections=True),
+                    "promo_lots":structured_active_lots(promo,route,require_exact_community=False),
+                    "public_prices_verified":False,"authorizes_removal":False}
+                raise ValueError("Brochure access challenge; secondary evidence only")
             brochure=fetch_exact(root+"/brochure")
             community=fetch_exact(root)
-            # Verify the directory label as well as the exact route, so a
-            # previous navigation failure cannot misattribute a different page.
-            route=exact_orlando_community_url(root)
-            def named_root(state):
-                return any(isinstance(v,dict) and v.get("__typename")=="CommunityType" and
-                    urlsplit(v.get("url") or "").path.rstrip("/")==route and
-                    str(v.get("name") or "").strip().casefold()==page["community"].strip().casefold()
-                    for v in state.values())
-            if not (named_root(brochure) and named_root(community)):
-                raise ValueError("Directory label not verified against exact community")
+            page["structured_identity"]={"brochure":scoped_community_objects(brochure,route),
+                                         "community":scoped_community_objects(community,route)}
             page["structured_evidence"]=corroborate_structured_availability(brochure,community,promo,root)
         except Exception as exc:
             page["structured_error"]=str(exc)[:250]
@@ -176,6 +180,6 @@ def main():
     report["complete"] = bool(report["pages"]) and not report["unresolved_communities"]
     report["public_price_coverage_complete"] = bool(report["pages"]) and report["public_table_coverage"] == len(report["pages"])
     Path("brochure-source-audit.json").write_text(json.dumps(report,indent=2))
-    print(json.dumps({"public_table_coverage":report["public_table_coverage"],"structured_coverage":report["structured_coverage"],"unresolved_communities":report["unresolved_communities"],"public_price_coverage_complete":report["public_price_coverage_complete"],"structured_fallback":[{"community":p["community"],"evidence":p.get("structured_evidence"),"error":p.get("structured_error")} for p in report["pages"] if p.get("structured_evidence") or p.get("structured_error")]},indent=2))
+    print(json.dumps({"public_table_coverage":report["public_table_coverage"],"structured_coverage":report["structured_coverage"],"unresolved_communities":report["unresolved_communities"],"public_price_coverage_complete":report["public_price_coverage_complete"],"structured_fallback":[{"community":p["community"],"route":p.get("structured_route"),"identity":p.get("structured_identity"),"secondary_review":p.get("secondary_availability_review"),"evidence":p.get("structured_evidence"),"error":p.get("structured_error")} for p in report["pages"] if p.get("structured_evidence") or p.get("structured_error")]},indent=2))
     if not report["complete"]: raise RuntimeError("Incomplete availability coverage; inspect audit artifact before reconciliation")
 if __name__=="__main__": main()

@@ -114,7 +114,7 @@ def exact_orlando_community_url(url):
         raise ValueError("Not an exact Orlando community route")
     return "/" + "/".join(parts)
 
-def structured_active_lots(state, community_path, *, require_exact_community=True):
+def structured_active_lots(state, community_path, *, require_exact_community=True, allow_scoped_collections=False):
     active = {"MOVE_IN_READY", "UNDER_CONSTRUCTION", "COMING_SOON"}
     def resolve(x):
         return state.get(x["__ref"], {}) if isinstance(x, dict) and x.get("__ref") else (x if isinstance(x, dict) else {})
@@ -125,8 +125,10 @@ def structured_active_lots(state, community_path, *, require_exact_community=Tru
             return ""
         return u.path.rstrip("/")
     objects = [x for x in state.values() if isinstance(x, dict)]
-    if require_exact_community and not any(x.get("__typename") == "CommunityType" and path(x.get("url")) == community_path for x in objects):
-        raise ValueError("Exact community object missing")
+    if require_exact_community:
+        scoped = scoped_community_objects(state, community_path)
+        if not any(x["url"] == community_path for x in scoped) and not (allow_scoped_collections and scoped):
+            raise ValueError("Exact community or verified scoped collection object missing")
     result = {}
     for x in objects:
         if x.get("__typename") != "HomesiteType" or x.get("status") not in active:
@@ -146,8 +148,8 @@ def structured_active_lots(state, community_path, *, require_exact_community=Tru
 
 def corroborate_structured_availability(brochure_state, community_state, promo_state, community_url):
     route = exact_orlando_community_url(community_url)
-    brochure = structured_active_lots(brochure_state, route)
-    community = structured_active_lots(community_state, route)
+    brochure = structured_active_lots(brochure_state, route, allow_scoped_collections=True)
+    community = structured_active_lots(community_state, route, allow_scoped_collections=True)
     promo = structured_active_lots(promo_state, route, require_exact_community=False)
     # Coming Soon can be absent from promo. Require it to agree with the
     # exact brochure payload; all other listings need independent agreement.
@@ -161,3 +163,48 @@ def corroborate_structured_availability(brochure_state, community_state, promo_s
     return {"classification": "structured_active_corroborated" if known else "structured_zero_active_observed",
             "active_lots": known, "brochure_lots": brochure, "community_lots": community, "promo_lots": promo,
             "public_prices_verified": False, "authorizes_removal": False}
+
+
+def community_label_key(name):
+    return re.sub(r"[^a-z0-9]+", "", str(name or "").casefold())
+
+def resolve_brochure_route(page, baseline_communities):
+    """Bind successful directory navigation to its exact visible label.
+    If navigation failed before reaching a brochure, use an unambiguous
+    existing official route for diagnostics, never the last visited page."""
+    from urllib.parse import urlsplit
+    name = community_label_key(page.get("community"))
+    url = page.get("url", "")
+    path = urlsplit(url).path.rstrip("/")
+    lines = {community_label_key(x) for x in page.get("text", "").splitlines() if x.strip()}
+    if name and path.endswith("/brochure") and name in lines and page.get("classification") != "source_access_challenge":
+        try:
+            route = exact_orlando_community_url(url.rstrip("/").removesuffix("/brochure"))
+            return route, "directory_navigation_and_visible_label"
+        except ValueError:
+            pass
+    known = set()
+    for c in baseline_communities:
+        if name and community_label_key(c.get("n")) == name:
+            try:
+                known.add(exact_orlando_community_url(c.get("url")))
+            except ValueError:
+                pass
+    if len(known) == 1:
+        return known.pop(), "existing_official_community_route"
+    raise ValueError("No unambiguous exact community route")
+
+def scoped_community_objects(state, route):
+    """Brochure payloads can contain collection objects without a masterplan."""
+    from urllib.parse import urlsplit
+    result = []
+    for x in state.values():
+        if not isinstance(x, dict) or x.get("__typename") != "CommunityType":
+            continue
+        u = urlsplit(x.get("url") or "")
+        if u.scheme not in ("", "https") or (u.netloc and u.netloc.lower() not in ("www.lennar.com", "lennar.com")):
+            continue
+        p = u.path.rstrip("/")
+        if p == route or p.startswith(route + "/"):
+            result.append({"url": p, "name": x.get("name")})
+    return result

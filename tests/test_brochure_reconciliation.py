@@ -189,3 +189,32 @@ class StructuredCoverageTests(unittest.TestCase):
         self.assertEqual(report["inventory_without_verified_brochure"],{"example":["001"]})
         self.assertEqual(report["structured_review_communities"],["example"])
         self.assertFalse(report["authorizes_removal"])
+
+
+class BrochureRouteTests(unittest.TestCase):
+    route="/new-homes/florida/orlando/groveland/hidden-ridge"
+    def test_browser_route_and_visible_label_identify_community(self):
+        from brochure_reconciliation import resolve_brochure_route
+        page={"community":"Hidden Ridge","url":"https://www.lennar.com"+self.route+"/brochure","text":"Overview\nHidden Ridge\nSold Out"}
+        self.assertEqual(resolve_brochure_route(page,[]),(self.route,"directory_navigation_and_visible_label"))
+    def test_wrong_previous_page_cannot_bind(self):
+        from brochure_reconciliation import resolve_brochure_route
+        page={"community":"Bridgewalk","url":"https://www.lennar.com"+self.route+"/brochure","text":"Hidden Ridge"}
+        with self.assertRaises(ValueError):
+            resolve_brochure_route(page,[])
+    def test_access_challenge_uses_existing_route_for_review_only(self):
+        from brochure_reconciliation import resolve_brochure_route
+        route="/new-homes/florida/orlando/st-cloud/bridgewalk"
+        page={"community":"Bridgewalk","url":"https://www.lennar.com/new-homes/florida/orlando/brochure","classification":"source_access_challenge"}
+        self.assertEqual(resolve_brochure_route(page,[{"n":"Bridgewalk","url":"https://www.lennar.com"+route}]),(route,"existing_official_community_route"))
+    def test_collection_only_payload_is_scoped_not_name_matched(self):
+        from brochure_reconciliation import corroborate_structured_availability
+        state={"collection":{"__typename":"CommunityType","url":self.route+"/estate","name":"Estate Collection"}}
+        result=corroborate_structured_availability(state,state,{},self.route)
+        self.assertEqual(result["classification"],"structured_zero_active_observed")
+        self.assertFalse(result["authorizes_removal"])
+    def test_nearby_community_payload_is_rejected(self):
+        from brochure_reconciliation import corroborate_structured_availability
+        state={"collection":{"__typename":"CommunityType","url":self.route+"2/estate"}}
+        with self.assertRaises(ValueError):
+            corroborate_structured_availability(state,state,{},self.route)
