@@ -31,6 +31,21 @@ def safe_click(page, locator, timeout=10000):
             if attempt==2: raise
             page.wait_for_timeout(1000)
 
+def inspect_rows(page):
+    # Match rendered leaf text, including numeric and alphanumeric homesites.
+    return page.locator("body").evaluate(r"""body => {
+      const text = body.innerText.split("Available Homesites").pop().split("\nTour\n")[0];
+      const ids = new Set(text.split(/\n/).map(x=>x.trim()).filter(x=>/^[A-Z]{0,3}\d{2,6}$/.test(x)));
+      return Array.from(body.querySelectorAll("*")).filter(e=>e.children.length===0 && ids.has(e.textContent.trim()) && e.getClientRects().length).map(e=>{
+        let row=e;
+        for(let i=0;i<6 && row.parentElement;i++){
+          if(/\$[\d,]+/.test(row.innerText||"") && /\bbd\b/.test(row.innerText||"")) break;
+          row=row.parentElement;
+        }
+        return {homesite:e.textContent.trim(),text:row.innerText,html:row.outerHTML.slice(0,8000)};
+      });
+    }""")
+
 def main():
     report={"authorizes_removal":False,"complete":False,"responses":[],"pages":[]}
     with sync_playwright() as pw:
@@ -78,7 +93,7 @@ def main():
                     safe_click(page, visible[0], timeout=5000)
                     page.wait_for_timeout(1000)
                     if page.locator("body").inner_text()==before: break
-                report["pages"].append({"url":page.url,"community":"Meadow Pointe","text":page.locator("body").inner_text()[:60000],"availability_rows":page.get_by_text(re.compile(r"^M\\d+$")).evaluate_all("(xs)=>xs.map(x=>({text:x.innerText,html:x.parentElement.parentElement.outerHTML.slice(0,6000)}))")})
+                report["pages"].append({"url":page.url,"community":"Meadow Pointe","text":page.locator("body").inner_text()[:60000], "availability_rows":inspect_rows(page)})
             links=page.locator("a[href]").evaluate_all("(xs)=>xs.map(x=>({text:x.innerText,url:x.href}))")
             report["directory"]={"url":page.url,"title":page.title(),"text":page.locator("body").inner_text()[:60000],"links":links}
             page.screenshot(path="brochure-directory.png",full_page=True)
@@ -98,7 +113,7 @@ def main():
                         safe_click(page, visible[0], timeout=5000)
                         page.wait_for_timeout(1000)
                         if page.locator("body").inner_text()==before: break
-                    report["pages"].append({"url":page.url,"text":page.locator("body").inner_text()[:60000],"links":page.locator("a[href]").evaluate_all("(xs)=>xs.map(x=>({text:x.innerText,url:x.href}))")})
+                    report["pages"].append({"url":page.url,"text":page.locator("body").inner_text()[:60000],"availability_rows":inspect_rows(page),"links":page.locator("a[href]").evaluate_all("(xs)=>xs.map(x=>({text:x.innerText,url:x.href}))")})
                 except Exception as exc: report["pages"].append({"url":url,"error":str(exc)})
         finally:
             Path("brochure-source-audit.json").write_text(json.dumps(report,indent=2))
