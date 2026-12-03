@@ -81,3 +81,9 @@ class BrochureReconciliationTests(unittest.TestCase):
             self.assertEqual(apply_price_overlay(home,evidence,snapshot_verified=True)["p"],405000)
             self.assertEqual(apply_price_overlay(home,evidence)["p"],400000)
             self.assertEqual(apply_price_overlay(home,dict(evidence,status="S"),snapshot_verified=True),home)
+
+    def test_unpriced_coming_soon_row(self):
+        row=normalize_row({"homesite":"001","html":"BrochureHomesiteTable_comingSoon__vAd9F","text":"001\n4 bd • 2 ba\nDover\n1 Main St"})
+        self.assertEqual(row["status"],"S")
+        self.assertIsNone(row["price"])
+        self.assertTrue(eligible_new_community([row],community_verified=True))
