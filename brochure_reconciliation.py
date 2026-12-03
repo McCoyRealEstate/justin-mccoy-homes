@@ -72,7 +72,8 @@ def match_existing_addresses(brochure_rows, existing_rows):
     source = index(brochure_rows, "address")
     existing = index(existing_rows, "a")
     return {"matches": [{"lot": existing[k]["lot"], "homesite": source[k]["homesite"],
-                         "status": source[k]["status"], "price": source[k]["price"]}
+                         "status": source[k]["status"], "price": source[k]["price"],
+                         "previous_price": source[k].get("previous_price")}
                         for k in sorted(source.keys() & existing.keys())],
             "unmatched_brochure": [source[k] for k in sorted(source.keys()-existing.keys())],
             "unmatched_existing": [existing[k]["lot"] for k in sorted(existing.keys()-source.keys())],
