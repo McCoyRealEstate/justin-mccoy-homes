@@ -66,9 +66,15 @@ def main():
             except Exception: pass
         page.on("response",response)
         try:
-            page.goto(DIRECTORY,wait_until="domcontentloaded",timeout=60000)
-            page.wait_for_timeout(12000)
-            dismiss_consent(page)
+            for attempt in range(3):
+                try:
+                    page.goto(DIRECTORY,wait_until="domcontentloaded",timeout=60000)
+                    dismiss_consent(page)
+                    page.get_by_text("Meadow Pointe",exact=True).first.wait_for(state="visible",timeout=25000)
+                    break
+                except Exception:
+                    if attempt==2: raise
+                    page.wait_for_timeout(2000*(attempt+1))
             for _ in range(40):
                 controls=page.get_by_text(re.compile(r"^view (more|all)$",re.I),exact=True)
                 visible=[x for x in controls.all() if x.is_visible()]
