@@ -67,11 +67,13 @@ class CommunityLifecycleTests(unittest.TestCase):
         valid={"classification":"lot_not_in_page_data","http_status":200,
                "redirected":True,"matching_homesite_objects":0,
                "final_path_matches_lot":False}
-        self.assertTrue(verified_removed_listing(valid,"hidden-ridge",{}))
+        self.assertFalse(verified_removed_listing(valid,"hidden-ridge",{}))
+        absent = {"hidden-ridge": True}
+        self.assertTrue(verified_removed_listing(valid,"hidden-ridge",absent))
         self.assertFalse(verified_removed_listing({**valid,"redirected":False},
-                                                 "hidden-ridge",{}))
+                                                 "hidden-ridge",absent))
         self.assertFalse(verified_removed_listing({**valid,"matching_homesite_objects":1},
-                                                 "hidden-ridge",{}))
+                                                 "hidden-ridge",absent))
 
     def test_unknown_listing_retained_during_outage(self):
         item={"classification":"absent_from_community_page","http_status":200,
