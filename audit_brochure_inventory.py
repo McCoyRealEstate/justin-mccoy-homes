@@ -5,6 +5,32 @@ from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright
 
 DIRECTORY="https://www.lennar.com/new-homes/florida/orlando/brochure"
+def dismiss_consent(page):
+    """Use the site's own consent controls; tolerate late banner rendering."""
+    for selector in ("#onetrust-reject-all-handler", "#onetrust-accept-btn-handler", "#onetrust-close-btn-container button"):
+        button=page.locator(selector).first
+        if button.is_visible():
+            button.click(timeout=5000)
+            page.wait_for_timeout(500)
+            return
+    for label in ("Reject All", "Accept Cookies", "Accept All Cookies", "Accept All"):
+        button=page.get_by_role("button",name=label,exact=True).first
+        if button.is_visible():
+            button.click(timeout=5000)
+            page.wait_for_timeout(500)
+            return
+
+def safe_click(page, locator, timeout=10000):
+    from playwright.sync_api import TimeoutError
+    for attempt in range(3):
+        dismiss_consent(page)
+        try:
+            locator.click(timeout=timeout)
+            return
+        except TimeoutError:
+            if attempt==2: raise
+            page.wait_for_timeout(1000)
+
 def main():
     report={"authorizes_removal":False,"complete":False,"responses":[],"pages":[]}
     with sync_playwright() as pw:
@@ -27,30 +53,29 @@ def main():
         try:
             page.goto(DIRECTORY,wait_until="domcontentloaded",timeout=60000)
             page.wait_for_timeout(12000)
-            for label in ("Accept Cookies","Accept All Cookies","Accept All"):
-                b=page.get_by_role("button",name=label,exact=True)
-                if b.count() and b.first.is_visible(): b.first.click(timeout=3000); break
+            dismiss_consent(page)
             for _ in range(40):
                 controls=page.get_by_text(re.compile(r"^view (more|all)$",re.I),exact=True)
                 visible=[x for x in controls.all() if x.is_visible()]
                 if not visible: break
                 before=page.locator("body").inner_text()
-                visible[0].click(timeout=5000)
+                safe_click(page, visible[0], timeout=5000)
                 page.wait_for_timeout(1500)
                 if page.locator("body").inner_text()==before: break
             menu=page.get_by_text("Meadow Pointe",exact=True)
             if menu.count() and menu.first.is_visible():
                 report["community_control"]=menu.first.evaluate("(e)=>e.outerHTML.slice(0,3000)")
-                menu.first.click(timeout=10000)
+                safe_click(page, menu.first)
                 page.wait_for_timeout(5000)
+                dismiss_consent(page)
                 tab=page.get_by_text("Availability",exact=True)
-                if tab.count() and tab.first.is_visible(): tab.first.click(timeout=5000)
+                if tab.count() and tab.first.is_visible(): safe_click(page, tab.first, timeout=5000)
                 for _ in range(40):
                     more=page.get_by_text(re.compile(r"^view (more|all)$",re.I),exact=True)
                     visible=[x for x in more.all() if x.is_visible()]
                     if not visible: break
                     before=page.locator("body").inner_text()
-                    visible[0].click(timeout=5000)
+                    safe_click(page, visible[0], timeout=5000)
                     page.wait_for_timeout(1000)
                     if page.locator("body").inner_text()==before: break
                 report["pages"].append({"url":page.url,"community":"Meadow Pointe","text":page.locator("body").inner_text()[:60000],"availability_rows":page.get_by_text(re.compile(r"^M\\d+$")).evaluate_all("(xs)=>xs.map(x=>({text:x.innerText,html:x.parentElement.parentElement.outerHTML.slice(0,6000)}))")})
@@ -62,14 +87,15 @@ def main():
                 try:
                     page.goto(url,wait_until="domcontentloaded",timeout=45000)
                     page.wait_for_timeout(3000)
+                    dismiss_consent(page)
                     tab=page.get_by_text("Availability",exact=True)
-                    if tab.count() and tab.first.is_visible(): tab.first.click(timeout=5000)
+                    if tab.count() and tab.first.is_visible(): safe_click(page, tab.first, timeout=5000)
                     for _ in range(40):
                         more=page.get_by_text(re.compile(r"^view (more|all)$",re.I),exact=True)
                         visible=[x for x in more.all() if x.is_visible()]
                         if not visible: break
                         before=page.locator("body").inner_text()
-                        visible[0].click(timeout=5000)
+                        safe_click(page, visible[0], timeout=5000)
                         page.wait_for_timeout(1000)
                         if page.locator("body").inner_text()==before: break
                     report["pages"].append({"url":page.url,"text":page.locator("body").inner_text()[:60000],"links":page.locator("a[href]").evaluate_all("(xs)=>xs.map(x=>({text:x.innerText,url:x.href}))")})
