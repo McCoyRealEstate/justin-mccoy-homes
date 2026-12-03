@@ -72,3 +72,12 @@ class BrochureReconciliationTests(unittest.TestCase):
         row={"address":"1 Main St","homesite":"001","status":"S","price":405000,"previous_price":440000}
         result=match_existing_addresses([row],[{"a":"1 Main St","lot":"123001"}])
         self.assertEqual(result["matches"][0]["previous_price"],440000)
+
+    def test_active_inventory_repricing(self):
+        from brochure_price_overlay import apply_price_overlay
+        for status in ("M","U"):
+            home={"lot":"a","s":status,"p":400000}
+            evidence={"lot":"a","status":status,"price":405000}
+            self.assertEqual(apply_price_overlay(home,evidence,snapshot_verified=True)["p"],405000)
+            self.assertEqual(apply_price_overlay(home,evidence)["p"],400000)
+            self.assertEqual(apply_price_overlay(home,dict(evidence,status="S"),snapshot_verified=True),home)
