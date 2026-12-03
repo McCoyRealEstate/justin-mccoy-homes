@@ -43,3 +43,16 @@ def eligible_new_community(rows, *, community_verified=False):
         isinstance(row.get("homesite"), str) and bool(row["homesite"].strip())
         for row in rows
     )
+
+def review_snapshot(page):
+    """Normalize evidence without treating incomplete retrieval as empty inventory."""
+    if page.get("error"):
+        return {"verified": False, "rows": [], "reason": "retrieval_error"}
+    try:
+        rows = [normalize_row(row) for row in page.get("availability_rows", [])]
+        compare_community(rows, [])
+    except (ValueError, TypeError, KeyError):
+        return {"verified": False, "rows": [], "reason": "invalid_or_duplicate_rows"}
+    if not rows:
+        return {"verified": False, "rows": [], "reason": "empty_inventory_not_verified"}
+    return {"verified": True, "rows": rows, "authorizes_removal": False}
