@@ -50,3 +50,25 @@ class BrochureReconciliationTests(unittest.TestCase):
     def test_price_overlay_rejects_wrong_lot(self):
         from brochure_price_overlay import apply_price_overlay
         self.assertEqual(apply_price_overlay({"lot":"a","s":"S"},{"lot":"b","status":"S","price":437490},snapshot_verified=True)["np"],1)
+
+    def test_price_changes_without_status_change(self):
+        from brochure_price_overlay import apply_price_overlay
+        for price in (438490,442490,432490):
+            home={"lot":"2636072M147","s":"S","p":437490,"w":472490}
+            result=apply_price_overlay(home,{"lot":home["lot"],"status":"S","price":price},snapshot_verified=True)
+            self.assertEqual((result["p"],result["s"],result["w"]),(price,"S",price))
+    def test_multiple_homes_repriced_independently(self):
+        from brochure_price_overlay import apply_price_overlay
+        for lot,price in (("a",301000),("b",405000),("c",500000)):
+            result=apply_price_overlay({"lot":lot,"s":"S","p":price-1000},{"lot":lot,"status":"S","price":price},snapshot_verified=True)
+            self.assertEqual(result["p"],price)
+    def test_previous_price_preserved_only_when_published(self):
+        from brochure_price_overlay import apply_price_overlay
+        home={"lot":"a","s":"S","p":400000,"w":450000}
+        evidence={"lot":"a","status":"S","price":405000,"previous_price":440000}
+        self.assertEqual(apply_price_overlay(home,evidence,snapshot_verified=True)["w"],440000)
+        self.assertEqual(apply_price_overlay(home,evidence,snapshot_verified=False)["np"],1)
+    def test_reconciliation_carries_previous_price(self):
+        row={"address":"1 Main St","homesite":"001","status":"S","price":405000,"previous_price":440000}
+        result=match_existing_addresses([row],[{"a":"1 Main St","lot":"123001"}])
+        self.assertEqual(result["matches"][0]["previous_price"],440000)
