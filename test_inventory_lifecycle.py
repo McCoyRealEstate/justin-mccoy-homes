@@ -54,3 +54,24 @@ print('PASS verified resale after recovery')
 r,again=run(resold,resold+[home(LOT,410000)],[],'','later')
 assert again[-1]['p']==410000 and len({h['lot'] for h in again})==len(again)
 print('PASS second return without duplicates')
+
+waterlin = '11167720345'
+sanctuary = '11151720035'
+confirmed_baseline = base + [home(waterlin), home(sanctuary)]
+r, cleaned = run(confirmed_baseline, confirmed_baseline, [waterlin, sanctuary],
+                 'redirect_loop_unverified', '47147005942')
+assert [item['lot'] for item in r['removed']] == [waterlin]
+assert [item['lot'] for item in r['held_removals']] == [sanctuary]
+assert cleaned == base + [home(sanctuary)]
+print('PASS current Waterlin sale removes only the operator-confirmed lot')
+
+r, stale = run(confirmed_baseline, confirmed_baseline, [waterlin, sanctuary],
+               'redirect_loop_unverified', 'later')
+assert stale == confirmed_baseline and not r['removed']
+print('PASS Waterlin confirmation cannot remove a lot from a later baseline')
+
+updated_waterlin = home(waterlin, 425000)
+r, returned_waterlin = run(confirmed_baseline, base + [updated_waterlin, home(sanctuary)],
+                           [sanctuary], 'redirect_loop_unverified', '47147005942')
+assert updated_waterlin in returned_waterlin and not r['removed']
+print('PASS current source inventory takes precedence over the Waterlin sale confirmation')
