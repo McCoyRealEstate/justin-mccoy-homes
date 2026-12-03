@@ -129,3 +129,20 @@ class BrochureReconciliationTests(unittest.TestCase):
         self.assertEqual(row["status"],"S")
         self.assertIsNone(row["price"])
         self.assertTrue(eligible_new_community([row],community_verified=True))
+
+    def test_overlay_rejects_missing_or_blank_lot_identity(self):
+        from brochure_price_overlay import apply_price_overlay
+        for lot in (None, "", "   ", 123):
+            home = {"lot": lot, "s": "S", "np": 1, "p": 400000}
+            evidence = {"lot": lot, "status": "S", "price": 405000}
+            result = apply_price_overlay(home, evidence, snapshot_verified=True)
+            self.assertEqual(result["p"], 400000)
+            self.assertEqual(result["np"], 1)
+            self.assertNotIn("brochure_price_verified", result)
+
+    def test_overlay_does_not_invent_discount_when_previous_price_is_lower(self):
+        from brochure_price_overlay import apply_price_overlay
+        home = {"lot": "123001", "s": "S", "p": 400000}
+        evidence = {"lot": "123001", "status": "S", "price": 405000, "previous_price": 400000}
+        result = apply_price_overlay(home, evidence, snapshot_verified=True)
+        self.assertEqual((result["p"], result["w"]), (405000, 405000))
