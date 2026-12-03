@@ -4,7 +4,7 @@ name: Lennar Phase 8 - Automatic Refresh (Every Hour)
 on:
   workflow_dispatch:
   push:
-    branches: [main, maintenance/source-recovery-20261127, maintenance/community-reporting-20261127, release/inventory-confirmations-20261203]
+    branches: [main, maintenance/source-recovery-20261127, maintenance/community-reporting-20261127, release/inventory-confirmations-20261203, release/targeted-coming-soon-prices-20261203]
     paths:
       - '.github/workflows/lennar-phase8-auto-refresh.yml'
       - 'community_lifecycle.py'
@@ -14,6 +14,8 @@ on:
       - 'lennar_phase6_dry_run.py'
       - 'data/inventory-restoration-20261203.json'
       - 'prepare_city_inventory.py'
+      - 'targeted_coming_soon_prices.py'
+      - 'tests/test_targeted_coming_soon_prices.py'
       - 'generate_community_pages.py'
       - 'tests/test_community_lifecycle.py'
       - 'homepage-v2-preview.html'
@@ -91,6 +93,16 @@ jobs:
           python lennar_phase6_dry_run.py
           python lennar_phase8_finalize.py
           python validate_photo_hierarchy.py lennar_preview/index-phase8-candidate.html
+      - name: Validate targeted Coming Soon pricing safeguards
+        if: steps.freshness.outputs.skip != 'true'
+        run: python -m unittest discover -s tests -p test_targeted_coming_soon_prices.py -v
+      - name: Install optional brochure browser
+        if: steps.freshness.outputs.skip != 'true'
+        continue-on-error: true
+        run: python -m pip install playwright && python -m playwright install --with-deps chromium
+      - name: Enrich only verified public Coming Soon prices
+        if: steps.freshness.outputs.skip != 'true'
+        run: python targeted_coming_soon_prices.py
       - name: Validate candidate and prepare change report
         if: steps.freshness.outputs.skip != 'true'
         run: |
@@ -124,6 +136,7 @@ jobs:
             'added':diff['added'],'removed':diff['removed'],'updated_count':diff['updated_count'],
             'held_removals':diff.get('held_removals',[]),
             'coming_soon_count':diff['coming_soon_count'],'communities':diff['communities'],
+            'coming_soon_price_audit':json.loads((root/'coming-soon-prices-report.json').read_text()),
             'identical_to_baseline':src==candidate},indent=2))
           PY
           node --check lennar_preview/phase8-scripts.js
@@ -166,6 +179,7 @@ jobs:
             lennar_preview/verification-report.json
             lennar_preview/phase6-publish-diff.json
             lennar_preview/photo-hierarchy-report.json
+            lennar_preview/coming-soon-prices-report.json
           if-no-files-found: error
           retention-days: 90
       - name: Publish only if enabled and verified changes exist
