@@ -4,7 +4,7 @@ name: Lennar Phase 8 - Automatic Refresh (Every Hour)
 on:
   workflow_dispatch:
   push:
-    branches: [main, maintenance/source-recovery-20261127, maintenance/community-reporting-20261127]
+    branches: [main, maintenance/source-recovery-20261127, maintenance/community-reporting-20261127, release/inventory-confirmations-20261203]
     paths:
       - '.github/workflows/lennar-phase8-auto-refresh.yml'
       - 'community_lifecycle.py'
@@ -12,6 +12,7 @@ on:
       - 'verify_lennar_preview.py'
       - 'assets/jm-language.js'
       - 'lennar_phase6_dry_run.py'
+      - 'data/inventory-restoration-20261203.json'
       - 'prepare_city_inventory.py'
       - 'generate_community_pages.py'
       - 'tests/test_community_lifecycle.py'

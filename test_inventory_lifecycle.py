@@ -6,19 +6,32 @@ LOT='11166720149'
 def home(lot,price=400000):
     return dict(lot=lot,cm='c0',s='M',p=price,a='Test address')
 def html(homes):
-    vals=dict(D=dict(h=homes,c=[dict(id='c'+str(i)) for i in range(20)]),LU={h['lot']:h['lot'] for h in homes},PH=[],HIMG={},PLANPH={},IMG={},IMPORTED='',UPDATED='')
+    vals=dict(D=dict(h=homes,c=[dict(id='c'+str(i)) for i in range(20)]),LU={h['lot']:h['lot'] for h in homes},PH=['fixture-photo'],HIMG={},PLANPH={},IMG={},IMPORTED='',UPDATED='')
     return '\n'.join('const '+k+' = '+json.dumps(v)+';' for k,v in vals.items())+'\nif (h.s === "S" || h.s === "C") h.np = 1'
-def run(old,new,missing,classification,runid):
+def run(old,new,missing,classification,runid,restoration=None):
     with tempfile.TemporaryDirectory() as tmp:
         p=Path(tmp); out=p/'lennar_preview';out.mkdir();(p/'data').mkdir()
         shutil.copy(SCRIPT,p/SCRIPT.name)
         shutil.copy(SCRIPT.with_name('community_lifecycle.py'),p/'community_lifecycle.py')
         baseline=html(old)
+        baseline_hash = hashlib.sha256(baseline.encode()).hexdigest()
+        fixture = dict(baseline_sha256=baseline_hash if restoration else 'different-baseline',
+                       listings=restoration or [])
+        (p/'data/inventory-restoration-20261203.json').write_text(json.dumps(fixture))
         (p/'index.html').write_text(baseline)
         (out/'index-normalized-unpublished.html').write_text(html(new))
         (p/'data/inventory-freshness.json').write_text(json.dumps(dict(refresh_run_id=runid)))
         (out/'preview-report.json').write_text(json.dumps(dict(passed=True,result=dict(publish_performed=False,original_sha256=hashlib.sha256(baseline.encode()).hexdigest(),missing_existing_retained=missing))))
-        (out/'verification-report.json').write_text(json.dumps(dict(passed=True,listings=[dict(lot=k,classification=classification,http_status=200,redirected=True,matching_homesite_objects=0,final_path_matches_lot=False) for k in missing])))
+        listings = [
+            dict(lot=k, classification=classification, http_status=200,
+                 redirected=True, matching_homesite_objects=0, final_path_matches_lot=False)
+            for k in missing
+        ]
+        if classification == 'listing_explicitly_sold':
+            for listing in listings:
+                listing.update(redirected=False, matching_homesite_objects=1,
+                               final_path_matches_lot=True, statuses=['SOLD'])
+        (out/'verification-report.json').write_text(json.dumps(dict(passed=True, listings=listings)))
         subprocess.run([sys.executable,str(p/SCRIPT.name)],check=True,capture_output=True,text=True)
         assert (p/'index.html').read_text()==baseline
         report=json.loads((out/'phase6-publish-diff.json').read_text())
@@ -36,9 +49,45 @@ print('PASS returned candidate with fresh price and address')
 r,held=run(active,active,[LOT],'fetch_error','later')
 assert held==active and r['held_removals'][0]['lot']==LOT
 print('PASS later source failure retains listing')
-r,resold=run(held,held,[LOT],'lot_not_in_page_data','later')
+r,redirected=run(held,held,[LOT],'lot_not_in_page_data','later')
+assert redirected==active and r['held_removals'][0]['lot']==LOT
+print('PASS floor plan redirect retains the listing in an active community')
+r,resold=run(redirected,redirected,[LOT],'listing_explicitly_sold','later')
 assert resold==base and r['removed'][0]['lot']==LOT
 print('PASS verified resale after recovery')
 r,again=run(resold,resold+[home(LOT,410000)],[],'','later')
 assert again[-1]['p']==410000 and len({h['lot'] for h in again})==len(again)
 print('PASS second return without duplicates')
+
+waterlin = '11167720345'
+sanctuary = '11151720035'
+confirmed_baseline = base + [home(waterlin), home(sanctuary)]
+r, cleaned = run(confirmed_baseline, confirmed_baseline, [waterlin, sanctuary],
+                 'redirect_loop_unverified', '47147005942')
+assert [item['lot'] for item in r['removed']] == [waterlin]
+assert [item['lot'] for item in r['held_removals']] == [sanctuary]
+assert cleaned == base + [home(sanctuary)]
+print('PASS current Waterlin sale removes only the operator-confirmed lot')
+
+r, stale = run(confirmed_baseline, confirmed_baseline, [waterlin, sanctuary],
+               'redirect_loop_unverified', 'later')
+assert stale == confirmed_baseline and not r['removed']
+print('PASS Waterlin confirmation cannot remove a lot from a later baseline')
+
+updated_waterlin = home(waterlin, 425000)
+r, returned_waterlin = run(confirmed_baseline, base + [updated_waterlin, home(sanctuary)],
+                           [sanctuary], 'redirect_loop_unverified', '47147005942')
+assert updated_waterlin in returned_waterlin and not r['removed']
+print('PASS current source inventory takes precedence over the Waterlin sale confirmation')
+
+restored = home('restored', 313290)
+restoration = [dict(home=restored, url='community/plan/restored',
+                    photo_sha256=hashlib.sha256(b'fixture-photo').hexdigest())]
+r, restored_candidate = run(base, base, [], '', 'later', restoration)
+assert restored_candidate[-1] == restored and r['added'][0]['lot'] == 'restored'
+reappeared = home('restored', 315290)
+r, current_candidate = run(base, base + [reappeared], [], '', 'later', restoration)
+assert current_candidate[-1] == reappeared
+r, later_candidate = run(base, base, [], '', 'later')
+assert later_candidate == base and not r['added']
+print('PASS restoration is scoped to the reviewed baseline and current source inventory takes precedence')

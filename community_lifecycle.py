@@ -20,7 +20,9 @@ def verified_removed_listing(item, community_id, source_absent):
     """A failed fetch or unverified page must never cause a home to disappear."""
     kind = item.get("classification")
     if kind == "lot_not_in_page_data":
-        return (item.get("http_status") == 200 and item.get("redirected") is True
+        # Active communities can redirect still-available lots to their floor plans.
+        return (source_absent.get(community_id) is True
+                and item.get("http_status") == 200 and item.get("redirected") is True
                 and item.get("matching_homesite_objects") == 0
                 and item.get("final_path_matches_lot") is False)
     if kind == "absent_from_community_page":
