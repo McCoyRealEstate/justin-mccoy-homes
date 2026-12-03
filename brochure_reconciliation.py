@@ -56,3 +56,24 @@ def review_snapshot(page):
     if not rows:
         return {"verified": False, "rows": [], "reason": "empty_inventory_not_verified"}
     return {"verified": True, "rows": rows, "authorizes_removal": False}
+
+def match_existing_addresses(brochure_rows, existing_rows):
+    """Read-only match within a single community; retain full source lot IDs."""
+    def address_key(value):
+        return " ".join(re.findall(r"[a-z0-9]+", str(value or "").casefold()))
+    def index(rows, field):
+        result = {}
+        for row in rows:
+            key = address_key(row.get(field))
+            if not key or key in result:
+                raise ValueError("Missing or ambiguous address")
+            result[key] = row
+        return result
+    source = index(brochure_rows, "address")
+    existing = index(existing_rows, "a")
+    return {"matches": [{"lot": existing[k]["lot"], "homesite": source[k]["homesite"],
+                         "status": source[k]["status"], "price": source[k]["price"]}
+                        for k in sorted(source.keys() & existing.keys())],
+            "unmatched_brochure": [source[k] for k in sorted(source.keys()-existing.keys())],
+            "unmatched_existing": [existing[k]["lot"] for k in sorted(existing.keys()-source.keys())],
+            "authorizes_removal": False}
