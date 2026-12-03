@@ -2,7 +2,8 @@
 import json,re
 from pathlib import Path
 from urllib.parse import urlsplit
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import TimeoutError, sync_playwright
+from brochure_reconciliation import classify_missing_table
 
 DIRECTORY="https://www.lennar.com/new-homes/florida/orlando/brochure"
 def dismiss_consent(page):
@@ -21,7 +22,6 @@ def dismiss_consent(page):
             return
 
 def safe_click(page, locator, timeout=10000):
-    from playwright.sync_api import TimeoutError
     for attempt in range(3):
         dismiss_consent(page)
         try:
@@ -30,6 +30,16 @@ def safe_click(page, locator, timeout=10000):
         except TimeoutError:
             if attempt==2: raise
             page.wait_for_timeout(1000)
+
+def expand_view_controls(page):
+    for _ in range(40):
+        controls=page.get_by_text(re.compile(r"^view (more|all)$",re.I),exact=True)
+        visible=[x for x in controls.all() if x.is_visible()]
+        if not visible: break
+        before=page.locator("body").inner_text()
+        safe_click(page, visible[0], timeout=5000)
+        page.wait_for_timeout(1500)
+        if page.locator("body").inner_text()==before: break
 
 def inspect_rows(page):
     # Select actual table rows, not price-dependent ancestors or arbitrary numbers.
@@ -71,14 +81,7 @@ def main():
                 except Exception:
                     if attempt==2: raise
                     page.wait_for_timeout(2000*(attempt+1))
-            for _ in range(40):
-                controls=page.get_by_text(re.compile(r"^view (more|all)$",re.I),exact=True)
-                visible=[x for x in controls.all() if x.is_visible()]
-                if not visible: break
-                before=page.locator("body").inner_text()
-                safe_click(page, visible[0], timeout=5000)
-                page.wait_for_timeout(1500)
-                if page.locator("body").inner_text()==before: break
+            expand_view_controls(page)
             directory_text=page.locator("body").inner_text()
             report["directory"]={"url":page.url,"title":page.title(),"text":directory_text}
             page.screenshot(path="brochure-directory.png",full_page=True)
@@ -89,6 +92,8 @@ def main():
                 try:
                     page.goto(DIRECTORY,wait_until="domcontentloaded",timeout=45000)
                     menu=page.get_by_text(name,exact=True).first
+                    if not menu.is_visible():
+                        expand_view_controls(page)
                     menu.wait_for(state="visible",timeout=20000)
                     safe_click(page,menu)
                     page.wait_for_url(lambda url: url.rstrip("/") != DIRECTORY and url.rstrip("/").endswith("/brochure"),timeout=20000)
@@ -98,26 +103,17 @@ def main():
                         safe_click(page,tab,timeout=5000)
                     try:
                         page.get_by_text("Available Homesites",exact=True).first.wait_for(state="visible",timeout=12000)
-                    except Exception:
+                    except TimeoutError:
                         body=page.locator("body").inner_text()
-                        lines=[line.strip() for line in body.splitlines() if line.strip()]
-                        heading=lines.index(name) if name in lines else -1
-                        status=lines[heading+1].casefold() if heading>=0 and heading+1<len(lines) else ""
-                        classification="sold_out_candidate" if status=="sold out" else ("prelaunch_candidate" if status=="coming soon" else "unresolved_no_table")
+                        classification=classify_missing_table(name, body)
                         report["pages"].append({"community":name,"url":page.url,"classification":classification,"availability_rows":[],"text":body[:12000],"error":"No homesite table; independent verification required"})
                         continue
-                    for _ in range(40):
-                        controls=page.get_by_text(re.compile(r"^view (more|all)$",re.I),exact=True)
-                        visible=[x for x in controls.all() if x.is_visible()]
-                        if not visible: break
-                        before=page.locator("body").inner_text()
-                        safe_click(page,visible[0],timeout=5000)
-                        page.wait_for_timeout(1000)
-                        if page.locator("body").inner_text()==before: break
+                    expand_view_controls(page)
                     rows=inspect_rows(page)
                     report["pages"].append({"community":name,"url":page.url,"availability_rows":rows,"text":page.locator("body").inner_text()[:60000]})
                 except Exception as exc:
-                    report["pages"].append({"community":name,"url":page.url,"error":str(exc),"text":page.locator("body").inner_text()[:12000]})
+                    body=page.locator("body").inner_text(timeout=5000)
+                    report["pages"].append({"community":name,"url":page.url,"error":str(exc),"classification":classify_missing_table(name, body),"text":body[:12000]})
         finally:
             Path("brochure-source-audit.json").write_text(json.dumps(report,indent=2))
             print(json.dumps({"directory":report.get("directory",{}),"responses":[x for x in report["responses"] if x["host"]=="www.lennar.com" and not any(t in x["path"] for t in ("experiments","onetrust","auth/session"))][:40],"community_control":report.get("community_control"),"pages":[{"url":x["url"],"error":x.get("error"),"community":x.get("community"),"classification":x.get("classification"),"row_count":len(x.get("availability_rows",[])),"availability_rows":[{"homesite":y["homesite"],"text":y["text"],"status_classes":re.findall(r"BrochureHomesiteTable_(?:moveInReady|underConstruction|comingSoon|sold)__[A-Za-z0-9_]+",y["html"])} for y in x.get("availability_rows",[])],"availability_text":x.get("text","").split("Available Homesites")[-1][:12000]} for x in report["pages"]]},indent=2))

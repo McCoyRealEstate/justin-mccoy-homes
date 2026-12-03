@@ -77,6 +77,12 @@ try:
                 item['classification']='operator_confirmed_sale_20261203'
             elif lot in {'11151720035','11177720109','26375720401'}:
                 ok=False
+        # The Dec 3 production refresh still held this confirmed sale after
+        # redirect verification. Scope the confirmation to that exact snapshot.
+        if (lot == '11167720345' and classification == 'redirect_loop_unverified'
+                and json.loads((ROOT/'data/inventory-freshness.json').read_text()).get('refresh_run_id') == '47147005942'):
+            ok=True
+            item['classification']='operator_confirmed_sale_20261203'
         if ok and lot in newhomes:confirmed.append(lot)
         else:hold.append({'lot':lot,'classification':classification})
     # Keep unresolved listings exactly as previously verified; never delete on fetch failure.

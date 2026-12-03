@@ -1,8 +1,21 @@
 import unittest
 from report_brochure_discrepancies import reconcile
-from brochure_reconciliation import eligible_new_community, normalize_row, compare_community, match_existing_addresses, review_snapshot
+from brochure_reconciliation import classify_missing_table, eligible_new_community, normalize_row, compare_community, match_existing_addresses, review_snapshot
 
 class BrochureReconciliationTests(unittest.TestCase):
+    def test_missing_table_keeps_access_challenges_distinct(self):
+        body = "www.lennar.com\nPerforming security verification"
+        self.assertEqual(classify_missing_table("Bridgewalk", body), "source_access_challenge")
+
+    def test_sold_out_banner_with_active_label_is_a_candidate(self):
+        body = "Overview\nHidden Ridge\nActively selling\n•\nSold Out\n187 Puma Loop"
+        self.assertEqual(classify_missing_table("Hidden Ridge", body), "sold_out_candidate")
+        self.assertFalse(review_snapshot({"classification": "sold_out_candidate",
+                                          "availability_rows": []})["verified"])
+
+    def test_collection_label_cannot_classify_community(self):
+        body = "Overview\nRidgebrooke\nAbout this community\nClassic Collection\nComing Soon"
+        self.assertEqual(classify_missing_table("Ridgebrooke", body), "unresolved_no_table")
     def test_report_keeps_inventory_visible_when_brochure_pages_are_unverified(self):
         data = {
             "c": [{"id": cid} for cid in ("verified", "failed", "missing")],
@@ -29,6 +42,7 @@ class BrochureReconciliationTests(unittest.TestCase):
         })
         self.assertFalse(report["authorizes_removal"])
         self.assertEqual([candidate["lot"] for candidate in candidates], ["1001"])
+
 
     def test_empty_community(self):
         self.assertFalse(eligible_new_community([], community_verified=True))

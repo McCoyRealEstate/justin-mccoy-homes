@@ -17,7 +17,7 @@ def reconcile(audit, data):
         snapshot=review_snapshot(page)
         item={"community":page.get("community"),"id":cid,"verified":snapshot["verified"]}
         if not snapshot["verified"]:
-            item["reason"]=snapshot["reason"]
+            item["reason"]=page.get("classification") or snapshot["reason"]
         elif cid not in communities:
             item["new_community_review"]=snapshot["rows"]
         else:

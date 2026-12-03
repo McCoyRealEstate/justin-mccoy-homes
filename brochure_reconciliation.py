@@ -4,6 +4,25 @@ from inventory_removal_policy import verified_price
 
 STATUS = {"moveInReady": "M", "underConstruction": "U", "comingSoon": "S"}
 
+def classify_missing_table(community, body):
+    """Describe missing source evidence without treating it as inventory."""
+    lines = [line.strip().casefold() for line in body.splitlines() if line.strip()]
+    if "performing security verification" in lines:
+        return "source_access_challenge"
+    try:
+        heading = lines.index(community.strip().casefold())
+    except ValueError:
+        return "unresolved_no_table"
+    for label in lines[heading + 1:]:
+        if label == "sold out":
+            return "sold_out_candidate"
+        if label == "coming soon":
+            return "prelaunch_candidate"
+        if label not in {"actively selling", "•"}:
+            break
+    return "unresolved_no_table"
+
+
 def normalize_row(row):
     html = row.get("html", "")
     statuses = set(re.findall(r"BrochureHomesiteTable_(moveInReady|underConstruction|comingSoon)__", html))
