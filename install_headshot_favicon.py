@@ -2,6 +2,7 @@ from pathlib import Path
 import re
 import sys
 import hashlib
+from io import BytesIO
 from PIL import Image, ImageOps
 from html.parser import HTMLParser
 from urllib.parse import urlsplit, unquote
@@ -52,9 +53,12 @@ def verify_images(original, png, touch, ico):
     expected_touch = expected.resize((180,180), Image.Resampling.LANCZOS)
     assert touch.format == 'PNG' and touch.size == (180,180) and touch.convert('RGBA').tobytes() == expected_touch.tobytes(), 'Apple touch icon mismatch'
     assert ico.format == 'ICO' and ico.ico.sizes() == {(16,16),(32,32),(48,48)}, 'ICO size mismatch'
-    for size in ico.ico.sizes():
-        expected_size = expected.resize(size, Image.Resampling.LANCZOS)
-        assert ico.ico.getimage(size).convert('RGBA').tobytes() == expected_size.tobytes(), 'Headshot ICO mismatch: '+str(size)
+    reference = BytesIO()
+    expected.save(reference, format='ICO', sizes=[(16,16),(32,32),(48,48)])
+    reference.seek(0)
+    with Image.open(reference) as expected_ico:
+        for size in ico.ico.sizes():
+            assert ico.ico.getimage(size).convert('RGBA').tobytes() == expected_ico.ico.getimage(size).convert('RGBA').tobytes(), 'Headshot ICO mismatch: '+str(size)
 
 def validate(root):
     root = Path(root)
