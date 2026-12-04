@@ -1,0 +1,21 @@
+name: Buyer experience polish regression
+on:
+  pull_request:
+  push:
+    branches: [main, 'fix/site-polish-20261204']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  buyer-experience:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: python -m pip install playwright
+      - run: python -m playwright install --with-deps chromium webkit
+      - run: node --check assets/ownership-details.js && node --check assets/inventory-freshness.js && node --check home-finder.js && node --check assets/jm-language.js && python -m py_compile generate_city_experience.py tests/test_website_polish.py
+      - run: python tests/test_website_polish.py

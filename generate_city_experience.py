@@ -109,41 +109,9 @@ for slug,city in cities.items():
         s=re.sub(r'<script type="application/ld\+json">.*?</script>',lambda _: '<script type="application/ld+json">'+json.dumps(schema)+'</script>',s,count=1,flags=re.S)
         # Use the existing footer area and native link styling; no new hero or controls.
         section='<section class="section local-search" id="city-community-seo" aria-label="Lennar communities in '+escape(city)+'"><div class="wrap"><h2>Communities in '+escape(city)+'</h2><nav class="city-links" aria-label="Community guides">'+''.join('<a href="/communities/'+ident+'.html">'+escape(name)+' →</a>' for ident,name in links)+'</nav></div></section>'
-        # Use verified local inventory relationships rather than generic SEO filler.
-        active_ids={str(c['id']) for c in directory if c.get('availability_state') not in ('retired','sold_out')}
-        local_homes=[h for h in feed.get('homes',[]) if str(h.get('community_id')) in active_ids and city_key(h.get('city',''))==city_key(city)]
-        plans=sorted({str(h['plan']) for h in local_homes if h.get('plan')},key=str.casefold)
-        active_names=[name for ident,name in links if ident in active_ids and not name.lower().startswith('still interested in')]
-        local_copy={
-            'groveland':'Compare Groveland communities and floor plans in Lake County.',
-            'clermont':'Explore Clermont new construction options in Lake County.',
-            'minneola':'Compare new homes and community options in Minneola, Lake County.',
-            'st-cloud':'Explore St. Cloud communities and new construction options in Osceola County.',
-            'davenport':'Compare Davenport community locations and available floor plans.',
-            'haines-city':'Explore Haines City new construction in Polk County.',
-            'kissimmee':'Compare Kissimmee new home options in Osceola County.',
-            'eustis':'Explore Eustis new construction in Lake County.',
-            'dundee':'Compare Dundee new homes in Polk County.',
-            'eagle-lake':'Explore Eagle Lake community options in Polk County.',
-            'edgewater':'Explore Edgewater new construction in Volusia County.',
-            'lake-wales':'Compare Lake Wales new homes in Polk County.',
-            'winter-haven':'Explore Winter Haven new construction in Polk County.',
-        }
-        intro=local_copy.get(slug,'Explore new construction options in '+city+', Florida.')
-        if active_names:
-            intro+=' Community guides include '+', '.join(active_names)+'.'
-        if plans:
-            intro+=' Floor plans currently represented in our inventory include '+', '.join(plans[:6])+'.'
-        if local_homes:
-            beds=[h['beds'] for h in local_homes if isinstance(h.get('beds'),(int,float)) and h['beds']>0]
-            sizes=[h['sqft'] for h in local_homes if isinstance(h.get('sqft'),(int,float)) and h['sqft']>0]
-            if beds:
-                lo,hi=min(beds),max(beds)
-                intro+=' Listed floor plans offer '+(str(lo) if lo==hi else str(lo)+' to '+str(hi))+' bedrooms.'
-            if sizes:
-                lo,hi=min(sizes),max(sizes)
-                intro+=' Listed home sizes range from '+format(int(lo),',')+' to '+format(int(hi),',')+' square feet.' if lo!=hi else ' Listed home size is '+format(int(lo),',')+' square feet.'
-        intro+=' Review current listings for availability and contact Justin McCoy to compare home features and arrange a tour.'
+        # Short buyer-focused descriptions; community links and schema retain verified relationships.
+        local_copy={"groveland":"Explore new homes in Groveland, Lake County, and find a community that suits the way you want to live. Browse the guides below to compare floor plans, home features and available homes.","clermont":"Find your next home in Clermont, Lake County. Explore the communities below to compare layouts, locations and current listings before deciding which homes you would like to tour.","minneola":"Considering a new home in Minneola? Explore the Lake County communities below to see which floor plans, locations and available homes fit your priorities.","st-cloud":"Discover new construction communities in St. Cloud, Osceola County. Explore the neighborhoods below, compare available homes and floor plans, and find the right fit for your lifestyle and budget.","davenport":"Explore Davenport's new home communities with your budget, daily routine and space needs in mind. The guides below make it easy to compare locations, floor plans and current listings.","haines-city":"Start your new home search in Haines City, Polk County. Browse the communities below to compare available homes, floor plans and the features that matter most to you.","kissimmee":"Looking for a new home in Kissimmee, Osceola County? Explore the communities below to compare locations, home designs and available listings at your own pace.","eustis":"Explore new construction in Eustis, Lake County. Visit the community guides below to learn about the homes and floor plans available as you narrow down your search.","dundee":"Discover new home options in Dundee, Polk County. Compare the communities below to find a layout, price range and location that work for your next chapter.","eagle-lake":"Find new home possibilities in Eagle Lake, Polk County. Use the community guides below to explore floor plans, compare current listings and plan your next visit.","edgewater":"Explore new homes in Edgewater, Volusia County. Browse the communities below to compare home designs, locations and available listings before planning a tour.","lake-wales":"Considering a move to Lake Wales, Polk County? Explore the community guides below to compare available homes and layouts and see which options fit your needs.","winter-haven":"Discover new construction communities in Winter Haven, Polk County. Explore the guides below to compare homes, floor plans and locations that suit your budget and lifestyle."}
+        intro=local_copy.get(slug,'Explore new homes in '+city+', Florida. Compare the communities below to find a location and floor plan that fit your needs.')
         section=section.replace('</h2>','</h2><p class="sub">'+escape(intro)+'</p>',1)
         marker='<footer class="footer">'
         assert s.count(marker)==1, 'Missing or ambiguous city footer insertion point'

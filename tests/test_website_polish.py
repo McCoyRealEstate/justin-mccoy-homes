@@ -1,0 +1,119 @@
+"""Browser regression for buyer-facing polish, using isolated synthetic inventory."""
+import argparse
+import functools
+import http.server
+import json
+import threading
+from pathlib import Path
+from datetime import datetime, timezone
+from playwright.sync_api import sync_playwright, expect
+
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self,*args): pass
+
+def check(browser,root,origin,production,viewport):
+    ctx=browser.new_context(viewport=viewport)
+    page=ctx.new_page()
+    raw=[]
+    for i in range(100):
+        raw.append({'lot':'fixture'+str(i),'cm':'fixture','pl':'Fixture '+str(i),'a':str(i)+' Test Lane','p':400000+i*1000,'bd':4,'ba':3,'sq':2366,'s':'M','collection_url':'https://example.test/collection','ownership':{'source':'https://example.test/collection','collection':'Coastline Collection','tax':1,'hoa':88,'hoa_monthly':True,'assessment':2775.48,'assessment_monthly':False}})
+    raw[1]['ownership']['assessment']=231.29
+    raw[1]['ownership']['assessment_monthly']=True
+    raw[2]['ownership'].pop('assessment_monthly')
+    feed={'D':{'c':[{'id':'fixture','n':'Fixture Community','city':'St. Cloud'}],'h':raw},'IMG':{},'PH':[],'PLANPH':{},'HIMG':{},'LU':{}}
+    homes=[{'lot':h['lot'],'plan':h['pl'],'city':'St. Cloud','community':'Fixture Community','community_id':'fixture','price':h['p'],'beds':4,'baths':3,'sqft':2366,'availability':'Move-in ready'} for h in raw]
+    fresh={'verified_at':datetime.now(timezone.utc).isoformat(),'verification_status':'complete','held_removals':[]}
+    def intercept(route):
+        from urllib.parse import urlsplit
+        u=urlsplit(route.request.url)
+        if not route.request.url.startswith(origin+'/'): return route.abort()
+        if u.path=='/data/verified-homepage.json': return route.fulfill(json=feed)
+        if u.path=='/data/inventory-freshness.json': return route.fulfill(json=fresh)
+        if u.path=='/data/inventory.json': return route.fulfill(json={'listings':[]})
+        if u.path=='/home-finder/inventory.json': return route.fulfill(json=homes)
+        if u.path=='/data/floorplans.json': return route.fulfill(json={'lots':{h['lot']:{'tour':'https://my.matterport.com/show/?m=fixture',**({'tour_source':'owner_approved_meadow_pointe_model_tour'} if h['lot']=='fixture1' else {})} for h in raw},'models':{}})
+        if u.path=='/home-finder/' and not production:
+            return route.fulfill(content_type='text/html; charset=utf-8',body='<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><header></header>'+(root/'home-finder-body.html').read_text()+'<script src="/assets/jm-language.js"></script><script src="/home-finder-engine.js"></script><script src="/home-finder.js"></script></body></html>')
+        if u.path=='/' and not production:
+            return route.fulfill(content_type='text/html; charset=utf-8',body=(root/'homepage-v2-preview.html').read_text())
+        if u.path=='/__freshness_fixture__':
+            return route.fulfill(content_type='text/html',body='<main class="inventory-section"><h2>Available Homes</h2><p id="inventory-count">1 home</p><article class="home-card" data-homesite="fixture0"><span class="home-status">Move-in ready</span></article></main><script src="/assets/inventory-freshness.js"></script>')
+        return route.continue_()
+    ctx.route('**/*',intercept)
+    page.goto(origin+'/__freshness_fixture__')
+    expect(page.locator('[role=status]')).to_contain_text('Last updated')
+    assert 'Confirm current pricing and availability' not in page.locator('body').inner_text()
+    fresh['verification_status']='partial'
+    fresh['held_removals']=[{'lot':'fixture0'}]
+    page.reload()
+    expect(page.locator('[role=status]')).to_contain_text('Last checked')
+    expect(page.locator('.home-status')).to_have_text('Confirm availability')
+    assert 'Confirm current pricing and availability' not in page.locator('body').inner_text()
+    fresh['verification_status']='complete'
+    fresh['held_removals']=[]
+    page.goto(origin+'/home-finder/')
+    page.locator('#finder-query').fill('4 bedrooms under $450k')
+    page.locator('#finder-form button[type=submit]:enabled').click()
+    links=page.locator('#finder-results a[data-finder-lot]')
+    expect(links).to_have_count(6)
+    ids=links.evaluate_all('(links)=>links.map(a=>a.dataset.finderLot)')
+    for i in (0,1,2):
+        links.nth(i).click()
+        dialog=page.locator('#detail')
+        expect(dialog).to_be_visible(timeout=20000)
+        expect(dialog.locator('h2').first).to_have_text('Fixture '+str(i))
+        tour=dialog.locator('.property-tour-launch')
+        expect(tour).to_be_visible()
+        expect(tour).to_have_attribute('target','_blank')
+        expect(tour).to_have_attribute('rel','noopener noreferrer')
+        if i==1: expect(dialog.locator('.property-tour-note')).to_contain_text('Waterlin')
+        else: expect(dialog.locator('.property-tour-note')).to_have_count(0)
+        fee=dialog.locator('summary').filter(has_text='HOA & CDD Fees')
+        fee.click()
+        expect(dialog.get_by_text('HOA (monthly)',exact=True)).to_be_visible()
+        if i<2:
+            expect(dialog.get_by_text('CDD (monthly equivalent)' if i==0 else 'CDD (monthly)',exact=True)).to_be_visible()
+            expect(dialog.get_by_text('$319.29',exact=True)).to_be_visible()
+            assert '$2,775.48' not in dialog.inner_text()
+            assert 'CDD (annual)' not in dialog.inner_text()
+        else:
+            expect(dialog.get_by_text('CDD',exact=True)).to_be_visible()
+            expect(dialog.get_by_text('Total estimated monthly HOA & CDD',exact=True)).to_have_count(0)
+        if i==1: page.keyboard.press('Escape')
+        else: page.locator('#close').click()
+        page.wait_for_url('**/home-finder/**')
+        expect(page.locator('#finder-query')).to_have_value('4 bedrooms under $450k')
+        expect(links).to_have_count(6)
+        assert links.evaluate_all('(links)=>links.map(a=>a.dataset.finderLot)')==ids
+    if production:
+        page.goto(origin+'/areas/st-cloud.html')
+        section=page.locator('#city-community-seo')
+        expect(section.locator('h2')).to_have_text('Communities in St. Cloud')
+        expect(section.locator('p')).to_contain_text('Discover new construction communities in St. Cloud')
+        assert 'Floor plans currently represented' not in section.inner_text()
+        assert section.locator('a[href^="/communities/"]').count()>0
+        page.locator('#jm-language').select_option('es')
+        expect(section.locator('h2')).to_have_text('Comunidades en St. Cloud')
+        expect(section.locator('p')).to_contain_text('Descubra comunidades de obra nueva')
+    ctx.close()
+
+def main():
+    parser=argparse.ArgumentParser()
+    parser.add_argument('--root',default='.')
+    parser.add_argument('--production',action='store_true')
+    args=parser.parse_args()
+    root=Path(args.root).resolve()
+    server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,directory=str(root)))
+    threading.Thread(target=server.serve_forever,daemon=True).start()
+    origin='http://127.0.0.1:'+str(server.server_port)
+    try:
+        with sync_playwright() as p:
+            for engine,viewport in [(p.chromium,{'width':1440,'height':900}),(p.webkit,{'width':390,'height':844})]:
+                browser=engine.launch()
+                try: check(browser,root,origin,args.production,viewport)
+                finally: browser.close()
+                print('PASS',engine.name,'tour note, ownership fees, inventory freshness, finder return and recommendation persistence')
+    finally:
+        server.shutdown()
+        server.server_close()
+if __name__=='__main__': main()
