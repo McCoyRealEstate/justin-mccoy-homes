@@ -1,10 +1,27 @@
 name: Community lifecycle regression
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - generate_community_pages.py
+      - seo_copy.py
+      - community_lifecycle.py
+      - city_directory.py
+      - build_lennar_preview.py
+      - verify_lennar_preview.py
+      - lennar_phase6_dry_run.py
+      - prepare_city_inventory.py
+      - tests/test_community_lifecycle.py
+      - test_community_lifecycle.py
+      - homepage-v2-preview.html
+      - generate_city_experience.py
+      - .github/workflows/community-lifecycle-regression.yml
   push:
     branches: [main, 'maintenance/community-reporting-20261127', 'fix/reversible-community-lifecycle-20261129']
     paths:
       - generate_community_pages.py
+      - seo_copy.py
+      - city_directory.py
       - community_lifecycle.py
       - build_lennar_preview.py
       - verify_lennar_preview.py
