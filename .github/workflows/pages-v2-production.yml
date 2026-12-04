@@ -580,13 +580,14 @@ jobs:
           python install_headshot_favicon.py /tmp/site
           # Apply sitewide policy after all public templates and social cards are assembled.
           python sitewide_seo.py /tmp/site --report /tmp/sitewide-seo-report.json
+          python install_headshot_favicon.py /tmp/site --check
           python -m unittest discover -s tests -p test_headshot_favicon.py
           python -m unittest discover -s tests -p test_analytics_install.py
           python - <<'PY'
           import os,json,hashlib
           from pathlib import Path
           root=Path('/tmp/site')
-          files=['favicon.png','favicon.ico','apple-touch-icon.png','assets/jm-analytics.js','assets/jm-language.js','assets/jm-contact.js','index.html','assets/ownership-details.js','assets/community-property-detail.js','data/verified-homepage.json','assets/design-foundation.css','assets/listing-card.css','assets/utility-design.css','assets/search-interface.css','assets/property-details.css','assets/page-spacing.css']
+          files=['favicon.png','favicon.ico','apple-touch-icon.png','assets/justin-mccoy-headshot.webp','assets/jm-analytics.js','assets/jm-language.js','assets/jm-contact.js','index.html','assets/ownership-details.js','assets/community-property-detail.js','data/verified-homepage.json','assets/design-foundation.css','assets/listing-card.css','assets/utility-design.css','assets/search-interface.css','assets/property-details.css','assets/page-spacing.css']
           manifest={'commit':Path('/tmp/jus3d-source-commit').read_text().strip(),'run_id':os.environ['GITHUB_RUN_ID'],'test_selection':json.loads(Path('/tmp/jus3d-test-selection.json').read_text()),'files':{p:hashlib.sha256((root/p).read_bytes()).hexdigest() for p in files}}
           (root/'data/build-version.json').write_text(json.dumps(manifest))
           PY
