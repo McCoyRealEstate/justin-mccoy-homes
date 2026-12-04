@@ -168,14 +168,14 @@ def browser_fetch(page,url,name):
         control=first_visible(controls)
         if control is None:
             break
-        before=section.locator(row_selector).all_inner_texts()
+        before=section.locator(row_selector+":visible").all_inner_texts()
         if not click_control(page,lambda:first_visible(controls)):
             break
         # Wait for asynchronous expansion, including tables with pre-rendered hidden rows.
         for _ in range(12):
             page.wait_for_timeout(400)
             check_route()
-            after=section.locator(row_selector).all_inner_texts()
+            after=section.locator(row_selector+":visible").all_inner_texts()
             if after!=before or first_visible(controls) is None:
                 break
         if after==before and first_visible(controls) is not None:
