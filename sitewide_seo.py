@@ -141,6 +141,16 @@ def validate(root):
         # Report length and alt-attribute gaps instead of inventing image
         # descriptions or enforcing arbitrary snippet lengths.
         doc=BeautifulSoup(raw,'html.parser')
+        if route.startswith('/communities/') and route.endswith('.html'):
+            context=doc.select('#community-buyer-context')
+            assert len(context)==1,('Missing community buyer context',route)
+            assert context[0].select_one('a[href="/about/"]'),route
+            city_links=[a.get('href') for a in context[0].select('a[href^="/areas/"]')]
+            assert len(city_links)==1 and city_links[0] in routes,(route,city_links)
+            if doc.h1 and 'still interested in ' in doc.h1.get_text().lower():
+                assert not context[0].select('[data-seo-plan-examples]'),route
+        if route.startswith('/areas/') and route.endswith('.html') and doc.select_one('#city-community-seo'):
+            assert doc.select_one('#city-community-seo .local-buyer-tip'),route
         imgs=doc.find_all('img')
         report.append({'route':route,'indexable':route in routes,'title':title,'description':desc,'description_length':len(desc),'image_count':len(imgs),'missing_alt':sum(not x.has_attr('alt') for x in imgs),'h1_count':len(doc.find_all('h1'))})
     for field in ('title','description'):

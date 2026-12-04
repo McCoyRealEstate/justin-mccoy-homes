@@ -50,3 +50,33 @@ def community_description(slug, name, city, inactive=False):
     if inactive:
         return 'Interested in '+name+' in '+city+', FL? Explore nearby Lennar communities or contact Justin McCoy about future availability.'
     return COMMUNITY_DESCRIPTIONS.get(slug, 'Explore Lennar new homes at '+name+' in '+city+', FL. Review floor plans and property details with Justin McCoy.')
+
+# Public buyer context uses verified route identity and current listing names only.
+# Never infer amenities, completion dates, prices or availability from floor plans.
+def community_buyer_context(name, city, city_route, homes=(), inactive=False):
+    from html import escape
+    from community_lifecycle import ACTIVE_AVAILABILITY
+    from city_directory import city_label
+    import re
+    name=str(name).strip()
+    city=city_label(city)
+    e=lambda v:escape(str(v),quote=True)
+    if city and name:
+        intro=('Looking for alternatives to '+name+' in '+city+', Florida?' if inactive else
+               'Explore new construction homes at '+name+' in '+city+', Florida.')
+    else:
+        intro='Explore nearby new homes with Justin McCoy.'
+    advice=('Compare nearby communities and ask about future availability.' if inactive else
+            'Review floor plans, construction status and estimated ownership costs before choosing a home to tour.')
+    plans=sorted({str(h.get('plan') or '').strip() for h in homes
+                  if h.get('availability') in ACTIVE_AVAILABILITY and str(h.get('plan') or '').strip()
+                  and str(h.get('plan') or '').strip().casefold() not in ('home','new home','unknown','n/a','none')},key=str.casefold)
+    examples=''
+    if not inactive and plans:
+        examples='<p class="sub"><span>Floor plan examples:</span> <span data-seo-plan-examples="true">'+e(', '.join(plans[:4]))+'</span></p>'
+    href='/areas/'+city_route+'.html' if city_route and re.fullmatch(r'[a-z0-9]+(?:-[a-z0-9]+)*',city_route) else '/areas/'
+    link='Browse new homes in '+city if href!='/areas/' else 'Browse by city'
+    return ('<section class="content local-search" id="community-buyer-context"><h2>Plan your home search</h2>'
+            '<p class="sub">'+e(intro)+'</p><p class="sub">'+e(advice)+'</p>'+examples+
+            '<nav class="city-links" aria-label="Community guides"><a href="'+e(href)+'">'+e(link)+'</a>'
+            '<a href="/about/">Meet your New Home Consultant</a></nav></section>')

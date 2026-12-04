@@ -175,12 +175,12 @@ def check(browser,root,origin,production,viewport):
         page.goto(origin+'/areas/st-cloud.html')
         section=page.locator('#city-community-seo')
         expect(section.locator('h2')).to_have_text('Communities in St. Cloud')
-        expect(section.locator('p')).to_contain_text('Discover new construction communities in St. Cloud')
+        expect(section.locator('p.sub').first).to_contain_text('Discover new construction communities in St. Cloud')
         assert 'Floor plans currently represented' not in section.inner_text()
         assert section.locator('a[href^="/communities/"]').count()>0
         page.locator('#jm-language').select_option('es')
         expect(section.locator('h2')).to_have_text('Comunidades en St. Cloud')
-        expect(section.locator('p')).to_contain_text('Descubra comunidades de obra nueva')
+        expect(section.locator('p.sub').first).to_contain_text('Descubra comunidades de obra nueva')
     ctx.close()
 
 def main():

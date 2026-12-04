@@ -9,7 +9,7 @@ from urllib.parse import quote
 from xml.etree import ElementTree as ET
 from community_lifecycle import community_layout, ACTIVE_AVAILABILITY
 from city_directory import city_routes, city_slug
-from seo_copy import community_description
+from seo_copy import community_description, community_buyer_context
 ROOT=Path(__file__).resolve().parent
 data=json.loads(Path(sys.argv[1]).read_text() if len(sys.argv)>1 else (ROOT/'data/inventory.json').read_text())
 targets=[
@@ -98,6 +98,7 @@ for name,city,slug in targets:
         city_nav+='<section class="content local-search"><h2>Other Communities in '+esc(city)+'</h2><nav class="city-links" aria-label="Nearby communities">'+''.join('<a href="/communities/'+esc(i)+'.html">'+esc(n)+' →</a>' for n,i in sorted(peers))+'</nav></section>'
     location=re.search(r'<div class="location-card">.*?</a></div>',body,re.S)
     if location: city_nav='<section class="content">'+location.group()+'</section>'+city_nav
+    city_nav=community_buyer_context(name,city,cityslug(city) if cityslug(city) in routes else None,homes,is_sold_out)+city_nav
     body,n=re.subn(r'<main class="content"><p class="crumb">.*?</main><section class="closing">.*?</section>',lambda _:city_nav,body,count=1,flags=re.S)
     assert n==1, 'Legacy community closing section not found: '+slug
     body+='<style>.local-search{padding-top:28px;padding-bottom:28px;border-top:1px solid #dedbd3}.local-search h2{margin:0 0 24px}.city-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.city-links a{display:flex;align-items:center;min-height:44px;padding:12px;border:1px solid #d8d4cb;border-radius:3px;background:#fff;color:#10263d;font-weight:600;text-decoration:none;overflow-wrap:anywhere}@media(min-width:900px){.city-links{grid-template-columns:repeat(4,minmax(0,1fr))}}</style>'
@@ -116,6 +117,7 @@ if directory:
         counts={a['id']:sum(h.get('community_id')==a['id'] and h.get('availability') in ('Move-in ready','Under construction') for h in data.get('homes',[])) for a in directory}
         alternatives=sorted((a for a in directory if counts[a['id']]>0),key=lambda a:(proximity(city,a['city']),-counts[a['id']],a['community']))[:3]
         body='<section class="hero community-title"><div class="eyebrow">Lennar Communities</div><h1>Still interested in '+esc(name)+'?</h1><p class="community-location"><span aria-hidden="true">&#9679;</span> '+esc(city)+', Florida</p><p>This community is not currently listed in our active directory. Contact me to confirm its status or explore nearby Lennar communities.</p><p><a class="button" href="mailto:Justin.McCoy@Lennar.com?subject='+quote('Community availability - '+name)+'">Inquire About Availability</a></p></section><section class="content"><h2>Explore Nearby Communities</h2><div class="cards community-directory">'+''.join('<article><h3><a href="/communities/'+esc(a['id'])+'.html">'+esc(a['community'])+'</a></h3><p>'+esc(a['city'])+' · '+str(counts[a['id']])+' available homes</p></article>' for a in alternatives)+'</div><p><a href="/">Browse current inventory</a></p></section>'
+        body+=community_buyer_context(name,city,cityslug(city) if cityslug(city) in city_routes(directory) else None,inactive=True)
         url='https://jus3d.com/communities/'+slug+'.html'
         (out/(slug+'.html')).write_text(render(name+' | Community Availability Update',community_description(slug,name,city,inactive=True),url,body),encoding='utf-8')
     registry_path.write_text(json.dumps(registry,indent=2,sort_keys=True))
