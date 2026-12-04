@@ -53,6 +53,14 @@ class TargetedPrices(unittest.TestCase):
         for p in ("Call for pricing","$437,490 - $472,490","From $437,490","$1"):
             self.assertIsNone(row_price(self.row(p)))
 
+    def test_same_brochure_navigation_preserves_exact_origin_and_path(self):
+        from targeted_coming_soon_prices import same_brochure_route
+        url="https://www.lennar.com/new-homes/florida/orlando/groveland/meadow-pointe/brochure"
+        for actual in (url,url+"/",url+"#availability",url+"?tab=availability",url+"/?tab=availability#homesites"):
+            self.assertTrue(same_brochure_route(actual,url),actual)
+        for actual in (url.replace("https:","http:"),url.replace("www.lennar.com","other.example"),url.replace("meadow-pointe","waterstone"),url+"/collection",url.replace("/brochure","")):
+            self.assertFalse(same_brochure_route(actual,url),actual)
+
     def test_no_availability_is_normal_skip_not_removal(self):
         d=self.fixture()
         d["h"][0].update(brochure_price_verified=437490,p=437490)
@@ -98,6 +106,14 @@ class BrochureBrowserFixtures(unittest.TestCase):
         rows=browser_fetch(self.page,self.url,"Meadow Pointe")
         self.assertEqual(len(rows),1)
         self.assertEqual(row_price(rows[0])["price"],437490)
+
+    def test_availability_navigation_can_change_fragment_without_changing_community(self):
+        self.serve("""<h1>Meadow Pointe</h1>
+        <button onclick="history.pushState(null,'','?tab=availability#homesites');document.getElementById('homesites').hidden=false">Availability</button>
+        <section id="homesites" hidden><h2>Available Homesites</h2>
+        <div class="BrochureHomesiteTable_gridRow__test BrochureHomesiteTable_comingSoon__test"><div class="BrochureHomesiteTable_homesiteNumber__test">M147</div><div>$437,490</div><div>5 bd</div><div>Napali</div><div>738 Tundra Loop</div></div></section>""")
+        rows=browser_fetch(self.page,self.url,"Meadow Pointe")
+        self.assertEqual([row_price(row)["price"] for row in rows],[437490])
 
     def test_nested_pagination_reveals_pre_rendered_rows(self):
         self.serve("""<h1>Meadow Pointe</h1><section><h2>Available Homesites</h2>
