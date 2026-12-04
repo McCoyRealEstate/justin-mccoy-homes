@@ -76,6 +76,8 @@ def routes(root, mode):
 # Only exact text nodes matching reviewed labels are checked, so proper names and
 # addresses are not treated as untranslated text. Numeric status/price identities
 # are compared against the English baseline, not hardcoded live inventory.
+ROWS += [["About Fixture Community","Sobre Fixture Community","Acerca de Fixture Community","关于 Fixture Community"],["Share Home","Compartilhar imóvel","Compartir vivienda","分享住宅"],["Compare Home","Comparar imóvel","Comparar vivienda","比较住宅"]]
+
 SNAPSHOT = """() => {
   const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
   const labels=[];let n;
@@ -95,6 +97,11 @@ def inspect_page(page, origin, path):
     baseline=page.evaluate(SNAPSHOT)
     context=page.locator('#community-buyer-context')
     initial_context=context.inner_text() if context.count() else None
+    heading=context.locator('h2')
+    initial_heading=heading.inner_text() if context.count() else None
+    if initial_heading is not None:
+        assert initial_heading.startswith('About '),(path,initial_heading)
+        assert context.evaluate("el=>el.previousElementSibling?.classList.contains('hero')"),(path,'overview not immediately below hero')
     plans=context.locator('[data-seo-plan-examples]')
     initial_plans=plans.inner_text() if plans.count() else None
     for i in (1,2,3):
@@ -103,6 +110,11 @@ def inspect_page(page, origin, path):
         assert page.evaluate("localStorage.getItem('jm-language')")==LANGS[i],path
         snapshot=page.evaluate(SNAPSHOT)
         if initial_context is not None:
+            name=initial_heading[len('About '):]
+            expect(heading).to_have_text(['About '+name,'Sobre '+name,'Acerca de '+name,'关于 '+name][i])
+            for action in context.locator('nav a').all():
+                assert action.bounding_box()['height']>=44,(path,'overview touch target')
+                assert action.evaluate("el=>getComputedStyle(el).borderTopStyle")=='solid',(path,'overview button border')
             assert context.inner_text()!=initial_context,(path,LANGS[i],'buyer context not translated')
             for phrase in ('Explore new construction homes at ','Looking for alternatives to ','Browse new homes in '):
                 assert phrase not in context.inner_text(),(path,LANGS[i],phrase,'English residual')

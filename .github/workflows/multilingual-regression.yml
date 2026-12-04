@@ -18,4 +18,8 @@ jobs:
       - run: python -m pip install playwright
       - run: python -m playwright install --with-deps chromium webkit
       - run: node --check assets/jm-language.js && node --check assets/jm-contact.js
+      - name: Regenerate community pages from the checked-in verified inventory
+        run: |
+          python prepare_city_inventory.py index.html /tmp/jus3d-multilingual-inventory.json
+          python generate_community_pages.py /tmp/jus3d-multilingual-inventory.json
       - run: python tests/test_multilingual_gate.py --root . --mode refresh

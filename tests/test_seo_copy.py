@@ -19,6 +19,7 @@ class CopyTest(unittest.TestCase):
     def test_buyer_context_truthfulness_and_links(self):
         homes=[{'plan':'McCartney','availability':'Move-in ready'},{'plan':'Unknown','availability':'Coming soon'},{'plan':'Sold Plan','availability':'Sold'},{'plan':'A & B','availability':'Coming soon'}]
         active=community_buyer_context('Fixture & Co','Saint Cloud','st-cloud',homes)
+        self.assertIn('<h2>About Fixture &amp; Co</h2>',active)
         self.assertIn('Fixture &amp; Co in St. Cloud, Florida.',active)
         self.assertIn('/areas/st-cloud.html',active)
         self.assertIn('A &amp; B, McCartney',active)

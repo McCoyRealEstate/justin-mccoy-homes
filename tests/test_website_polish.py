@@ -72,6 +72,16 @@ def check(browser,root,origin,production,viewport):
         dialog=page.locator('#detail')
         expect(dialog).to_be_visible(timeout=20000)
         expect(dialog.locator('h2').first).to_have_text('Fixture '+str(i))
+        share=dialog.locator('.share-property')
+        compare=dialog.locator('a[href^="/compare/?home="]')
+        expect(share).to_have_text('Share Home')
+        expect(compare).to_have_text('Compare Home')
+        expect(compare).to_have_attribute('href','/compare/?home=fixture'+str(i))
+        for action,border in [(share,'rgb(16, 38, 62)'),(compare,'rgb(180, 147, 82)')]:
+            expect(action).to_be_visible()
+            assert action.evaluate("el=>getComputedStyle(el).borderTopColor")==border
+            assert action.evaluate("el=>getComputedStyle(el).borderTopStyle")=='solid'
+            assert action.bounding_box()['height']>=44
         tour=dialog.locator('.property-tour-launch')
         expect(tour).to_be_visible()
         expect(tour).to_have_attribute('target','_blank')
