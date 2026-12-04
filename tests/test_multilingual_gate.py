@@ -76,7 +76,7 @@ def routes(root, mode):
 # Only exact text nodes matching reviewed labels are checked, so proper names and
 # addresses are not treated as untranslated text. Numeric status/price identities
 # are compared against the English baseline, not hardcoded live inventory.
-ROWS += [["About Fixture Community","Sobre Fixture Community","Acerca de Fixture Community","关于 Fixture Community"],["Share Home","Compartilhar imóvel","Compartir vivienda","分享住宅"],["Compare Home","Comparar imóvel","Comparar vivienda","比较住宅"]]
+ROWS += [["Community Overview","Visão geral da comunidade","Información general de la comunidad","社区概况"],["Other Communities in Fixture City","Outras comunidades em Fixture City","Otras comunidades en Fixture City","Fixture City 的其他社区"],["Share Home","Compartilhar imóvel","Compartir vivienda","分享住宅"],["Compare Home","Comparar imóvel","Comparar vivienda","比较住宅"]]
 
 SNAPSHOT = """() => {
   const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
@@ -100,8 +100,14 @@ def inspect_page(page, origin, path):
     heading=context.locator('h2')
     initial_heading=heading.inner_text() if context.count() else None
     if initial_heading is not None:
-        assert initial_heading.startswith('About '),(path,initial_heading)
+        assert initial_heading=='Community Overview',(path,initial_heading)
         assert context.evaluate("el=>el.previousElementSibling?.classList.contains('hero')"),(path,'overview not immediately below hero')
+    peers=page.locator('#other-communities')
+    if peers.count():
+        assert peers.count()==1,path
+        assert peers.evaluate("el=>el.previousElementSibling?.matches('main.inventory-first') && !!el.previousElementSibling.querySelector('#available-homes .home-grid')"),(path,'same-city communities must immediately follow inventory')
+        assert peers.evaluate("el=>el.nextElementSibling?.matches('section.advisor, section.jm-advisor')"),(path,'same-city communities must precede advisor')
+        assert peers.evaluate("el=>[...document.querySelectorAll('nav[aria-label=\"New homes by city\"]')].every(n=>!!(el.compareDocumentPosition(n)&Node.DOCUMENT_POSITION_FOLLOWING))"),(path,'same-city communities must precede city links')
     plans=context.locator('[data-seo-plan-examples]')
     initial_plans=plans.inner_text() if plans.count() else None
     for i in (1,2,3):
@@ -110,8 +116,7 @@ def inspect_page(page, origin, path):
         assert page.evaluate("localStorage.getItem('jm-language')")==LANGS[i],path
         snapshot=page.evaluate(SNAPSHOT)
         if initial_context is not None:
-            name=initial_heading[len('About '):]
-            expect(heading).to_have_text(['About '+name,'Sobre '+name,'Acerca de '+name,'关于 '+name][i])
+            expect(heading).to_have_text(next(row[i] for row in ROWS if row[0]=='Community Overview'))
             for action in context.locator('nav a').all():
                 assert action.bounding_box()['height']>=44,(path,'overview touch target')
                 assert action.evaluate("el=>getComputedStyle(el).borderTopStyle")=='solid',(path,'overview button border')

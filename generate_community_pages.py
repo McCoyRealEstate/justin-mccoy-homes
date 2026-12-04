@@ -94,8 +94,11 @@ for name,city,slug in targets:
     routes=city_routes(directory or [{'city':c} for _,c,_ in targets])
     city_nav='<section class="content local-search"><h2>Search by City</h2><nav class="city-links" aria-label="New homes by city">'+''.join('<a href="/areas/'+route+'.html">'+esc(label)+' →</a>' for route,label in routes.items())+'<a href="/communities/">All communities →</a></nav></section>'
     peers=[(n,i) for n,c,i in targets if c.casefold()==city.casefold() and i!=slug]
-    if peers:
-        city_nav+='<section class="content local-search"><h2>Other Communities in '+esc(city)+'</h2><nav class="city-links" aria-label="Nearby communities">'+''.join('<a href="/communities/'+esc(i)+'.html">'+esc(n)+' →</a>' for n,i in sorted(peers))+'</nav></section>'
+    if peers and not is_sold_out:
+        peer_section='<section class="content local-search" id="other-communities"><h2>Other Communities in '+esc(city)+'</h2><nav class="city-links" aria-label="Nearby communities">'+''.join('<a href="/communities/'+esc(i)+'.html">'+esc(n)+' →</a>' for n,i in sorted(peers))+'</nav></section>'
+        marker='</main><section class="advisor">'
+        assert body.count(marker)==1, 'Missing unique inventory/advisor boundary: '+slug
+        body=body.replace(marker,'</main>'+peer_section+'<section class="advisor">',1)
     location=re.search(r'<div class="location-card">.*?</a></div>',body,re.S)
     if location: city_nav='<section class="content">'+location.group()+'</section>'+city_nav
     overview=community_buyer_context(name,city,cityslug(city) if cityslug(city) in routes else None,homes,is_sold_out)

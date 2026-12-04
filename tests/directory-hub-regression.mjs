@@ -26,18 +26,26 @@ for (const [engine,options] of [[chromium,{viewport:{width:1440,height:900}}],[w
  assert.equal(await page.locator('link[rel=canonical]').getAttribute('href'),'https://jus3d.com/'+route+'/');
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  }
+ await page.goto('http://localhost:8765/communities/meadow-pointe.html');
+ const peers=page.locator('#other-communities');
+ assert.equal(await peers.count(),1);
+ assert.equal(await peers.locator('h2').innerText(),'Other Communities in Groveland');
+ assert.ok(await peers.evaluate(e=>e.previousElementSibling?.matches('main.inventory-first') && !!e.previousElementSibling.querySelector('#available-homes .home-grid')));
+ assert.ok(await peers.evaluate(e=>e.nextElementSibling?.matches('section.advisor,section.jm-advisor')));
+ assert.ok(await peers.locator('a[href="/communities/hidden-ridge.html"]').count());
+ assert.equal(await peers.locator('a[href="/communities/meadow-pointe.html"]').count(),0);
  await page.goto('http://localhost:8765/communities/sold-out-fixture.html');
  assert.match(await page.locator('h1').innerText(),/Still interested/i);
  const overview=page.locator('#community-buyer-context');
  assert.equal(await overview.count(),1);
- assert.equal(await overview.locator('h2').innerText(),'About Sold Out Fixture');
+ assert.equal(await overview.locator('h2').innerText(),'Community Overview');
  assert.ok(await overview.evaluate(e=>e.previousElementSibling?.classList.contains('hero')));
  assert.ok(await overview.evaluate(e=>e.nextElementSibling?.matches('main')));
  for(const link of await overview.locator('nav a').all()){
   assert.ok((await link.boundingBox()).height>=44);
   assert.equal(await link.evaluate(e=>getComputedStyle(e).borderTopStyle),'solid');
  }
- for(const [locale,heading] of [['pt-BR','Sobre Sold Out Fixture'],['es','Acerca de Sold Out Fixture'],['zh-CN','关于 Sold Out Fixture'],['en','About Sold Out Fixture']]){
+ for(const [locale,heading] of [['pt-BR','Visão geral da comunidade'],['es','Información general de la comunidad'],['zh-CN','社区概况'],['en','Community Overview']]){
   await page.locator('#jm-language').selectOption(locale);
   await page.waitForFunction(h=>document.querySelector('#community-buyer-context h2')?.textContent.trim()===h,heading);
  }
