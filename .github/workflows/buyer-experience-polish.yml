@@ -25,5 +25,8 @@ jobs:
           cp -r areas communities assets /tmp/polish-build/
           cp homepage-v2-preview.html /tmp/polish-build/index.html
           python prepare_city_inventory.py index.html /tmp/polish-snapshot.json
+          # Generate community metadata too; copied legacy pages are not the production artifact.
+          python generate_community_pages.py /tmp/polish-snapshot.json
+          cp -r communities /tmp/polish-build/
           python generate_city_experience.py /tmp/polish-build /tmp/polish-snapshot.json
           python tests/test_website_polish.py --root /tmp/polish-build --production
