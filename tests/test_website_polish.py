@@ -52,6 +52,9 @@ def check(browser,root,origin,production,viewport):
     fresh['verification_status']='complete'
     fresh['held_removals']=[]
     page.goto(origin+'/home-finder/')
+    # A production cookie prompt can obscure controls; consent is local to this fixture.
+    decline=page.get_by_role('button',name='Decline All',exact=True)
+    if decline.count() and decline.first.is_visible(): decline.first.click()
     page.locator('#finder-query').fill('4 bedrooms under $450k')
     page.locator('#finder-form button[type=submit]:enabled').click()
     links=page.locator('#finder-results a[data-finder-lot]')
@@ -86,6 +89,23 @@ def check(browser,root,origin,production,viewport):
         expect(links).to_have_count(6)
         assert links.evaluate_all('(links)=>links.map(a=>a.dataset.finderLot)')==ids
     if production:
+        # Verify every generated city section, not just the example screenshot.
+        import re
+        from html import unescape
+        descriptions=[]
+        for city_page in sorted((root/'areas').glob('*.html')):
+            match=re.search(r'<section[^>]*id="city-community-seo"[^>]*>.*?</section>',city_page.read_text(),re.S)
+            if not match: continue
+            section_html=match.group(0)
+            paragraph=re.search(r'<p class="sub">([^<]+)</p>',section_html)
+            assert paragraph,city_page
+            copy=unescape(paragraph.group(1))
+            assert 70<=len(copy)<=350,(city_page,copy)
+            assert all(x not in copy for x in ['Community guides include','Floor plans currently represented','Listed floor plans offer','Listed home sizes range']),city_page
+            assert re.search(r'href="/communities/[^"]+\.html"',section_html),city_page
+            descriptions.append(copy)
+        assert len(descriptions)>=5,'Insufficient generated city coverage'
+        assert len(set(descriptions))==len(descriptions),'Duplicate city descriptions'
         page.goto(origin+'/areas/st-cloud.html')
         section=page.locator('#city-community-seo')
         expect(section.locator('h2')).to_have_text('Communities in St. Cloud')

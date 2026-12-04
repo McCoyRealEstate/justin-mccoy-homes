@@ -19,3 +19,11 @@ jobs:
       - run: python -m playwright install --with-deps chromium webkit
       - run: node --check assets/ownership-details.js && node --check assets/inventory-freshness.js && node --check home-finder.js && node --check assets/jm-language.js && python -m py_compile generate_city_experience.py tests/test_website_polish.py
       - run: python tests/test_website_polish.py
+      - name: Generate city and finder pages from a verified repository snapshot
+        run: |
+          mkdir -p /tmp/polish-build/data
+          cp -r areas communities assets /tmp/polish-build/
+          cp homepage-v2-preview.html /tmp/polish-build/index.html
+          python prepare_city_inventory.py index.html /tmp/polish-snapshot.json
+          python generate_city_experience.py /tmp/polish-build /tmp/polish-snapshot.json
+          python tests/test_website_polish.py --root /tmp/polish-build --production
