@@ -8,6 +8,9 @@ OLD_GUARD='D.h.forEach(h => { if (h.s === "S" || h.s === "C") h.np = 1; });'
 NEW_GUARD='D.h.forEach(h => { if (h.s === "S" || h.s === "C") h.np = 1; if ((h.s === "S" || h.s === "C") && h.brochure_price_verified === h.p && Number.isInteger(h.p) && h.p >= 100000 && h.p <= 2000000) delete h.np; });'
 SOON=("S","C")
 
+class NoAvailability(Exception):
+    """Verified brochure route has no visible Availability entry or homesite section."""
+
 def valid_price(p):
     return type(p) is int and 100000 <= p <= 2000000
 
@@ -38,7 +41,7 @@ def row_price(row):
     return {"homesite":lines[0].upper(),"price":p,"address":lines[4],"plan":lines[3]}
 
 def enrich(data, fetch_rows):
-    report={"targeted_communities":[],"verified":[],"masked":[],"errors":[],"authorizes_removal":False}
+    report={"targeted_communities":[],"verified":[],"masked":[],"skipped_no_availability":[],"errors":[],"authorizes_removal":False}
     communities={c["id"]:c for c in data["c"]}
     groups={}
     for h in data["h"]:
@@ -71,35 +74,82 @@ def enrich(data, fetch_rows):
                 h["brochure_price_verified"]=p
                 # Keep the stored mask for core reconciliation; only fresh evidence unlocks display.
                 report["verified"].append({"lot":lot,"community":cid,"price":p,"source":url})
+        except NoAvailability as e:
+            report["skipped_no_availability"].append({"community":cid,"reason":str(e),"source":url})
         except Exception as e:
             report["errors"].append({"community":cid,"error":str(e)[:240]})
     report["masked"]=[{"lot":h["lot"],"community":h["cm"]} for homes in groups.values() for h in homes if h.get("brochure_price_verified") != h.get("p") or not valid_price(h.get("p"))]
     return report
 
+def first_visible(locator):
+    return next((item for item in locator.all() if item.is_visible()),None)
+
 def browser_fetch(page,url,name):
+    from playwright.sync_api import TimeoutError as BrowserTimeout
+    def check_route():
+        if page.url.rstrip("/")!=url.rstrip("/"):
+            raise ValueError("Brochure redirected away from exact route: "+urlsplit(page.url).netloc+urlsplit(page.url).path)
+        if "performing security verification" in page.locator("body").inner_text(timeout=4000).casefold():
+            raise ValueError("Provider access challenge")
     page.goto(url,wait_until="domcontentloaded",timeout=20000)
-    if page.url.rstrip("/")!=url.rstrip("/"):
-        raise ValueError("Brochure redirected away from exact route: "+urlsplit(page.url).netloc+urlsplit(page.url).path)
-    if "performing security verification" in page.locator("body").inner_text(timeout=4000).casefold():
-        raise ValueError("Provider access challenge")
+    check_route()
     page.get_by_text(name,exact=True).first.wait_for(state="visible",timeout=8000)
     for selector in ("#onetrust-reject-all-handler","#onetrust-accept-btn-handler","#onetrust-close-btn-container button"):
-        b=page.locator(selector).first
-        if b.is_visible():
-            b.click(timeout=3000)
+        b=first_visible(page.locator(selector))
+        if b is not None:
+            b.click(timeout=5000)
             break
-    tab=page.get_by_text("Availability",exact=True).first
-    if tab.is_visible(): tab.click(timeout=4000)
-    page.get_by_text("Available Homesites",exact=True).first.wait_for(state="visible",timeout=10000)
+    # Some upcoming or sold-out brochures legitimately have neither control nor table.
+    # Wait for hydration before classifying absence; never infer a sale or remove inventory.
+    tabs=page.get_by_text("Availability",exact=True)
+    headings=page.get_by_text("Available Homesites",exact=True)
+    try:
+        page.wait_for_function("""() => Array.from(document.querySelectorAll('body *')).some(e => e.children.length === 0 && /^(Availability|Available Homesites)$/.test(e.textContent.trim()) && e.getClientRects().length && getComputedStyle(e).visibility === 'visible')""",timeout=6000)
+    except BrowserTimeout:
+        pass
+    check_route()
+    heading=first_visible(headings)
+    tab=first_visible(tabs)
+    if heading is None and tab is None:
+        raise NoAvailability("No visible Availability control or Available Homesites section")
+    if heading is None:
+        # Click only when navigation is actually necessary; do not click an already open section.
+        tab.scroll_into_view_if_needed(timeout=5000)
+        tab.click(timeout=8000)
+        headings.first.wait_for(state="visible",timeout=10000)
+        heading=first_visible(headings)
+    check_route()
+    if heading is None:
+        raise ValueError("Availability navigation did not reveal a homesite section")
+    heading.scroll_into_view_if_needed(timeout=5000)
+    # Scope all expansion to the homesite section, never global brochure View More links.
+    row_selector='[class*="BrochureHomesiteTable_gridRow__"]'
+    section=heading.locator("xpath=ancestor::*[not(self::body) and not(self::html) and .//*[contains(@class,'BrochureHomesiteTable_gridRow__')]][1]")
+    if section.count()!=1:
+        try:
+            page.locator(row_selector).first.wait_for(state="visible",timeout=5000)
+        except BrowserTimeout:
+            raise ValueError("Availability section present but homesite table unavailable")
+    if section.count()!=1:
+        raise ValueError("Cannot identify homesite table section")
     for _ in range(30):
-        controls=page.get_by_text(re.compile(r"^view (more|all)$",re.I),exact=True)
-        visible=[x for x in controls.all() if x.is_visible()]
-        if not visible: break
-        before=page.locator("body").inner_text()
-        visible[0].click(timeout=4000)
+        controls=section.get_by_text(re.compile(r"^view (more|all)$",re.I),exact=True)
+        control=first_visible(controls)
+        if control is None:
+            break
+        before=section.locator(row_selector).count()
+        control.scroll_into_view_if_needed(timeout=5000)
+        control.click(timeout=8000)
         page.wait_for_timeout(800)
-        if page.locator("body").inner_text()==before: break
-    return page.locator("body").evaluate("""body => Array.from(body.querySelectorAll('[class*="BrochureHomesiteTable_gridRow__"]')).filter(row=>row.getClientRects().length && row.querySelector('[class*="BrochureHomesiteTable_homesiteNumber__"]')).map(row=>({homesite:row.querySelector('[class*="BrochureHomesiteTable_homesiteNumber__"]').innerText.trim(),text:row.innerText,html:row.outerHTML}))""")
+        check_route()
+        if section.locator(row_selector).count()<=before:
+            if first_visible(controls) is not None:
+                raise ValueError("Homesite table pagination did not expand")
+            break
+    else:
+        raise ValueError("Homesite table pagination limit reached")
+    check_route()
+    return section.evaluate("""root => Array.from(root.querySelectorAll('[class*="BrochureHomesiteTable_gridRow__"]')).filter(row=>row.getClientRects().length && getComputedStyle(row).visibility === 'visible' && row.querySelector('[class*="BrochureHomesiteTable_homesiteNumber__"]')).map(row=>({homesite:row.querySelector('[class*="BrochureHomesiteTable_homesiteNumber__"]').innerText.trim(),text:row.innerText,html:row.outerHTML}))""")
 
 def update_candidate(html,fetch_rows):
     m=re.search(r"(?m)^const\s+D\s*=\s*",html)
