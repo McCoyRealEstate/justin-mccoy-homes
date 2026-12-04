@@ -76,7 +76,7 @@ def community_buyer_context(name, city, city_route, homes=(), inactive=False):
         examples='<p class="sub"><span>Floor plan examples:</span> <span data-seo-plan-examples="true">'+e(', '.join(plans[:4]))+'</span></p>'
     href='/areas/'+city_route+'.html' if city_route and re.fullmatch(r'[a-z0-9]+(?:-[a-z0-9]+)*',city_route) else '/areas/'
     link='Browse new homes in '+city if href!='/areas/' else 'Browse by city'
-    return ('<section class="content local-search" id="community-buyer-context"><h2>About '+e(name)+'</h2>'
+    return ('<section class="content local-search" id="community-buyer-context"><h2>Community Overview</h2>'
             '<p class="sub">'+e(intro)+'</p><p class="sub">'+e(advice)+'</p>'+examples+
             '<nav class="city-links" aria-label="Community guides"><a href="'+e(href)+'">'+e(link)+'</a>'
             '<a href="/about/">Meet your New Home Consultant</a></nav></section>')
