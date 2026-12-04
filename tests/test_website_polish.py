@@ -16,12 +16,12 @@ def check(browser,root,origin,production,viewport):
     page=ctx.new_page()
     raw=[]
     for i in range(100):
-        raw.append({'lot':'fixture'+str(i),'cm':'fixture','pl':'Fixture '+str(i),'a':str(i)+' Test Lane','p':400000+i*1000,'bd':4,'ba':3,'sq':2366,'s':'M','collection_url':'https://example.test/collection','ownership':{'source':'https://example.test/collection','collection':'Coastline Collection','tax':1,'hoa':88,'hoa_monthly':True,'assessment':2775.48,'assessment_monthly':False}})
+        raw.append({'lot':'fixture'+str(i),'cm':'fixture','pl':'Fixture '+str(i),'a':str(i)+' Test Lane','p':400000+i*1000,'bd':4,'ba':3,'sq':2366,'s':'M' if i<76 else 'U','collection_url':'https://example.test/collection','ownership':{'source':'https://example.test/collection','collection':'Coastline Collection','tax':1,'hoa':88,'hoa_monthly':True,'assessment':2775.48,'assessment_monthly':False}})
     raw[1]['ownership']['assessment']=231.29
     raw[1]['ownership']['assessment_monthly']=True
     raw[2]['ownership'].pop('assessment_monthly')
     feed={'D':{'c':[{'id':'fixture','n':'Fixture Community','city':'St. Cloud'}],'h':raw},'IMG':{},'PH':[],'PLANPH':{},'HIMG':{},'LU':{}}
-    homes=[{'lot':h['lot'],'plan':h['pl'],'city':'St. Cloud','community':'Fixture Community','community_id':'fixture','price':h['p'],'beds':4,'baths':3,'sqft':2366,'availability':'Move-in ready'} for h in raw]
+    homes=[{'lot':h['lot'],'plan':h['pl'],'city':'St. Cloud','community':'Fixture Community','community_id':'fixture','price':h['p'],'beds':4,'baths':3,'sqft':2366,'availability':'Move-in ready' if h['s']=='M' else 'Under construction'} for h in raw]
     fresh={'verified_at':datetime.now(timezone.utc).isoformat(),'verification_status':'complete','held_removals':[]}
     def intercept(route):
         from urllib.parse import urlsplit
@@ -58,9 +58,16 @@ def check(browser,root,origin,production,viewport):
     page.locator('#finder-query').fill('4 bedrooms under $450k')
     page.locator('#finder-form button[type=submit]:enabled').click()
     links=page.locator('#finder-results a[data-finder-lot]')
-    expect(links).to_have_count(6)
+    more=page.locator('#hf-more')
+    shown=page.locator('#hf-shown')
+    expect(links).to_have_count(10)
+    expect(shown).to_have_text('Showing 10 of 51 matching homes')
+    first_ids=links.evaluate_all('(links)=>links.map(a=>a.dataset.finderLot)')
+    more.click()
+    expect(links).to_have_count(20)
+    assert links.evaluate_all('(links)=>links.map(a=>a.dataset.finderLot)')[:10]==first_ids
     ids=links.evaluate_all('(links)=>links.map(a=>a.dataset.finderLot)')
-    for i in (0,1,2):
+    for i in (0,1,2,12):
         links.nth(i).click()
         dialog=page.locator('#detail')
         expect(dialog).to_be_visible(timeout=20000)
@@ -74,8 +81,8 @@ def check(browser,root,origin,production,viewport):
         fee=dialog.locator('summary').filter(has_text='HOA & CDD Fees')
         fee.click()
         expect(dialog.get_by_text('HOA (monthly)',exact=True)).to_be_visible()
-        if i<2:
-            expect(dialog.get_by_text('CDD (monthly equivalent)' if i==0 else 'CDD (monthly)',exact=True)).to_be_visible()
+        if i!=2:
+            expect(dialog.get_by_text('CDD (monthly)' if i==1 else 'CDD (monthly equivalent)',exact=True)).to_be_visible()
             expect(dialog.get_by_text('$319.29',exact=True)).to_be_visible()
             assert '$2,775.48' not in dialog.inner_text()
             assert 'CDD (annual)' not in dialog.inner_text()
@@ -87,8 +94,36 @@ def check(browser,root,origin,production,viewport):
         else: page.locator('#close').click()
         page.wait_for_url('**/home-finder/**')
         expect(page.locator('#finder-query')).to_have_value('4 bedrooms under $450k')
-        expect(links).to_have_count(6)
+        expect(links).to_have_count(20)
+        expect(shown).to_have_text('Showing 20 of 51 matching homes')
         assert links.evaluate_all('(links)=>links.map(a=>a.dataset.finderLot)')==ids
+    page.locator('#finder-query').fill('I want to move in now.')
+    page.locator('#finder-form button[type=submit]').click()
+    expect(links).to_have_count(10)
+    expect(shown).to_have_text('Showing 10 of 76 matching homes')
+    more.click()
+    expect(links).to_have_count(20)
+    for locale,button,summary in [('pt-BR','Ver mais imóveis','Exibindo 20 de 76 imóveis compatíveis'),('es','Ver más viviendas','Mostrando 20 de 76 viviendas compatibles'),('zh-CN','查看更多住宅','已显示 20 / 76 套匹配住宅'),('en','Show More Homes','Showing 20 of 76 matching homes')]:
+        page.locator('#jm-language').select_option(locale)
+        expect(more).to_have_text(button)
+        expect(shown).to_have_text(summary)
+        expect(links).to_have_count(20)
+    # Editing but not submitting a query must not change the loaded recommendations.
+    page.locator('#finder-query').fill('unsubmitted draft')
+    for n in (30,40,50,60,70,76):
+        more.click()
+        expect(links).to_have_count(n)
+        expect(shown).to_have_text('Showing '+str(n)+' of 76 matching homes')
+    assert links.evaluate_all('(links)=>links.map(a=>a.dataset.finderLot)')==['fixture'+str(i) for i in range(76)]
+    expect(more).to_be_hidden()
+    page.locator('#finder-query').fill('4 bedrooms under $405k')
+    page.locator('#finder-form button[type=submit]').click()
+    expect(links).to_have_count(6)
+    expect(more).to_be_hidden()
+    page.locator('#hf-reset').click()
+    expect(links).to_have_count(0)
+    expect(shown).to_be_empty()
+    expect(more).to_be_hidden()
     if production:
         # Verify every generated city section, not just the example screenshot.
         import re
