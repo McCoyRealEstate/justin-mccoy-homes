@@ -3,10 +3,13 @@ if(window.jmAnalytics || location.hostname!=='jus3d.com')return;
 const id='G-L2BF6D54DT';
 const events=new Set(['home_finder_start','home_finder_complete','view_property','add_favorite','compare_homes','schedule_tour','tour_request_started','call_click','sms_click','whatsapp_click','email_click','incentive_click','virtual_tour_click','view_profile']);
 const page=location.origin+location.pathname;
+// Preserve traffic-source attribution without sending referring paths, queries or fragments.
+// Never infer a referrer when the browser withholds it. Analytics remains opt-in.
+const referrer=(()=>{try{const u=new URL(document.referrer);return /^https?:$/.test(u.protocol)&&u.origin!==location.origin?u.origin+'/':'';}catch{return '';}})();
 let enabled=false;
-function track(name){if(enabled&&events.has(name))window.gtag('event',name,{page_location:page,page_referrer:''});}
+function track(name){if(enabled&&events.has(name))window.gtag('event',name,{page_location:page,page_referrer:referrer});}
 window.jmAnalytics={track};
-function enable(){if(enabled)return;enabled=true;if(window.gtag){return;}window.dataLayer=window.dataLayer||[];window.gtag=function(){window.dataLayer.push(arguments);};window.gtag('js',new Date());window.gtag('config',id,{send_page_view:false,allow_google_signals:false,allow_ad_personalization_signals:false,page_location:page,page_referrer:''});window.gtag('event','page_view',{page_location:page,page_referrer:''});const script=document.createElement('script');script.async=true;script.src='https://www.googletagmanager.com/gtag/js?id='+id;document.head.append(script);}
+function enable(){if(enabled)return;enabled=true;if(window.gtag){return;}window.dataLayer=window.dataLayer||[];window.gtag=function(){window.dataLayer.push(arguments);};window.gtag('js',new Date());window.gtag('config',id,{send_page_view:false,allow_google_signals:false,allow_ad_personalization_signals:false,page_location:page,page_referrer:referrer});window.gtag('event','page_view',{page_location:page,page_referrer:referrer});const script=document.createElement('script');script.async=true;script.src='https://www.googletagmanager.com/gtag/js?id='+id;document.head.append(script);}
 function choice(value){
   try{localStorage.setItem('jm-analytics-consent',value);}catch{}
   window['ga-disable-'+id]=value!=='yes';
