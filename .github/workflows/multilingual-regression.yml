@@ -1,0 +1,21 @@
+name: Four-language regression
+on:
+  pull_request:
+  workflow_dispatch:
+  push:
+    branches: [main, 'fix/translation-regression-20261204']
+permissions:
+  contents: read
+jobs:
+  multilingual:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: python -m pip install playwright
+      - run: python -m playwright install --with-deps chromium webkit
+      - run: node --check assets/jm-language.js && node --check assets/jm-contact.js
+      - run: python tests/test_multilingual_gate.py --root . --mode refresh

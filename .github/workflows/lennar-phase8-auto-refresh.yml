@@ -184,6 +184,12 @@ jobs:
                   assert banner is not None, f"{c['id']}: current community photo banner missing"
                   assert banner['src']==c['monument_photo'], f"{c['id']}: community banner source mismatch"
           PY
+      - name: Block inventory write on four-language regression
+        if: steps.freshness.outputs.skip != 'true'
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium webkit
+          python tests/test_multilingual_gate.py --root . --mode refresh
       - name: Upload backup and audit report
         if: steps.freshness.outputs.skip != 'true'
         uses: actions/upload-artifact@v6
