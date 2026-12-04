@@ -138,7 +138,7 @@ def browser_fetch(page,url,name):
             raise ValueError("Provider access challenge")
     page.goto(url,wait_until="domcontentloaded",timeout=20000)
     check_route()
-    page.get_by_text(name,exact=True).first.wait_for(state="visible",timeout=8000)
+    page.get_by_text(name,exact=True).and_(page.locator(":visible")).first.wait_for(state="visible",timeout=8000)
     dismiss_consent(page)
     # Some upcoming or sold-out brochures legitimately have neither control nor table.
     # Wait for hydration before classifying absence; never infer a sale or remove inventory.
@@ -197,6 +197,20 @@ def browser_fetch(page,url,name):
     check_route()
     return section.evaluate("""root => Array.from(root.querySelectorAll('[class*="BrochureHomesiteTable_gridRow__"]')).filter(row=>row.getClientRects().length && getComputedStyle(row).visibility === 'visible' && row.querySelector('[class*="BrochureHomesiteTable_homesiteNumber__"]')).map(row=>({homesite:row.querySelector('[class*="BrochureHomesiteTable_homesiteNumber__"]').innerText.trim(),text:row.innerText,html:row.outerHTML}))""")
 
+def fetch_with_retry(browser,url,name,fetch=browser_fetch):
+    """Retry a transient browser timeout once with a fresh page; do not retry
+    a verified absence, route mismatch, or provider access challenge."""
+    from playwright.sync_api import TimeoutError as BrowserTimeout
+    for attempt in range(2):
+        page=browser.new_page()
+        try:
+            return fetch(page,url,name)
+        except BrowserTimeout:
+            if attempt==1:
+                raise
+        finally:
+            page.close()
+
 def update_candidate(html,fetch_rows):
     m=re.search(r"(?m)^const\s+D\s*=\s*",html)
     if not m: raise ValueError("Missing inventory constant")
@@ -227,8 +241,7 @@ def main():
         from playwright.sync_api import sync_playwright
         with sync_playwright() as pw:
             browser=pw.chromium.launch(headless=True)
-            page=browser.new_page()
-            updated,report=update_candidate(html,lambda url,name:browser_fetch(page,url,name))
+            updated,report=update_candidate(html,lambda url,name:fetch_with_retry(browser,url,name))
             browser.close()
     except Exception as e:
         updated,report=update_candidate(html,unavailable)
