@@ -157,3 +157,36 @@ class BrochureBrowserFixtures(unittest.TestCase):
         self.page.goto(self.url)
         self.assertTrue(click_control(self.page,lambda:self.page.locator("#expand")))
         self.assertEqual(self.page.locator("#expand").inner_text(),"Expanded")
+
+    def test_brochure_timeout_retries_with_fresh_page(self):
+        from unittest.mock import Mock
+        from playwright.sync_api import TimeoutError
+        from targeted_coming_soon_prices import fetch_with_retry
+        browser=Mock()
+        first,second=Mock(),Mock()
+        browser.new_page.side_effect=[first,second]
+        fetch=Mock(side_effect=[TimeoutError("temporary timeout"),[{"homesite":"1082"}]])
+        self.assertEqual(fetch_with_retry(browser,self.url,"Meadow Pointe",fetch),[{"homesite":"1082"}])
+        self.assertEqual(fetch.call_count,2)
+        self.assertIs(fetch.call_args_list[0].args[0],first)
+        self.assertIs(fetch.call_args_list[1].args[0],second)
+        first.close.assert_called_once()
+        second.close.assert_called_once()
+
+    def test_persistent_timeout_remains_masked_and_no_availability_is_not_retried(self):
+        from unittest.mock import Mock
+        from playwright.sync_api import TimeoutError
+        from targeted_coming_soon_prices import fetch_with_retry
+        for error,attempts in ((TimeoutError("persistent timeout"),2),(NoAvailability("no availability"),1),(ValueError("Provider access challenge"),1)):
+            browser=Mock()
+            fetch=Mock(side_effect=error)
+            fixture=TargetedPrices()
+            data=fixture.fixture()
+            data["h"][0].update(brochure_price_verified=437490,p=437490)
+            report=enrich(data,lambda url,name:fetch_with_retry(browser,url,name,fetch))
+            self.assertEqual(fetch.call_count,attempts)
+            self.assertEqual(len(report["masked"]),1)
+            self.assertNotIn("brochure_price_verified",data["h"][0])
+            self.assertEqual(data["h"][0]["np"],1)
+            self.assertEqual(data["h"][1],fixture.fixture()["h"][1])
+            self.assertFalse(report["authorizes_removal"])
