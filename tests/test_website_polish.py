@@ -80,7 +80,8 @@ def check(browser,root,origin,production,viewport):
             assert '$2,775.48' not in dialog.inner_text()
             assert 'CDD (annual)' not in dialog.inner_text()
         else:
-            expect(dialog.get_by_text('CDD',exact=True)).to_be_visible()
+            expect(dialog.locator('.ownership-fee-row').get_by_text('CDD',exact=True)).to_be_visible()
+            expect(dialog.locator('.ownership-fee-row').filter(has_text='CDD')).to_contain_text('Contact Justin to confirm')
             expect(dialog.get_by_text('Total estimated monthly HOA & CDD',exact=True)).to_have_count(0)
         if i==1: page.keyboard.press('Escape')
         else: page.locator('#close').click()
