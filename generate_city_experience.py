@@ -3,7 +3,7 @@ import re,sys,json
 from pathlib import Path
 from html import escape
 from city_directory import city_routes, city_slug
-from seo_copy import city_description
+from seo_copy import city_description, community_buyer_context
 p=Path(sys.argv[1])
 base=(p/'index.html').read_text()
 snapshot=Path(sys.argv[2]) if len(sys.argv)>2 else p/'data/inventory.json'
@@ -117,7 +117,7 @@ for slug,city in cities.items():
         # Short buyer-focused descriptions; community links and schema retain verified relationships.
         local_copy={"groveland":"Explore new homes in Groveland, Lake County, and find a community that suits the way you want to live. Browse the guides below to compare floor plans, home features and available homes.","clermont":"Find your next home in Clermont, Lake County. Explore the communities below to compare layouts, locations and current listings before deciding which homes you would like to tour.","minneola":"Considering a new home in Minneola? Explore the Lake County communities below to see which floor plans, locations and available homes fit your priorities.","st-cloud":"Discover new construction communities in St. Cloud, Osceola County. Explore the neighborhoods below, compare available homes and floor plans, and find the right fit for your lifestyle and budget.","davenport":"Explore Davenport's new home communities with your budget, daily routine and space needs in mind. The guides below make it easy to compare locations, floor plans and current listings.","haines-city":"Start your new home search in Haines City, Polk County. Browse the communities below to compare available homes, floor plans and the features that matter most to you.","kissimmee":"Looking for a new home in Kissimmee, Osceola County? Explore the communities below to compare locations, home designs and available listings at your own pace.","eustis":"Explore new construction in Eustis, Lake County. Visit the community guides below to learn about the homes and floor plans available as you narrow down your search.","dundee":"Discover new home options in Dundee, Polk County. Compare the communities below to find a layout, price range and location that work for your next chapter.","eagle-lake":"Find new home possibilities in Eagle Lake, Polk County. Use the community guides below to explore floor plans, compare current listings and plan your next visit.","edgewater":"Explore new homes in Edgewater, Volusia County. Browse the communities below to compare home designs, locations and available listings before planning a tour.","lake-wales":"Considering a move to Lake Wales, Polk County? Explore the community guides below to compare available homes and layouts and see which options fit your needs.","winter-haven":"Discover new construction communities in Winter Haven, Polk County. Explore the guides below to compare homes, floor plans and locations that suit your budget and lifestyle."}
         intro=local_copy.get(slug,'Explore new homes in '+city+', Florida. Compare the communities below to find a location and floor plan that fit your needs.')
-        section=section.replace('</h2>','</h2><p class="sub">'+escape(intro)+'</p>',1)
+        section=section.replace('</h2>','</h2><p class="sub">'+escape(intro)+'</p><p class="sub local-buyer-tip">Compare estimated monthly ownership costs and your preferred move-in timing, not just the home price.</p>',1)
         marker='<footer class="footer">'
         assert s.count(marker)==1, 'Missing or ambiguous city footer insertion point'
         s=s.replace('</main>'+marker,section+'</main>'+marker,1) if '</main>'+marker in s else s.replace(marker,section+marker,1)
@@ -225,6 +225,10 @@ for file in sorted((p/'communities').glob('*.html')):
     href=inquiry.group(1) if inquiry else 'mailto:Justin.McCoy@Lennar.com'
     hero='<section class="hero retired-hero">'+art+'<div class="wrap hero-in community-title"><div class="eyebrow">Lennar Communities</div><h1>'+heading+'</h1><p>'+city+', Florida</p></div></section>'
     content='<main class="section"><div class="wrap"><h2>Explore your next community</h2><p class="sub">There are currently no homes listed in this community. Contact me for future availability, or explore nearby Lennar communities.</p><a class="pill" href="'+href+'">Inquire About Future Availability</a><h2 style="margin-top:32px">Explore Nearby Communities</h2><div class="results">'+''.join(cards)+'</div><section class="local-search" style="margin-top:32px"><h2>Search by City</h2><nav class="city-links" aria-label="New homes by city">'+city_nav+'<a href="/communities/">All communities →</a></nav></section></div></main>'
+    from html import unescape
+    raw_city=c.get('city','')
+    context=community_buyer_context(c.get('community') or unescape(name),raw_city,city_slug(raw_city) if city_slug(raw_city) in cities else None,inactive=True)
+    content=content.replace('</div></main>',context+'</div></main>',1)
     scripts=''.join('<script defer src="/assets/'+n+'"></script>' for n in ('jm-language.js','jm-contact.js') if '/assets/'+n not in head)
     css='<style>.retired-hero .retired-monument{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.retired-hero:has(.retired-monument):after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#071b30e8,#071b3060);pointer-events:none}.retired-hero .hero-in{z-index:1}.results .home .pill{margin-top:16px}</style>'
     file.write_text(head+'<body>'+header+hero+content+footer+css+scripts+'</body></html>',encoding='utf-8')
