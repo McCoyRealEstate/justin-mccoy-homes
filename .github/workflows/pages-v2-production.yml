@@ -612,6 +612,7 @@ jobs:
           python -m pip install playwright
           python -m playwright install --with-deps chromium webkit
           python tests/test_multilingual_gate.py --root /tmp/site --mode production
+          python tests/test_website_polish.py --root /tmp/site --production
       - uses: actions/upload-pages-artifact@v3
         with:
           path: /tmp/site
