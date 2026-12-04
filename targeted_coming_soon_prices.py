@@ -119,11 +119,17 @@ def click_control(page,resolve):
             page.wait_for_timeout(700)
     return False
 
+def same_brochure_route(actual,expected):
+    """Allow same-page navigation parameters, never a different origin or community path."""
+    a,b=urlsplit(actual),urlsplit(expected)
+    return (a.scheme.lower(),a.netloc.lower(),a.path.rstrip("/")) == (b.scheme.lower(),b.netloc.lower(),b.path.rstrip("/"))
+
 def browser_fetch(page,url,name):
     from playwright.sync_api import TimeoutError as BrowserTimeout
     def check_route():
-        if page.url.rstrip("/")!=url.rstrip("/"):
-            raise ValueError("Brochure redirected away from exact route: "+urlsplit(page.url).netloc+urlsplit(page.url).path)
+        if not same_brochure_route(page.url,url):
+            actual=urlsplit(page.url)
+            raise ValueError("Brochure redirected away from exact route: "+actual.scheme+"://"+actual.netloc+actual.path)
         if "performing security verification" in page.locator("body").inner_text(timeout=4000).casefold():
             raise ValueError("Provider access challenge")
     page.goto(url,wait_until="domcontentloaded",timeout=20000)
