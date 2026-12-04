@@ -110,6 +110,11 @@ def inspect_page(page, origin, path):
         assert page.evaluate("localStorage.getItem('jm-language')")==LANGS[i],path
         snapshot=page.evaluate(SNAPSHOT)
         if initial_context is not None:
+            name=initial_heading[len('About '):]
+            expect(heading).to_have_text(['About '+name,'Sobre '+name,'Acerca de '+name,'关于 '+name][i])
+            for action in context.locator('nav a').all():
+                assert action.bounding_box()['height']>=44,(path,'overview touch target')
+                assert action.evaluate("el=>getComputedStyle(el).borderTopStyle")=='solid',(path,'overview button border')
             assert context.inner_text()!=initial_context,(path,LANGS[i],'buyer context not translated')
             for phrase in ('Explore new construction homes at ','Looking for alternatives to ','Browse new homes in '):
                 assert phrase not in context.inner_text(),(path,LANGS[i],phrase,'English residual')
