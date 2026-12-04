@@ -28,6 +28,20 @@ for (const [engine,options] of [[chromium,{viewport:{width:1440,height:900}}],[w
  }
  await page.goto('http://localhost:8765/communities/sold-out-fixture.html');
  assert.match(await page.locator('h1').innerText(),/Still interested/i);
+ const overview=page.locator('#community-buyer-context');
+ assert.equal(await overview.count(),1);
+ assert.equal(await overview.locator('h2').innerText(),'About Sold Out Fixture');
+ assert.ok(await overview.evaluate(e=>e.previousElementSibling?.classList.contains('hero')));
+ assert.ok(await overview.evaluate(e=>e.nextElementSibling?.matches('main')));
+ for(const link of await overview.locator('nav a').all()){
+  assert.ok((await link.boundingBox()).height>=44);
+  assert.equal(await link.evaluate(e=>getComputedStyle(e).borderTopStyle),'solid');
+ }
+ for(const [locale,heading] of [['pt-BR','Sobre Sold Out Fixture'],['es','Acerca de Sold Out Fixture'],['zh-CN','关于 Sold Out Fixture'],['en','About Sold Out Fixture']]){
+  await page.locator('#jm-language').selectOption(locale);
+  await page.waitForFunction(h=>document.querySelector('#community-buyer-context h2')?.textContent.trim()===h,heading);
+ }
+
  assert.equal(await page.getByText('Last updated',{exact:false}).count(),0);
  assert.equal(await page.getByRole('heading',{name:/Other Communities in/}).count(),0);
  assert.equal(await page.getByRole('heading',{name:'Explore Nearby Communities'}).count(),1);
