@@ -7,6 +7,8 @@ from collections import Counter
 OLD_GUARD='D.h.forEach(h => { if (h.s === "S" || h.s === "C") h.np = 1; });'
 NEW_GUARD='D.h.forEach(h => { if (h.s === "S" || h.s === "C") h.np = 1; if ((h.s === "S" || h.s === "C") && h.brochure_price_verified === h.p && Number.isInteger(h.p) && h.p >= 100000 && h.p <= 2000000) delete h.np; });'
 SOON=("S","C")
+# Explicit, reviewed aliases only; the canonical public Sanctuary page uses the unsuffixed slug.
+BROCHURE_ALIASES={"sanctuary-at-wellness-ridge2":"/new-homes/florida/orlando/clermont/sanctuary-at-wellness-ridge/brochure"}
 
 class NoAvailability(Exception):
     """Verified brochure route has no visible Availability entry or homesite section."""
@@ -22,7 +24,7 @@ def route(c):
     parts=u.path.strip("/").split("/")
     if u.scheme!="https" or u.netloc.lower() not in ("www.lennar.com","lennar.com") or len(parts)!=5 or parts[:3]!=["new-homes","florida","orlando"] or parts[-1]!=c.get("id"):
         raise ValueError("Invalid official community route")
-    return "https://www.lennar.com"+u.path.rstrip("/")+"/brochure"
+    return "https://www.lennar.com"+BROCHURE_ALIASES.get(c["id"],u.path.rstrip("/")+"/brochure")
 
 def row_price(row):
     # Only a visible, exact Coming Soon row; no plan/collection price or range.
@@ -58,15 +60,17 @@ def enrich(data, fetch_rows):
             raw=fetch_rows(url,communities[cid]["n"])
             counts=Counter(str(x.get("homesite","")).strip().upper() for x in raw)
             rows=[r for x in raw if (r:=row_price(x)) is not None and counts[r["homesite"]]==1]
-            home_counts=Counter(str(h.get("lot",""))[-4:].upper() for h in homes)
+            home_counts=Counter(str(h.get("lot",""))[-4:].upper() for h in data["h"] if h.get("cm")==cid)
             for h in homes:
                 lot=str(h.get("lot",""))
                 hs=lot[-4:].upper()
                 address=key(h.get("a"))
-                # TBD and generic placeholder addresses cannot prove identity.
-                if not re.search(r"\d",address) or address.startswith("homesite") or len(lot)<5 or home_counts[hs]!=1:
+                # TBD is permitted only on both sides, with a unique community-wide lot and exact nonempty plan.
+                # Other placeholders and mismatched real addresses remain masked.
+                plan=key(h.get("pl"))
+                if (address!="tbd" and (not re.search(r"\d",address) or address.startswith("homesite"))) or not plan or len(lot)<5 or home_counts[hs]!=1:
                     continue
-                matches=[x for x in rows if x["homesite"]==hs and key(x["address"])==address and key(x["plan"])==key(h.get("pl"))]
+                matches=[x for x in rows if x["homesite"]==hs and key(x["address"])==address and key(x["plan"])==plan]
                 if len(matches)!=1:
                     continue
                 p=matches[0]["price"]
