@@ -1,5 +1,5 @@
 import unittest,json
-from targeted_coming_soon_prices import enrich,update_candidate,OLD_GUARD,NEW_GUARD,row_price
+from targeted_coming_soon_prices import enrich,update_candidate,OLD_GUARD,NEW_GUARD,row_price,NoAvailability,browser_fetch
 
 class TargetedPrices(unittest.TestCase):
     def fixture(self):
@@ -52,3 +52,49 @@ class TargetedPrices(unittest.TestCase):
     def test_unpriced_or_range(self):
         for p in ("Call for pricing","$437,490 - $472,490","From $437,490","$1"):
             self.assertIsNone(row_price(self.row(p)))
+
+    def test_no_availability_is_normal_skip_not_removal(self):
+        d=self.fixture()
+        d["h"][0].update(brochure_price_verified=437490,p=437490)
+        def no_availability(*_):
+            raise NoAvailability("No visible Availability control or Available Homesites section")
+        report=enrich(d,no_availability)
+        self.assertEqual(len(report["skipped_no_availability"]),1)
+        self.assertEqual(report["errors"],[])
+        self.assertEqual(len(report["masked"]),1)
+        self.assertEqual(len(d["h"]),2)
+        self.assertEqual(d["h"][0]["s"],"S")
+        self.assertNotIn("brochure_price_verified",d["h"][0])
+        self.assertFalse(report["authorizes_removal"])
+
+class BrochureBrowserFixtures(unittest.TestCase):
+    def setUp(self):
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            self.skipTest("Optional browser package unavailable")
+        self.pw=sync_playwright().start()
+        self.addCleanup(self.pw.stop)
+        try:
+            self.browser=self.pw.chromium.launch(headless=True)
+        except Exception as exc:
+            self.skipTest("Optional browser unavailable: "+str(exc)[:120])
+        self.addCleanup(self.browser.close)
+        self.page=self.browser.new_page()
+        self.url="https://www.lennar.com/new-homes/florida/orlando/groveland/meadow-pointe/brochure"
+
+    def serve(self,html):
+        self.page.route(self.url,lambda route:route.fulfill(status=200,content_type="text/html",body=html))
+
+    def test_upcoming_without_availability_skips(self):
+        self.serve('<h1>Meadow Pointe</h1><button onclick="throw Error(1)">View More</button>')
+        with self.assertRaises(NoAvailability):
+            browser_fetch(self.page,self.url,"Meadow Pointe")
+
+    def test_open_homesite_table_ignores_unrelated_controls(self):
+        self.serve("""<h1>Meadow Pointe</h1><button onclick="document.body.innerHTML=''">Availability</button>
+        <section><button onclick="document.body.innerHTML=''">View More</button></section>
+        <section><h2>Available Homesites</h2><div class="BrochureHomesiteTable_gridRow__test BrochureHomesiteTable_comingSoon__test"><div class="BrochureHomesiteTable_homesiteNumber__test">M147</div><div>Priced at $437,490</div><div>5 bd</div><div>Napali</div><div>738 Tundra Loop</div></div></section>""")
+        rows=browser_fetch(self.page,self.url,"Meadow Pointe")
+        self.assertEqual(len(rows),1)
+        self.assertEqual(row_price(rows[0])["price"],437490)
