@@ -35,11 +35,38 @@ class TargetedPrices(unittest.TestCase):
         self.assertEqual(len(report["errors"]),1)
         self.assertEqual(d["h"][0]["np"],1)
         self.assertEqual(d["h"][1],self.fixture()["h"][1])
-    def test_placeholder_address_stays_masked(self):
+    def test_exact_tbd_with_unique_homesite_and_plan_can_verify(self):
         d=self.fixture()
         d["h"][0]["a"]="TBD"
-        enrich(d,lambda *_:[self.row(address="TBD")])
+        report=enrich(d,lambda *_:[self.row(address="TBD")])
+        self.assertEqual(d["h"][0]["brochure_price_verified"],437490)
+        self.assertEqual(report["masked"],[])
         self.assertEqual(d["h"][0]["np"],1)
+
+    def test_tbd_rejects_wrong_plan_duplicate_lot_or_mismatched_address(self):
+        for mode in ("plan","duplicate","address","placeholder"):
+            d=self.fixture()
+            d["h"][0]["a"]="TBD"
+            row=self.row(address="TBD")
+            if mode=="plan":
+                row["text"]=row["text"].replace("Napali","Rio")
+            elif mode=="duplicate":
+                d["h"].append(dict(d["h"][0],lot="1234567M147",s="M"))
+            elif mode=="address":
+                row=self.row()
+            else:
+                d["h"][0]["a"]="Address on request"
+                row=self.row(address="Address on request")
+            enrich(d,lambda *_:[row])
+            self.assertNotIn("brochure_price_verified",d["h"][0])
+
+    def test_reviewed_sanctuary_alias_only(self):
+        from targeted_coming_soon_prices import route
+        c={"id":"sanctuary-at-wellness-ridge2","url":"https://www.lennar.com/new-homes/florida/orlando/clermont/sanctuary-at-wellness-ridge2"}
+        self.assertEqual(route(c),"https://www.lennar.com/new-homes/florida/orlando/clermont/sanctuary-at-wellness-ridge/brochure")
+        c["url"]=c["url"].replace("clermont","other").replace("sanctuary-at-wellness-ridge2","unrelated")
+        with self.assertRaises(ValueError):
+            route(c)
     def test_runtime_guard_idempotent(self):
         html="const D = "+json.dumps(self.fixture())+";\n"+OLD_GUARD
         updated,_=update_candidate(html,lambda *_:[self.row()])
