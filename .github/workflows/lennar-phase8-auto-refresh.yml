@@ -1,5 +1,7 @@
 name: Lennar Phase 8 - Automatic Refresh (Every Hour)
 # Post-cutover verification: successful refresh triggers standalone Pages publishing.
+# Coming Soon brochure enrichment is price-only and fail-closed; release-branch validation never publishes.
+# Revalidate the synchronized production snapshot before promoting this release.
 
 on:
   workflow_dispatch:
