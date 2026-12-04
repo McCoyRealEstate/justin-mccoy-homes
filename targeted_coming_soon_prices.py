@@ -69,17 +69,17 @@ def enrich(data, fetch_rows):
                 p=matches[0]["price"]
                 h["p"]=h["w"]=p
                 h["brochure_price_verified"]=p
-                h.pop("np",None)
+                # Keep the stored mask for core reconciliation; only fresh evidence unlocks display.
                 report["verified"].append({"lot":lot,"community":cid,"price":p,"source":url})
         except Exception as e:
             report["errors"].append({"community":cid,"error":str(e)[:240]})
-    report["masked"]=[{"lot":h["lot"],"community":h["cm"]} for homes in groups.values() for h in homes if h.get("np")==1]
+    report["masked"]=[{"lot":h["lot"],"community":h["cm"]} for homes in groups.values() for h in homes if h.get("brochure_price_verified") != h.get("p") or not valid_price(h.get("p"))]
     return report
 
 def browser_fetch(page,url,name):
     page.goto(url,wait_until="domcontentloaded",timeout=20000)
     if page.url.rstrip("/")!=url.rstrip("/"):
-        raise ValueError("Brochure redirected away from exact route")
+        raise ValueError("Brochure redirected away from exact route: "+urlsplit(page.url).netloc+urlsplit(page.url).path)
     if "performing security verification" in page.locator("body").inner_text(timeout=4000).casefold():
         raise ValueError("Provider access challenge")
     page.get_by_text(name,exact=True).first.wait_for(state="visible",timeout=8000)
@@ -113,7 +113,8 @@ def update_candidate(html,fetch_rows):
         allowed={"p","w","np","brochure_price_verified"} if a.get("s") in SOON else set()
         assert {k:v for k,v in a.items() if k not in allowed}=={k:v for k,v in b.items() if k not in allowed}
         if b.get("s") in SOON:
-            assert b.get("np")==1 or (valid_price(b.get("p")) and b.get("brochure_price_verified")==b["p"]==b.get("w"))
+            assert b.get("np")==1
+            assert "brochure_price_verified" not in b or (valid_price(b.get("p")) and b.get("brochure_price_verified")==b["p"]==b.get("w"))
     html=html[:m.end()]+json.dumps(d,separators=(",",":"),ensure_ascii=False)+html[m.end()+n:]
     if html.count(OLD_GUARD)==1 and NEW_GUARD not in html:
         html=html.replace(OLD_GUARD,NEW_GUARD,1)
