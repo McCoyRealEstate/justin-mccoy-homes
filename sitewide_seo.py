@@ -21,6 +21,60 @@ PRIVATE={
     '/collections/':('My Favorites | Justin McCoy','Save favorite Central Florida new homes and share a personalized collection of Lennar homes with friends, family or buyers.')
 }
 MARKER='JUS3D_SITEWIDE_SEO'
+# One stable professional entity, independent of individual property inventory.
+PERSON_ID=ORIGIN+'/#justin-mccoy'
+WEBSITE_ID=ORIGIN+'/#website'
+PROFILE_URL=ORIGIN+'/about/'
+SOCIAL_PROFILES=(
+    'https://www.instagram.com/mccoyrealestate/',
+    'https://www.linkedin.com/in/justinmccoyrealtor',
+    'https://www.facebook.com/JusRealtor',
+)
+PERSON={
+    '@type':'Person','@id':PERSON_ID,'name':'Justin McCoy',
+    'jobTitle':'New Home Consultant','url':PROFILE_URL,
+    'image':ORIGIN+'/assets/justin-mccoy-headshot.webp',
+    'telephone':'+1-689-321-6555',
+    'worksFor':{'@type':'Organization','name':'Lennar','url':'https://www.lennar.com/'},
+    'sameAs':list(SOCIAL_PROFILES),
+    'description':'New Home Consultant with Lennar in the Orlando Division, helping buyers explore new construction homes across Central Florida.',
+    'knowsAbout':['New construction homes','Lennar Orlando communities','New home floor plans'],
+}
+PAGE_TYPES={'WebPage','CollectionPage','ProfilePage','AboutPage'}
+def schema_nodes(value):
+    if isinstance(value,dict):
+        yield value
+        for item in value.values():
+            yield from schema_nodes(item)
+    elif isinstance(value,list):
+        for item in value:
+            yield from schema_nodes(item)
+def normalize_authority(head,route):
+    # Keep existing city, community, breadcrumb and residence relationships.
+    # Normalize fully described Person nodes; retain relationship-only nodes.
+    for block in head.find_all('script',type='application/ld+json'):
+        data=json.loads(block.string or block.get_text())
+        for node in list(schema_nodes(data)):
+            if node.get('@id')==PERSON_ID and node.get('@type')=='Person' and node.get('name'):
+                node.update(PERSON)
+            if node.get('@type') in PAGE_TYPES and node.get('url')==ORIGIN+route:
+                node['@id']=ORIGIN+route+'#webpage'
+                node['publisher']={'@id':PERSON_ID}
+                node['isPartOf']={'@id':WEBSITE_ID}
+            if node.get('@id')==WEBSITE_ID and node.get('@type')=='WebSite':
+                node['publisher']={'@id':PERSON_ID}
+        block.string=json.dumps(data,ensure_ascii=True,separators=(',',':')).replace('<',r'\u003c')
+def validate_authority(head,route):
+    nodes=[n for b in head.find_all('script',type='application/ld+json') for n in schema_nodes(json.loads(b.string or b.get_text()))]
+    page=[n for n in nodes if n.get('@id')==ORIGIN+route+'#webpage' and n.get('@type') in PAGE_TYPES]
+    assert page and all(n.get('publisher',{}).get('@id')==PERSON_ID and n.get('isPartOf',{}).get('@id')==WEBSITE_ID for n in page),('Missing page identity',route)
+    people=[n for n in nodes if n.get('@id')==PERSON_ID and n.get('@type')=='Person' and n.get('name')]
+    for person in people:
+        assert all(person.get(k)==v for k,v in PERSON.items()),('Inconsistent professional entity',route)
+    if route in ('/','/about/'):
+        assert people,('Missing professional entity',route)
+    if route=='/about/':
+        assert any(n.get('@type')=='ProfilePage' and n.get('mainEntity',{}).get('@id')==PERSON_ID for n in page),route
 def head_parts(html):
     m=re.search(r'<head\b[^>]*>(.*?)</head\s*>',html,re.I|re.S)
     if not m: raise ValueError('Missing head')
@@ -101,6 +155,8 @@ def apply(root):
             meta(head,'og:url',ORIGIN+route,'property')
             meta(head,'twitter:title',title)
             meta(head,'twitter:description',description)
+        if route in routes:
+            normalize_authority(head,route)
         path.write_text(raw[:m.start(1)]+str(head)+raw[m.end(1):],encoding='utf-8')
     return validate(root)
 def validate(root):
@@ -138,6 +194,7 @@ def validate(root):
             assert get_meta(head,'twitter:title')==[title],route
             assert get_meta(head,'twitter:description')==[desc],route
             schema_valid(head,route)
+            validate_authority(head,route)
         # Report length and alt-attribute gaps instead of inventing image
         # descriptions or enforcing arbitrary snippet lengths.
         doc=BeautifulSoup(raw,'html.parser')
@@ -151,6 +208,8 @@ def validate(root):
                 assert not context[0].select('[data-seo-plan-examples]'),route
         if route.startswith('/areas/') and route.endswith('.html') and doc.select_one('#city-community-seo'):
             assert doc.select_one('#city-community-seo .local-buyer-tip'),route
+        if route=='/about/':
+            assert {a.get('href') for a in doc.select('#about-browse-links a')}=={'/areas/','/communities/'},route
         imgs=doc.find_all('img')
         report.append({'route':route,'indexable':route in routes,'title':title,'description':desc,'description_length':len(desc),'image_count':len(imgs),'missing_alt':sum(not x.has_attr('alt') for x in imgs),'h1_count':len(doc.find_all('h1'))})
     for field in ('title','description'):

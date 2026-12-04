@@ -43,3 +43,6 @@ All public city/community routes, including future generated and inactive commun
 
 ## Local buyer content
 Generate concise buyer context for each active and inactive community using only verified names, cities and current listing floor plans. Never use retired or unverified listing plans as evidence of availability. Link each community to its canonical city (or city directory when no active city route exists) and professional profile. Preserve existing design, inventory-first layout and translated city introductions. Translate new buyer guidance in all four languages, preserving plan names. Require generated route coverage and browser regression before publishing. No additional paid research.
+
+## Professional search authority
+Maintain one stable Person entity across indexable pages, with the canonical About page as the profile URL, actual Lennar employer, published professional social links and existing headshot. Keep every canonical page connected to that publisher and WebSite; retain local and inventory relationships. The About page should remain concise, factual and fully translated, with crawlable city and community links. Never claim unverified credentials, awards, reviews or rankings. Do not imply the independent website is the official Lennar corporate website.
