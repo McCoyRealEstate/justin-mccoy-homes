@@ -41,7 +41,12 @@ for name,city,slug in targets:
     if not rows:rows=[name]
     url='https://jus3d.com/communities/'+slug+'.html'
     title=name+' | New Construction Homes | '+city+', FL'
-    desc='Explore Lennar homes at '+name+' in '+city+', Florida. Browse available homes and floor plans, and connect with Justin McCoy, New Home Consultant.'
+    # Buyer-focused search snippets, not unverified claims about inventory or incentives.
+    desc='Explore Lennar new homes at '+name+' in '+city+', FL. Compare listings and floor plans with Justin McCoy.'
+    if slug=='waterlin':
+        desc='Explore Waterlin by Lennar in St. Cloud, FL. Compare new homes, floor plans and property details, and schedule a private tour with Justin McCoy.'
+    elif slug=='meadow-pointe':
+        desc='Browse Meadow Pointe by Lennar in Groveland, FL. Explore new homes, compare floor plans and connect with Justin McCoy for a private tour.'
     official_link=OFFICIAL_COMMUNITY_URLS.get(name)
     official_cta=('<a class="button alt" href="'+esc(official_link)+'" target="_blank" rel="noopener noreferrer">Official Lennar Community →</a>' if official_link else '')
     cards=''.join('<article><h3>'+esc(c)+'</h3><a href="/">Explore inventory →</a></article>' for c in rows)
