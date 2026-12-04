@@ -9,6 +9,7 @@ from urllib.parse import quote
 from xml.etree import ElementTree as ET
 from community_lifecycle import community_layout, ACTIVE_AVAILABILITY
 from city_directory import city_routes, city_slug
+from seo_copy import community_description
 ROOT=Path(__file__).resolve().parent
 data=json.loads(Path(sys.argv[1]).read_text() if len(sys.argv)>1 else (ROOT/'data/inventory.json').read_text())
 targets=[
@@ -42,11 +43,7 @@ for name,city,slug in targets:
     url='https://jus3d.com/communities/'+slug+'.html'
     title=name+' | New Construction Homes | '+city+', FL'
     # Buyer-focused search snippets, not unverified claims about inventory or incentives.
-    desc='Explore Lennar new homes at '+name+' in '+city+', FL. Compare listings and floor plans with Justin McCoy.'
-    if slug=='waterlin':
-        desc='Explore Waterlin by Lennar in St. Cloud, FL. Compare new homes, floor plans and property details, and schedule a private tour with Justin McCoy.'
-    elif slug=='meadow-pointe':
-        desc='Browse Meadow Pointe by Lennar in Groveland, FL. Explore new homes, compare floor plans and connect with Justin McCoy for a private tour.'
+    desc=community_description(slug,name,city)
     official_link=OFFICIAL_COMMUNITY_URLS.get(name)
     official_cta=('<a class="button alt" href="'+esc(official_link)+'" target="_blank" rel="noopener noreferrer">Official Lennar Community →</a>' if official_link else '')
     cards=''.join('<article><h3>'+esc(c)+'</h3><a href="/">Explore inventory →</a></article>' for c in rows)
@@ -71,7 +68,7 @@ for name,city,slug in targets:
     is_sold_out=community_layout(homes)=='still_interested'
     if is_sold_out:
         title='Still Interested in '+name+'? | Nearby Lennar Communities'
-        desc='Explore nearby available Lennar communities if '+name+' in '+city+' has no currently verified homes. Contact Justin McCoy about future availability.'
+        desc=community_description(slug,name,city,inactive=True)
         counts={c['id']:sum(h.get('community_id')==c['id'] and h.get('availability') in ACTIVE_AVAILABILITY for h in data.get('homes',[])) for c in directory}
         alternatives=sorted((c for c in directory if c['id']!=slug and counts[c['id']]>0),key=lambda c:(proximity(city,c['city']),-counts[c['id']],c['community']))[:3]
         body=body.replace('<h1>'+esc(name)+'</h1>','<h1>Still interested in '+esc(name)+'?</h1>',1)
@@ -120,7 +117,7 @@ if directory:
         alternatives=sorted((a for a in directory if counts[a['id']]>0),key=lambda a:(proximity(city,a['city']),-counts[a['id']],a['community']))[:3]
         body='<section class="hero community-title"><div class="eyebrow">Lennar Communities</div><h1>Still interested in '+esc(name)+'?</h1><p class="community-location"><span aria-hidden="true">&#9679;</span> '+esc(city)+', Florida</p><p>This community is not currently listed in our active directory. Contact me to confirm its status or explore nearby Lennar communities.</p><p><a class="button" href="mailto:Justin.McCoy@Lennar.com?subject='+quote('Community availability - '+name)+'">Inquire About Availability</a></p></section><section class="content"><h2>Explore Nearby Communities</h2><div class="cards community-directory">'+''.join('<article><h3><a href="/communities/'+esc(a['id'])+'.html">'+esc(a['community'])+'</a></h3><p>'+esc(a['city'])+' · '+str(counts[a['id']])+' available homes</p></article>' for a in alternatives)+'</div><p><a href="/">Browse current inventory</a></p></section>'
         url='https://jus3d.com/communities/'+slug+'.html'
-        (out/(slug+'.html')).write_text(render(name+' | Community Availability Update',name+' availability update and nearby new construction alternatives.',url,body),encoding='utf-8')
+        (out/(slug+'.html')).write_text(render(name+' | Community Availability Update',community_description(slug,name,city,inactive=True),url,body),encoding='utf-8')
     registry_path.write_text(json.dumps(registry,indent=2,sort_keys=True))
 hub='https://jus3d.com/communities/'
 body='<section class="hero"><div class="eyebrow">Lennar Orlando</div><h1>Explore Our Communities</h1><p>Find your next home in Central Florida.</p></section><section class="content"><div class="cards community-directory">'+''.join('<article><h2><a href="/communities/'+esc(slug)+'.html">'+esc(name)+'</a></h2><p>'+esc(city)+', Florida</p><a class="button" href="/communities/'+esc(slug)+'.html">Explore Community →</a></article>' for name,city,slug,_ in links)+'</div><p><a href="/areas/">Browse by city</a> · <a href="/#homes">Search all homes</a></p></section>'

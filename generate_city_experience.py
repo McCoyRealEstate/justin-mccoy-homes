@@ -3,6 +3,7 @@ import re,sys,json
 from pathlib import Path
 from html import escape
 from city_directory import city_routes, city_slug
+from seo_copy import city_description
 p=Path(sys.argv[1])
 base=(p/'index.html').read_text()
 snapshot=Path(sys.argv[2]) if len(sys.argv)>2 else p/'data/inventory.json'
@@ -62,8 +63,7 @@ for slug,city in cities.items():
     from html import unescape
     title=unescape(re.search(r'<title>(.*?)</title>',s,re.S).group(1))
     # Use current generator copy rather than stale metadata from a previous refresh.
-    priority_descriptions={"groveland":"Explore Lennar new construction homes in Groveland, FL. Compare Lake County communities, floor plans and current listings with Justin McCoy.","minneola":"Browse Lennar new homes in Minneola, FL. Compare Lake County communities and floor plans, and arrange a private tour with Justin McCoy.","haines-city":"Explore Lennar new construction homes in Haines City, FL. Compare Polk County communities, home designs and available listings with Justin McCoy.","davenport":"Find Lennar new homes in Davenport, FL. Compare community locations, floor plans and property details with New Home Consultant Justin McCoy.","st-cloud":"Explore Lennar new construction homes in St. Cloud, FL. Compare Osceola County communities, floor plans and listings with Justin McCoy.","winter-haven":"Browse Lennar new homes in Winter Haven, FL. Compare Polk County communities and current listings, and arrange a tour with Justin McCoy."}
-    desc=priority_descriptions.get(slug,'Explore Lennar new homes in '+city+', FL. Compare communities, floor plans and listings with Justin McCoy, New Home Consultant.')
+    desc=city_description(slug, city)
     for pattern,value in [(r'<meta name="description"[^>]*>','<meta name="description" content="'+escape(desc)+'">'),(r'<meta property="og:description"[^>]*>','<meta property="og:description" content="'+escape(desc)+'">'),(r'<meta name="twitter:title"[^>]*>','<meta name="twitter:title" content="'+escape(title)+'">'),(r'<meta name="twitter:description"[^>]*>','<meta name="twitter:description" content="'+escape(desc)+'">')]:
         s,n=re.subn(pattern,lambda _:value,s,count=1)
         if not n: s=s.replace('</head>',value+'</head>',1)
