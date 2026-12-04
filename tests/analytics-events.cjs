@@ -3,11 +3,11 @@ const assert=require('node:assert/strict');
 const vm=require('node:vm');
 const fs=require('node:fs');
 const source=fs.readFileSync('assets/jm-analytics.js','utf8');
-function setup(consent,chooser){
+function setup(consent,chooser,referrer='',existingTag=true){
  const calls=[],listeners={};
  const element=()=>({append(){},addEventListener(){},querySelector(){return null;}});
- const document={readyState:'complete',head:element(),body:element(),createElement:element,querySelector:()=>null,getElementById:id=>id==='jm-contact-choice'&&chooser?{}:null,addEventListener:(name,fn)=>listeners[name]=fn};
- const window={gtag:(...args)=>calls.push(args)};
+ const document={referrer,readyState:'complete',head:element(),body:element(),createElement:element,querySelector:()=>null,getElementById:id=>id==='jm-contact-choice'&&chooser?{}:null,addEventListener:(name,fn)=>listeners[name]=fn};
+ const window=existingTag?{gtag:(...args)=>calls.push(args)}:{};
  vm.runInNewContext(source,{window,document,URL,location:new URL('https://jus3d.com/appointments/?private=secret'),localStorage:{getItem:()=>consent,setItem(){}}});
  function click(href,inside=false){const el={getAttribute:()=>href,matches:()=>false,closest:()=>inside?{}:null};listeners.click({target:{closest:()=>el}});}
  return {click,calls,window};
@@ -26,4 +26,28 @@ test('direct and chooser calls, SMS, incentive and WhatsApp count once',()=>{
 test('declined consent blocks all events and allowlist rejects unknown names',()=>{
  const a=setup('no',false);a.click('tel:+14075725398');a.window.jmAnalytics.track('tour_request_started');assert.equal(a.calls.length,0);
  const b=setup('yes',false);b.window.jmAnalytics.track('unknown');b.window.jmAnalytics.track('home_finder_complete');assert.deepEqual(b.calls.map(x=>x[1]),['home_finder_complete']);
+});
+
+test('organic traffic attribution keeps only the external HTTP(S) origin after consent',()=>{
+ const a=setup('yes',false,'https://www.google.com/search?q=private#fragment',false);
+ const queued=a.window.dataLayer.map(args=>Array.from(args));
+ const config=queued.find(x=>x[0]==='config');
+ const view=queued.find(x=>x[0]==='event'&&x[1]==='page_view');
+ for(const params of [config[2],view[2]]){
+  assert.equal(params.page_location,'https://jus3d.com/appointments/');
+  assert.equal(params.page_referrer,'https://www.google.com/');
+ }
+ assert.equal(config[2].send_page_view,false);
+ assert.equal(config[2].allow_google_signals,false);
+ assert.equal(config[2].allow_ad_personalization_signals,false);
+ assert.equal(queued.filter(x=>x[0]==='event'&&x[1]==='page_view').length,1);
+ a.window.jmAnalytics.track('call_click');
+ const event=Array.from(a.window.dataLayer.at(-1));
+ assert.equal(event[2].page_referrer,'https://www.google.com/');
+ assert.ok(!JSON.stringify(a.window.dataLayer).includes('private'));
+ for(const input of ['','not a url','file:///tmp/private','https://jus3d.com/collections/?private=secret']){
+  const b=setup('yes',false,input);b.window.jmAnalytics.track('email_click');assert.equal(b.calls[0][2].page_referrer,'');
+ }
+ const c=setup('no',false,'https://www.google.com/',false);
+ c.window.jmAnalytics.track('email_click');assert.equal(c.window.dataLayer,undefined);
 });
