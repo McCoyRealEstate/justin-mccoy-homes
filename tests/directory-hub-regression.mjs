@@ -26,6 +26,19 @@ for (const [engine,options] of [[chromium,{viewport:{width:1440,height:900}}],[w
  assert.equal(await page.locator('link[rel=canonical]').getAttribute('href'),'https://jus3d.com/'+route+'/');
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  }
+ await page.goto('http://localhost:8765/about/');
+ const browse=page.locator('#about-browse-links');
+ assert.equal(await browse.count(),1);
+ assert.equal(await page.locator('.about-bio h2').innerText(),'Guiding You Home');
+ assert.ok(await browse.evaluate(e=>{const a=document.querySelector('.about-contact .jm-advisor-actions');return !!a && !!(a.compareDocumentPosition(e)&Node.DOCUMENT_POSITION_FOLLOWING) && e.closest('.about-contact')!==null}));
+ assert.equal(await browse.locator('a').nth(0).getAttribute('href'),'/areas/');
+ assert.equal(await browse.locator('a').nth(1).getAttribute('href'),'/communities/');
+ assert.equal(await page.locator('.about-portrait').count(),1);
+ for(const link of await browse.locator('a').all()) assert.ok((await link.boundingBox()).height>=44);
+ for(const [locale,heading] of [['pt-BR','Ajudando você a encontrar seu lar'],['es','Guiándote hacia tu hogar'],['zh-CN','助您找到理想家园'],['en','Guiding You Home']]){
+  await page.locator('#jm-language').selectOption(locale);
+  await page.waitForFunction(h=>document.querySelector('.about-bio h2')?.textContent.trim()===h,heading);
+ }
  await page.goto('http://localhost:8765/communities/meadow-pointe.html');
  const peers=page.locator('#other-communities');
  assert.equal(await peers.count(),1);
