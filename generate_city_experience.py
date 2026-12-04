@@ -228,7 +228,9 @@ for file in sorted((p/'communities').glob('*.html')):
     from html import unescape
     raw_city=c.get('city','')
     context=community_buyer_context(c.get('community') or unescape(name),raw_city,city_slug(raw_city) if city_slug(raw_city) in cities else None,inactive=True)
-    content=content.replace('</div></main>',context+'</div></main>',1)
+    # Keep the retired-page shell consistent with the primary community generator.
+    # The overview must be the first sibling after the hero, before alternatives.
+    content=context+content
     scripts=''.join('<script defer src="/assets/'+n+'"></script>' for n in ('jm-language.js','jm-contact.js') if '/assets/'+n not in head)
     css='<style>.retired-hero .retired-monument{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.retired-hero:has(.retired-monument):after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#071b30e8,#071b3060);pointer-events:none}.retired-hero .hero-in{z-index:1}.results .home .pill{margin-top:16px}</style>'
     file.write_text(head+'<body>'+header+hero+content+footer+css+scripts+'</body></html>',encoding='utf-8')
