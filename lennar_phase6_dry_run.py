@@ -93,6 +93,8 @@ try:
     # Remove ONLY the independently verified missing homes.
     new['h']=[h for h in new['h'] if str(h['lot']).lower() not in confirmed]
     for h in new['h']:
+        # Discard previous refresh evidence only after validating held records.
+        h.pop('brochure_price_verified',None)
         if h.get('s') in ('S','C'):h['np']=1
         else:h.pop('np',None)
     remaining={str(h['lot']).lower():h for h in new['h']}
