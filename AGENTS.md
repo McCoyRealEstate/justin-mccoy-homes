@@ -46,3 +46,5 @@ Generate concise buyer context for each active and inactive community using only
 
 ## Professional search authority
 Maintain one stable Person entity across indexable pages, with the canonical About page as the profile URL, actual Lennar employer, published professional social links and existing headshot. Keep every canonical page connected to that publisher and WebSite; retain local and inventory relationships. The About page should remain concise, factual and fully translated, with crawlable city and community links. Never claim unverified credentials, awards, reviews or rankings. Do not imply the independent website is the official Lennar corporate website.
+
+About profile: retain the approved portrait, signature, biography, canonical metadata and contact destinations. Use the localized Guiding You Home biography heading. Render the city and community browse buttons after the signature/social/contact section (Email Justin, WhatsApp), before the universal footer. Preserve this ordering in all generated builds and verify it on desktop and mobile in all four languages.
