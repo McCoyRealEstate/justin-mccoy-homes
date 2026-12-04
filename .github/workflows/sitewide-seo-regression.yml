@@ -14,9 +14,10 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
-      - run: pip install beautifulsoup4
+      - run: pip install beautifulsoup4 pillow
       - run: python -m py_compile seo_copy.py sitewide_seo.py generate_city_experience.py generate_community_pages.py generate_local_pages.py
       - run: python -m unittest discover -s tests -p test_seo_copy.py
+      - run: python -m unittest discover -s tests -p test_headshot_favicon.py
       - name: Assemble local sitewide SEO fixture
         run: |
           python prepare_city_inventory.py index.html /tmp/sitewide-snapshot.json
@@ -29,6 +30,8 @@ jobs:
           python generate_city_experience.py /tmp/sitewide-build /tmp/sitewide-snapshot.json
           python sitewide_seo.py /tmp/sitewide-build --report /tmp/sitewide-report.json
           python sitewide_seo.py /tmp/sitewide-build --check --report /tmp/sitewide-report.json
+          python install_headshot_favicon.py /tmp/sitewide-build
+          python install_headshot_favicon.py /tmp/sitewide-build --check
       - uses: actions/upload-artifact@v4
         with:
           name: sitewide-seo-test-report
