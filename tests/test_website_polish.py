@@ -125,6 +125,36 @@ def check(browser,root,origin,production,viewport):
     expect(shown).to_be_empty()
     expect(more).to_be_hidden()
     if production:
+        # Guard page-specific search snippets on the exact generated build.
+        from html.parser import HTMLParser
+        class Metadata(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.tags={}
+            def handle_starttag(self,tag,attrs):
+                if tag=='meta':
+                    a=dict(attrs)
+                    key=a.get('name') or a.get('property')
+                    if key in ('description','og:description','twitter:description'):
+                        self.tags.setdefault(key,[]).append(a.get('content',''))
+        expected={'index.html':"Explore Lennar new homes in Orlando and Central Florida with Justin McCoy, New Home Consultant. Compare communities, floor plans and arrange a tour.",'about/index.html':'Meet Justin McCoy, a Lennar New Home Consultant in Orlando. Get help comparing Central Florida new homes, floor plans and arranging private tours.',"areas/groveland.html":"Explore Lennar new construction homes in Groveland, FL. Compare Lake County communities, floor plans and current listings with Justin McCoy.","areas/minneola.html":"Browse Lennar new homes in Minneola, FL. Compare Lake County communities and floor plans, and arrange a private tour with Justin McCoy.","areas/haines-city.html":"Explore Lennar new construction homes in Haines City, FL. Compare Polk County communities, home designs and available listings with Justin McCoy.","areas/davenport.html":"Find Lennar new homes in Davenport, FL. Compare community locations, floor plans and property details with New Home Consultant Justin McCoy.","areas/st-cloud.html":"Explore Lennar new construction homes in St. Cloud, FL. Compare Osceola County communities, floor plans and listings with Justin McCoy.","areas/winter-haven.html":"Browse Lennar new homes in Winter Haven, FL. Compare Polk County communities and current listings, and arrange a tour with Justin McCoy."}
+        for relative,description in expected.items():
+            path=root/relative
+            assert path.is_file(),path
+            meta=Metadata()
+            meta.feed(path.read_text())
+            assert meta.tags.get('description')==[description],(path,meta.tags)
+            assert meta.tags.get('og:description')==[description],(path,meta.tags)
+        # Sold-out communities must retain their truthful alternative-home metadata.
+        for slug in ('waterlin','meadow-pointe'):
+            path=root/'communities'/(slug+'.html')
+            if not path.is_file(): continue
+            meta=Metadata()
+            meta.feed(path.read_text())
+            assert len(meta.tags.get('description',[]))==1,path
+            assert meta.tags.get('description')==meta.tags.get('og:description'),path
+            if 'Still interested in ' not in path.read_text():
+                assert ('Waterlin by Lennar' if slug=='waterlin' else 'Meadow Pointe by Lennar') in meta.tags['description'][0],path
         # Verify every generated city section, not just the example screenshot.
         import re
         from html import unescape

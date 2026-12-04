@@ -34,3 +34,6 @@ Keep city community descriptions concise, buyer-focused and localized; retain cr
 
 ## Home Finder pagination
 Display ten ranked recommendations initially and append ten more per Show More Homes click, including the final partial batch. Show displayed and total counts, localize controls, hide the button when exhausted, preserve exact-match versus alternative selection and inventory safeguards, reset pagination on a new search, and preserve expanded results and position when returning from property details. Browser-test a 76-match fixture, language switching, small result sets, final batch and expanded-result return on both browsers in the production gate.
+
+## Organic growth foundation
+Use first-party Search Console data for prioritization; do not claim a rank or traffic gain without measurements. Keep the approved homepage title, canonical URL, design, inventory and translations. Preserve buyer-focused, page-specific metadata in source generators across inventory refreshes; keep social snippets aligned with relevant page identity. Never advertise unavailable homes or fabricate incentives. Production regression checks must verify priority metadata and preserve sold-out handling.

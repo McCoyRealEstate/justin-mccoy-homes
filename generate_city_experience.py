@@ -61,7 +61,12 @@ for slug,city in cities.items():
     # Rebuild route-specific identity from the city metadata, including older generated pages.
     from html import unescape
     title=unescape(re.search(r'<title>(.*?)</title>',s,re.S).group(1))
-    desc=unescape(re.search(r'<meta name="description" content="([^"]*)"',s).group(1))
+    # Use current generator copy rather than stale metadata from a previous refresh.
+    priority_descriptions={"groveland":"Explore Lennar new construction homes in Groveland, FL. Compare Lake County communities, floor plans and current listings with Justin McCoy.","minneola":"Browse Lennar new homes in Minneola, FL. Compare Lake County communities and floor plans, and arrange a private tour with Justin McCoy.","haines-city":"Explore Lennar new construction homes in Haines City, FL. Compare Polk County communities, home designs and available listings with Justin McCoy.","davenport":"Find Lennar new homes in Davenport, FL. Compare community locations, floor plans and property details with New Home Consultant Justin McCoy.","st-cloud":"Explore Lennar new construction homes in St. Cloud, FL. Compare Osceola County communities, floor plans and listings with Justin McCoy.","winter-haven":"Browse Lennar new homes in Winter Haven, FL. Compare Polk County communities and current listings, and arrange a tour with Justin McCoy."}
+    desc=priority_descriptions.get(slug,'Explore Lennar new homes in '+city+', FL. Compare communities, floor plans and listings with Justin McCoy, New Home Consultant.')
+    for pattern,value in [(r'<meta name="description"[^>]*>','<meta name="description" content="'+escape(desc)+'">'),(r'<meta property="og:description"[^>]*>','<meta property="og:description" content="'+escape(desc)+'">'),(r'<meta name="twitter:title"[^>]*>','<meta name="twitter:title" content="'+escape(title)+'">'),(r'<meta name="twitter:description"[^>]*>','<meta name="twitter:description" content="'+escape(desc)+'">')]:
+        s,n=re.subn(pattern,lambda _:value,s,count=1)
+        if not n: s=s.replace('</head>',value+'</head>',1)
     url='https://jus3d.com/areas/'+slug+'.html'
     schema={"@context":"https://schema.org","@type":"WebPage","@id":url+"#webpage","name":title,"description":desc,"url":url,"isPartOf":{"@type":"WebSite","@id":"https://jus3d.com/#website","url":"https://jus3d.com/"},"publisher":{"@type":"Person","@id":"https://jus3d.com/#justin-mccoy","name":"Justin McCoy","jobTitle":"New Home Consultant","url":"https://jus3d.com/","worksFor":{"@type":"Organization","name":"Lennar","url":"https://www.lennar.com/"}}}
     s=re.sub(r'<script type="application/ld\+json">.*?</script>',lambda _: '<script type="application/ld+json">'+json.dumps(schema)+'</script>',s,count=1,flags=re.S)
@@ -240,7 +245,7 @@ about=p/'about'
 about.mkdir(exist_ok=True)
 canonical='https://jus3d.com/about/'
 title='About Justin McCoy | Lennar Orlando New Home Consultant'
-description='Meet Justin McCoy, New Home Consultant with Lennar Orlando. A straightforward, personal approach to buying a new construction home in Central Florida.'
+description='Meet Justin McCoy, a Lennar New Home Consultant in Orlando. Get help comparing Central Florida new homes, floor plans and arranging private tours.'
 head=base.split('<body>',1)[0]
 head=re.sub(r'<meta name="robots"[^>]*>','',head,flags=re.I)
 for pattern,value in [(r'<title>.*?</title>','<title>'+escape(title)+'</title>'),(r'<meta name="description"[^>]*>','<meta name="description" content="'+escape(description)+'">'),(r'<link rel="canonical"[^>]*>','<link rel="canonical" href="'+canonical+'">'),(r'<meta property="og:title"[^>]*>','<meta property="og:title" content="'+escape(title)+'">'),(r'<meta property="og:description"[^>]*>','<meta property="og:description" content="'+escape(description)+'">'),(r'<meta property="og:url"[^>]*>','<meta property="og:url" content="'+canonical+'">')]:
