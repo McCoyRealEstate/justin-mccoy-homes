@@ -77,12 +77,47 @@ def enrich(data, fetch_rows):
         except NoAvailability as e:
             report["skipped_no_availability"].append({"community":cid,"reason":str(e),"source":url})
         except Exception as e:
-            report["errors"].append({"community":cid,"error":str(e)[:240]})
+            report["errors"].append({"community":cid,"error":str(e)[:1000]})
     report["masked"]=[{"lot":h["lot"],"community":h["cm"]} for homes in groups.values() for h in homes if h.get("brochure_price_verified") != h.get("p") or not valid_price(h.get("p"))]
     return report
 
 def first_visible(locator):
     return next((item for item in locator.all() if item.is_visible()),None)
+
+def dismiss_consent(page):
+    for selector in ("#onetrust-reject-all-handler","#onetrust-accept-btn-handler","#onetrust-close-btn-container button"):
+        button=first_visible(page.locator(selector))
+        if button is not None:
+            button.click(timeout=5000)
+            page.wait_for_timeout(300)
+            return
+    for label in ("Reject All","Accept Cookies","Accept All Cookies","Accept All"):
+        button=first_visible(page.get_by_role("button",name=label,exact=True))
+        if button is not None:
+            button.click(timeout=5000)
+            page.wait_for_timeout(300)
+            return
+
+def click_control(page,resolve):
+    from playwright.sync_api import TimeoutError as BrowserTimeout
+    for attempt in range(3):
+        dismiss_consent(page)
+        control=resolve()
+        if control is None:
+            return False
+        try:
+            # A text match may be a nested label; target its actual interactive ancestor.
+            parent=control.locator("xpath=ancestor-or-self::*[self::button or self::a or @role='button'][1]")
+            if parent.count()==1:
+                control=parent
+            control.scroll_into_view_if_needed(timeout=5000)
+            control.click(timeout=5000)
+            return True
+        except BrowserTimeout:
+            if attempt==2:
+                raise
+            page.wait_for_timeout(700)
+    return False
 
 def browser_fetch(page,url,name):
     from playwright.sync_api import TimeoutError as BrowserTimeout
@@ -94,11 +129,7 @@ def browser_fetch(page,url,name):
     page.goto(url,wait_until="domcontentloaded",timeout=20000)
     check_route()
     page.get_by_text(name,exact=True).first.wait_for(state="visible",timeout=8000)
-    for selector in ("#onetrust-reject-all-handler","#onetrust-accept-btn-handler","#onetrust-close-btn-container button"):
-        b=first_visible(page.locator(selector))
-        if b is not None:
-            b.click(timeout=5000)
-            break
+    dismiss_consent(page)
     # Some upcoming or sold-out brochures legitimately have neither control nor table.
     # Wait for hydration before classifying absence; never infer a sale or remove inventory.
     tabs=page.get_by_text("Availability",exact=True)
@@ -114,8 +145,8 @@ def browser_fetch(page,url,name):
         raise NoAvailability("No visible Availability control or Available Homesites section")
     if heading is None:
         # Click only when navigation is actually necessary; do not click an already open section.
-        tab.scroll_into_view_if_needed(timeout=5000)
-        tab.click(timeout=8000)
+        if not click_control(page,lambda:first_visible(tabs)):
+            raise ValueError("Availability control disappeared before opening table")
         headings.first.wait_for(state="visible",timeout=10000)
         heading=first_visible(headings)
     check_route()
@@ -137,14 +168,19 @@ def browser_fetch(page,url,name):
         control=first_visible(controls)
         if control is None:
             break
-        before=section.locator(row_selector).count()
-        control.scroll_into_view_if_needed(timeout=5000)
-        control.click(timeout=8000)
-        page.wait_for_timeout(800)
-        check_route()
-        if section.locator(row_selector).count()<=before:
-            if first_visible(controls) is not None:
-                raise ValueError("Homesite table pagination did not expand")
+        before=section.locator(row_selector).all_inner_texts()
+        if not click_control(page,lambda:first_visible(controls)):
+            break
+        # Wait for asynchronous expansion, including tables with pre-rendered hidden rows.
+        for _ in range(12):
+            page.wait_for_timeout(400)
+            check_route()
+            after=section.locator(row_selector).all_inner_texts()
+            if after!=before or first_visible(controls) is None:
+                break
+        if after==before and first_visible(controls) is not None:
+            raise ValueError("Homesite table pagination did not expand")
+        if first_visible(controls) is None:
             break
     else:
         raise ValueError("Homesite table pagination limit reached")
