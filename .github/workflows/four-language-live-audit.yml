@@ -1,0 +1,82 @@
+name: Read-only live four-language audit
+on:
+  push:
+    branches: [audit/four-language-live-20261204]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: python -m pip install playwright requests && python -m playwright install --with-deps chromium
+      - name: Audit public site in four languages
+        run: |
+          python - <<'PY'
+          import json, re, requests, xml.etree.ElementTree as ET
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright
+          base='https://jus3d.com'
+          langs=['en','es','pt-BR','zh-CN']
+          labels=['Find a home','you’ll love.','View Homes','Property Details','Price on request','Homesite','Browse available homes','Private Tours & Inquiries','Choose a date','Choose a time','Request My Tour by Text','Return to Home Search','Intelligent Home Finder','Saved Homes','Compare Favorites','View Communities','Digital Sales Presentation','Privacy & Cookies','Decline All','Allow All','Get Directions','All-in Monthly Payment','Upcoming completion','Coming Soon','Move-in ready','Under construction','Search Homes','Schedule a Tour','Search by City','No matching properties.']
+          expected={'es':['Próximamente','Lista para habitar','En construcción'],'pt-BR':['Em breve','Pronto para morar','Em construção'],'zh-CN':['即将推出','可立即入住','在建']}
+          report={'scope':'Public website, read-only; no contact forms submitted','pages':[],'errors':[]}
+          root=ET.fromstring(requests.get(base+'/sitemap.xml',timeout=30).content)
+          urls=list(dict.fromkeys([e.text for e in root.iter() if e.tag.endswith('}loc') and e.text and e.text.startswith(base+'/')]+[base+'/appointments/',base+'/about/']))
+          with sync_playwright() as p:
+              browser=p.chromium.launch()
+              for viewport,selected in [({'width':1440,'height':900},urls),({'width':390,'height':844},[base+'/',base+'/areas/clermont.html',base+'/communities/meadow-pointe.html',base+'/communities/ranches-at-lake-mcleod.html',base+'/appointments/'])]:
+                  ctx=browser.new_context(viewport=viewport)
+                  page=ctx.new_page()
+                  js_errors=[]
+                  page.on('pageerror',lambda error:js_errors.append(str(error)[:300]))
+                  for url in selected:
+                      record={'url':url,'viewport':viewport['width'],'languages':{}}
+                      try:
+                          js_errors.clear()
+                          response=page.goto(url,wait_until='domcontentloaded',timeout=30000)
+                          page.wait_for_timeout(800)
+                          record['http']=response.status if response else None
+                          record['lang_on_arrival']=page.locator('html').get_attribute('lang')
+                          sel=page.locator('#jm-language')
+                          if not sel.count():
+                              record['missing_selector']=True
+                              record['english_text_sample']=page.locator('body').inner_text()[:500]
+                          else:
+                              baseline=None
+                              for lang in langs:
+                                  sel.select_option(lang,timeout=5000)
+                                  page.wait_for_timeout(350)
+                                  snapshot=page.evaluate("""() => ({lang:document.documentElement.lang,stored:localStorage.getItem('jm-language'),text:document.body.innerText,prices:[...document.querySelectorAll('article[data-homesite]')].map(x=>[x.dataset.homesite,(x.querySelector('.home-card-top strong')?.innerText||'').match(/\\$[\\d,]+/)?.[0]||'']),overflow:document.documentElement.scrollWidth>innerWidth+2})""")
+                                  if lang=='en':baseline=snapshot['prices']
+                                  text=snapshot.pop('text')
+                                  price_data=snapshot.pop('prices')
+                                  snapshot['price_count']=len(price_data)
+                                  snapshot['prices_unchanged']=price_data==baseline
+                                  snapshot['english_residuals']=[label for label in labels if lang!='en' and re.search(r'(?<![A-Za-z])'+re.escape(label)+r'(?![A-Za-z])',text,re.I)]
+                                  snapshot['translated_statuses']=[label for label in expected.get(lang,[]) if label in text]
+                                  snapshot['verified_selection']=snapshot['lang']==lang and snapshot['stored']==lang
+                                  record['languages'][lang]=snapshot
+                              page.reload(wait_until='domcontentloaded',timeout=30000)
+                              page.wait_for_timeout(350)
+                              record['reload_persists_chinese']=page.locator('html').get_attribute('lang')=='zh-CN'
+                              record['selector_persists_chinese']=page.locator('#jm-language').input_value()=='zh-CN'
+                          record['javascript_errors']=list(js_errors)
+                      except Exception as exc:
+                          record['error']=str(exc)[:500]
+                      report['pages'].append(record)
+                      print(json.dumps(record,ensure_ascii=False),flush=True)
+                  ctx.close()
+              browser.close()
+          Path('language-audit.json').write_text(json.dumps(report,ensure_ascii=False,indent=2))
+          print('AUDIT SUMMARY',json.dumps({'page_viewports':len(report['pages']),'missing_selectors':sum(bool(x.get('missing_selector')) for x in report['pages']),'errors':sum(bool(x.get('error')) for x in report['pages']),'english_residual_checks':sum(bool(y.get('english_residuals')) for x in report['pages'] for y in x['languages'].values())}))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: four-language-live-audit
+          path: language-audit.json
