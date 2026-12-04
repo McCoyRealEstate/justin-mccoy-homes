@@ -31,6 +31,8 @@ for (const [engine,options] of [[chromium,{viewport:{width:1440,height:900}}],[w
  assert.equal(await browse.count(),1);
  assert.equal(await page.locator('.about-bio h2').innerText(),'Guiding You Home');
  assert.ok(await browse.evaluate(e=>{const a=document.querySelector('.about-contact .jm-advisor-actions');return !!a && !!(a.compareDocumentPosition(e)&Node.DOCUMENT_POSITION_FOLLOWING) && e.closest('.about-contact')!==null}));
+ assert.equal(await browse.locator('a').nth(0).innerText(),'Explore New Homes by City');
+ assert.equal(await browse.locator('a').nth(1).innerText(),'Browse Lennar Communities');
  assert.equal(await browse.locator('a').nth(0).getAttribute('href'),'/areas/');
  assert.equal(await browse.locator('a').nth(1).getAttribute('href'),'/communities/');
  assert.equal(await page.locator('.about-portrait').count(),1);
