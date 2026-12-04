@@ -1,0 +1,35 @@
+name: Sitewide SEO policy regression
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  seo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: pip install beautifulsoup4
+      - run: python -m py_compile seo_copy.py sitewide_seo.py generate_city_experience.py generate_community_pages.py generate_local_pages.py
+      - run: python -m unittest discover -s tests -p test_seo_copy.py
+      - name: Assemble local sitewide SEO fixture
+        run: |
+          python prepare_city_inventory.py index.html /tmp/sitewide-snapshot.json
+          python generate_local_pages.py /tmp/sitewide-snapshot.json
+          python generate_community_pages.py /tmp/sitewide-snapshot.json
+          mkdir -p /tmp/sitewide-build
+          cp -r areas communities assets appointments realtors compare collections sitemap.xml robots.txt /tmp/sitewide-build/
+          cp homepage-v2-preview.html /tmp/sitewide-build/index.html
+          sed -i 's@<meta name="robots" content="noindex">@<link rel="canonical" href="https://jus3d.com/">@' /tmp/sitewide-build/index.html
+          python generate_city_experience.py /tmp/sitewide-build /tmp/sitewide-snapshot.json
+          python sitewide_seo.py /tmp/sitewide-build --report /tmp/sitewide-report.json
+          python sitewide_seo.py /tmp/sitewide-build --check --report /tmp/sitewide-report.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sitewide-seo-test-report
+          path: /tmp/sitewide-report.json

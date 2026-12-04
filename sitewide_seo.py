@@ -1,0 +1,166 @@
+"""Apply nonvisual, route-specific SEO policy and validate the final production artifact."""
+import argparse, json, re
+from pathlib import Path
+from urllib.parse import urlsplit
+from xml.etree import ElementTree as ET
+from collections import Counter
+from bs4 import BeautifulSoup
+from audit_crawl_links import audit
+
+ORIGIN='https://jus3d.com'
+NS='http://www.sitemaps.org/schemas/sitemap/0.9'
+# Public informational page: intentionally discoverable. Transactional/personal
+# tools remain noindex; they still receive useful metadata for people and sharing.
+PUBLIC={
+    '/realtors/':('Lennar Orlando Realtor Resources | Justin McCoy','Lennar Orlando resources for real estate agents: explore current new homes, share buyer collections and arrange client tours with Justin McCoy.')
+}
+PRIVATE={
+    '/appointments/':('Schedule a New Home Tour | Justin McCoy','Arrange a private Lennar new home tour or digital sales presentation in Central Florida with New Home Consultant Justin McCoy.'),
+    '/home-finder/':('Intelligent Home Finder | Justin McCoy','Match your preferences to available Lennar Orlando homes, compare floor plans and explore property details with the Intelligent Home Finder.'),
+    '/compare/':('Compare Homes | Justin McCoy','Compare up to three Lennar new homes side by side, including home features and illustrative ownership costs.'),
+    '/collections/':('My Favorites | Justin McCoy','Save favorite Central Florida new homes and share a personalized collection of Lennar homes with friends, family or buyers.')
+}
+MARKER='JUS3D_SITEWIDE_SEO'
+def head_parts(html):
+    m=re.search(r'<head\b[^>]*>(.*?)</head\s*>',html,re.I|re.S)
+    if not m: raise ValueError('Missing head')
+    return m,BeautifulSoup(m.group(1),'html.parser')
+def get_meta(head,key,attr='name'):
+    return [x.get('content','').strip() for x in head.find_all('meta',attrs={attr:key})]
+def meta(head,key,value,attr='name'):
+    for old in head.find_all('meta',attrs={attr:key}): old.decompose()
+    head.append(head.new_tag('meta',attrs={attr:key,'content':value}))
+def canonical(head,url):
+    for old in head.select('link[rel="canonical"]'): old.decompose()
+    head.append(head.new_tag('link',rel='canonical',href=url))
+def set_title(head,value):
+    for old in head.find_all('title'): old.decompose()
+    t=head.new_tag('title'); t.string=value; head.append(t)
+def route_file(root,route):
+    u=urlsplit(route)
+    if u.scheme or u.netloc or u.query or u.fragment or any(p in ('.','..') for p in u.path.split('/')):
+        raise ValueError('Unsafe route: '+route)
+    path=root/(u.path.lstrip('/')+('index.html' if u.path.endswith('/') else ''))
+    if not path.resolve().is_relative_to(root.resolve()): raise ValueError(route)
+    return path
+def sitemap_routes(root):
+    tree=ET.parse(root/'sitemap.xml')
+    urls=[e.text or '' for e in tree.findall('.//{*}loc')]
+    assert len(urls)==len(set(urls)), 'Duplicate sitemap URLs'
+    routes=[]
+    for url in urls:
+        u=urlsplit(url)
+        assert u.scheme=='https' and u.netloc=='jus3d.com' and not u.query and not u.fragment,url
+        assert route_file(root,u.path).is_file(),url
+        routes.append(u.path)
+    return tree,routes
+def schema_valid(head,route):
+    blocks=head.find_all('script',type='application/ld+json')
+    assert blocks,('Missing structured data',route)
+    for b in blocks:
+        data=json.loads(b.string or b.get_text())
+        assert isinstance(data,(dict,list)),route
+def apply(root):
+    root=Path(root)
+    tree,routes=sitemap_routes(root)
+    for route in PUBLIC:
+        assert route_file(root,route).is_file(),route
+        if route not in routes:
+            ET.SubElement(ET.SubElement(tree.getroot(),'{'+NS+'}url'),'{'+NS+'}loc').text=ORIGIN+route
+            routes.append(route)
+    ET.register_namespace('',NS)
+    tree.write(root/'sitemap.xml',encoding='utf-8',xml_declaration=True)
+    # Existing share cards for favorites and comparisons have deliberately
+    # distinct social headlines. Preserve those and all existing image tags.
+    for route in sorted(set(routes)|set(PRIVATE)):
+        path=route_file(root,route)
+        raw=path.read_text(encoding='utf-8')
+        m,head=head_parts(raw)
+        if route in PUBLIC or route in PRIVATE:
+            title,description=(PUBLIC if route in PUBLIC else PRIVATE)[route]
+            set_title(head,title)
+            meta(head,'description',description)
+            canonical(head,ORIGIN+route)
+            for tag in head.find_all('meta',attrs={'name':re.compile(r'^(robots|googlebot)$',re.I)}):
+                tag.decompose()
+            if route in PRIVATE: meta(head,'robots','noindex,follow')
+            else:
+                block=head.new_tag('script',type='application/ld+json',id=MARKER)
+                old=head.find('script',id=MARKER)
+                if old: old.decompose()
+                block.string=json.dumps({'@context':'https://schema.org','@type':'WebPage','@id':ORIGIN+route+'#webpage','url':ORIGIN+route,'name':title,'description':description,'isPartOf':{'@id':ORIGIN+'/#website'},'publisher':{'@id':ORIGIN+'/#justin-mccoy'}},separators=(',',':'))
+                head.append(block)
+        else:
+            titles=head.find_all('title')
+            desc=get_meta(head,'description')
+            assert len(titles)==1 and len(desc)==1 and desc[0],route
+            title,description=titles[0].get_text(strip=True),desc[0]
+        if route not in ('/compare/','/collections/'):
+            meta(head,'og:title',title,'property')
+            meta(head,'og:description',description,'property')
+            meta(head,'og:url',ORIGIN+route,'property')
+            meta(head,'twitter:title',title)
+            meta(head,'twitter:description',description)
+        path.write_text(raw[:m.start(1)]+str(head)+raw[m.end(1):],encoding='utf-8')
+    return validate(root)
+def validate(root):
+    root=Path(root)
+    _,routes=sitemap_routes(root)
+    assert '/' in routes and '/about/' in routes and '/areas/' in routes and '/communities/' in routes
+    assert set(PUBLIC)<=set(routes)
+    assert not set(PRIVATE)&set(routes)
+    assert 'Sitemap: https://jus3d.com/sitemap.xml' in (root/'robots.txt').read_text()
+    # Every generated local route must be indexed or explicitly classified.
+    for folder in ('areas','communities'):
+        for p in (root/folder).glob('*.html'):
+            route='/'+p.relative_to(root).as_posix().removesuffix('index.html')
+            assert route in routes,('Local page omitted from sitemap',route)
+    for p in root.glob('*/index.html'):
+        if p.parent.name in ('assets','data','docs','preview','admin','command-center','.github','tests'): continue
+        route='/'+p.parent.name+'/'
+        assert route in routes or route in PRIVATE,('Unclassified public page',route)
+    report=[]
+    for route in sorted(set(routes)|set(PRIVATE)):
+        raw=route_file(root,route).read_text(encoding='utf-8')
+        _,head=head_parts(raw)
+        titles=head.find_all('title')
+        descriptions=get_meta(head,'description')
+        assert len(titles)==1 and titles[0].get_text(strip=True),route
+        assert len(descriptions)==1 and descriptions[0],route
+        title=titles[0].get_text(strip=True); desc=descriptions[0]
+        assert [x.get('href') for x in head.select('link[rel="canonical"]')]==[ORIGIN+route],route
+        robots=' '.join(get_meta(head,'robots')+get_meta(head,'googlebot')).lower()
+        blocked=bool(re.search(r'\b(noindex|none)\b',robots))
+        assert blocked==(route in PRIVATE),('Index policy mismatch',route,robots)
+        if route in routes:
+            assert get_meta(head,'og:title','property')==[title],route
+            assert get_meta(head,'og:description','property')==[desc],route
+            assert get_meta(head,'twitter:title')==[title],route
+            assert get_meta(head,'twitter:description')==[desc],route
+            schema_valid(head,route)
+        # Report length and alt-attribute gaps instead of inventing image
+        # descriptions or enforcing arbitrary snippet lengths.
+        doc=BeautifulSoup(raw,'html.parser')
+        imgs=doc.find_all('img')
+        report.append({'route':route,'indexable':route in routes,'title':title,'description':desc,'description_length':len(desc),'image_count':len(imgs),'missing_alt':sum(not x.has_attr('alt') for x in imgs),'h1_count':len(doc.find_all('h1'))})
+    for field in ('title','description'):
+        counts=Counter(x[field].casefold() for x in report if x['indexable'])
+        assert all(n==1 for n in counts.values()),('Duplicate indexable '+field,[v for v,n in counts.items() if n>1])
+    shares=0
+    for p in (root/'homes').glob('*.html'):
+        _,head=head_parts(p.read_text(encoding='utf-8'))
+        assert 'noindex' in ' '.join(get_meta(head,'robots')).lower(),p
+        assert '/homes/'+p.name not in routes,p
+        assert len(get_meta(head,'description'))==1,p
+        shares+=1
+    audit(root)
+    return {'indexable_pages':len(routes),'utility_pages':len(PRIVATE),'property_share_pages':shares,'pages':report,'missing_alt_count':sum(x['missing_alt'] for x in report)}
+if __name__=='__main__':
+    parser=argparse.ArgumentParser()
+    parser.add_argument('root')
+    parser.add_argument('--check',action='store_true')
+    parser.add_argument('--report',required=True)
+    args=parser.parse_args()
+    result=validate(args.root) if args.check else apply(args.root)
+    Path(args.report).write_text(json.dumps(result,indent=2),encoding='utf-8')
+    print('Sitewide SEO gate:',json.dumps({k:v for k,v in result.items() if k!='pages'}))

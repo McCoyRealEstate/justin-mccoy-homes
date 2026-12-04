@@ -7,6 +7,7 @@ from pathlib import Path
 from html import escape
 from urllib.parse import quote
 from city_directory import city_routes, city_label, city_slug
+from seo_copy import city_description
 ROOT=Path(__file__).resolve().parent
 data=json.loads(Path(sys.argv[1]).read_text() if len(sys.argv)>1 else (ROOT/'data/inventory.json').read_text())
 cities=city_routes(data.get('communities',[]) or [{'city':r.get('city','')} for r in data.get('listings',[])])
@@ -21,8 +22,7 @@ for name,display in cities.items():
     if not communities:continue
     url='https://jus3d.com/areas/'+name+'.html'
     title=display+', FL | New Construction Homes | Lennar'
-    priority_descriptions={"groveland":"Explore Lennar new construction homes in Groveland, FL. Compare Lake County communities, floor plans and current listings with Justin McCoy.","minneola":"Browse Lennar new homes in Minneola, FL. Compare Lake County communities and floor plans, and arrange a private tour with Justin McCoy.","haines-city":"Explore Lennar new construction homes in Haines City, FL. Compare Polk County communities, home designs and available listings with Justin McCoy.","davenport":"Find Lennar new homes in Davenport, FL. Compare community locations, floor plans and property details with New Home Consultant Justin McCoy.","st-cloud":"Explore Lennar new construction homes in St. Cloud, FL. Compare Osceola County communities, floor plans and listings with Justin McCoy.","winter-haven":"Browse Lennar new homes in Winter Haven, FL. Compare Polk County communities and current listings, and arrange a tour with Justin McCoy."}
-    desc=priority_descriptions.get(name,'Explore Lennar new homes in '+display+', FL. Compare communities, floor plans and listings with Justin McCoy, New Home Consultant.')
+    desc=city_description(name, display)
     cards=''.join('<article><h3>'+esc(c)+'</h3><a href="/">View Homes</a></article>' for c in communities)
     body='<p><a href="/areas/">Central Florida communities</a> / '+esc(display)+'</p><h1>New Construction Homes in '+esc(display)+', Florida</h1><p>Lennar communities, available homes and pricing in '+esc(display)+'.</p><a class="button" href="/">Browse available homes</a><h2>Lennar communities in '+esc(display)+'</h2>'+cards+'<h2>Private Tours &amp; Inquiries</h2><p><a href="mailto:Justin.McCoy@Lennar.com">Email Justin McCoy</a> · <a href="tel:+14075725398">407-572-5398</a></p>'
     (out/(name+'.html')).write_text(page(title,desc,url,body),encoding='utf-8')

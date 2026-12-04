@@ -578,6 +578,8 @@ jobs:
           rm -rf /tmp/site/.github
           python install_analytics.py /tmp/site
           python install_headshot_favicon.py /tmp/site
+          # Apply sitewide policy after all public templates and social cards are assembled.
+          python sitewide_seo.py /tmp/site --report /tmp/sitewide-seo-report.json
           python -m unittest discover -s tests -p test_headshot_favicon.py
           python -m unittest discover -s tests -p test_analytics_install.py
           python - <<'PY'
@@ -588,6 +590,13 @@ jobs:
           manifest={'commit':Path('/tmp/jus3d-source-commit').read_text().strip(),'run_id':os.environ['GITHUB_RUN_ID'],'test_selection':json.loads(Path('/tmp/jus3d-test-selection.json').read_text()),'files':{p:hashlib.sha256((root/p).read_bytes()).hexdigest() for p in files}}
           (root/'data/build-version.json').write_text(json.dumps(manifest))
           PY
+      - name: Retain sitewide SEO report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sitewide-seo-report
+          path: /tmp/sitewide-seo-report.json
+          if-no-files-found: ignore
       - name: Retain inventory integrity report
         if: always()
         uses: actions/upload-artifact@v4
@@ -613,6 +622,7 @@ jobs:
           python -m playwright install --with-deps chromium webkit
           python tests/test_multilingual_gate.py --root /tmp/site --mode production
           python tests/test_website_polish.py --root /tmp/site --production
+          python sitewide_seo.py /tmp/site --check --report /tmp/sitewide-seo-report.json
       - uses: actions/upload-pages-artifact@v3
         with:
           path: /tmp/site
