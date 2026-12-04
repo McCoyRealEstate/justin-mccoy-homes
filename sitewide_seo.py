@@ -22,7 +22,7 @@ PRIVATE={
 }
 MARKER='JUS3D_SITEWIDE_SEO'
 def head_parts(html):
-    m=re.search(r'<head\\b[^>]*>(.*?)</head\\s*>',html,re.I|re.S)
+    m=re.search(r'<head\b[^>]*>(.*?)</head\s*>',html,re.I|re.S)
     if not m: raise ValueError('Missing head')
     return m,BeautifulSoup(m.group(1),'html.parser')
 def get_meta(head,key,attr='name'):
@@ -130,7 +130,7 @@ def validate(root):
         title=titles[0].get_text(strip=True); desc=descriptions[0]
         assert [x.get('href') for x in head.select('link[rel="canonical"]')]==[ORIGIN+route],route
         robots=' '.join(get_meta(head,'robots')+get_meta(head,'googlebot')).lower()
-        blocked=bool(re.search(r'\\b(noindex|none)\\b',robots))
+        blocked=bool(re.search(r'\b(noindex|none)\b',robots))
         assert blocked==(route in PRIVATE),('Index policy mismatch',route,robots)
         if route in routes:
             assert get_meta(head,'og:title','property')==[title],route
