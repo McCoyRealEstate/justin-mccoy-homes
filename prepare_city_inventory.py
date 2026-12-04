@@ -69,7 +69,8 @@ for h in homes:
     c=ids.get(h.get('cm'))
     if not c or h.get('s') not in ('M','U','S','C'):continue
     status=h.get('s')
-    is_soon=status in ('S','C') or h.get('np')==1
+    is_soon=status in ('S','C')
+    public_soon_price=is_soon and type(h.get('p')) is int and 100000<=h['p']<=2000000 and h.get('brochure_price_verified')==h['p']
     price=h.get('p')
     photo_url,photo_label=photo(h)
     assert photo_url, 'Missing photo for '+str(h['lot'])
@@ -79,7 +80,7 @@ for h in homes:
         'lot':h.get('lot',''),'address':h.get('a',''),
         'plan':h.get('pl',''),'beds':h.get('bd'),
         'baths':h.get('ba'),'sqft':h.get('sq'),
-        'price':price if not is_soon and isinstance(price,(int,float)) and price>0 else None,
+        'price':price if (public_soon_price or (not is_soon and h.get('np')!=1)) and isinstance(price,(int,float)) and price>0 else None,
         'availability':('Coming soon' if is_soon else 'Move-in ready' if status=='M' else 'Under construction' if status=='U' else 'Confirm availability')
     })
 if len(home_listings)<100:raise SystemExit('Verified community home export unexpectedly small')

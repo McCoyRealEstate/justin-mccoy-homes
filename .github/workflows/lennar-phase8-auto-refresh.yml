@@ -1,10 +1,12 @@
 name: Lennar Phase 8 - Automatic Refresh (Every Hour)
 # Post-cutover verification: successful refresh triggers standalone Pages publishing.
+# Coming Soon brochure enrichment is price-only and fail-closed; release-branch validation never publishes.
+# Revalidate the synchronized production snapshot before promoting this release.
 
 on:
   workflow_dispatch:
   push:
-    branches: [main, maintenance/source-recovery-20261127, maintenance/community-reporting-20261127, release/inventory-confirmations-20261203]
+    branches: [main, maintenance/source-recovery-20261127, maintenance/community-reporting-20261127, release/inventory-confirmations-20261203, release/targeted-coming-soon-prices-20261203]
     paths:
       - '.github/workflows/lennar-phase8-auto-refresh.yml'
       - 'community_lifecycle.py'
@@ -14,6 +16,8 @@ on:
       - 'lennar_phase6_dry_run.py'
       - 'data/inventory-restoration-20261203.json'
       - 'prepare_city_inventory.py'
+      - 'targeted_coming_soon_prices.py'
+      - 'tests/test_targeted_coming_soon_prices.py'
       - 'generate_community_pages.py'
       - 'tests/test_community_lifecycle.py'
       - 'homepage-v2-preview.html'
@@ -91,6 +95,16 @@ jobs:
           python lennar_phase6_dry_run.py
           python lennar_phase8_finalize.py
           python validate_photo_hierarchy.py lennar_preview/index-phase8-candidate.html
+      - name: Install optional brochure browser
+        if: steps.freshness.outputs.skip != 'true'
+        continue-on-error: true
+        run: python -m pip install playwright && python -m playwright install --with-deps chromium
+      - name: Validate targeted Coming Soon pricing safeguards
+        if: steps.freshness.outputs.skip != 'true'
+        run: python -m unittest discover -s tests -p test_targeted_coming_soon_prices.py -v
+      - name: Enrich only verified public Coming Soon prices
+        if: steps.freshness.outputs.skip != 'true'
+        run: python targeted_coming_soon_prices.py
       - name: Validate candidate and prepare change report
         if: steps.freshness.outputs.skip != 'true'
         run: |
@@ -124,6 +138,7 @@ jobs:
             'added':diff['added'],'removed':diff['removed'],'updated_count':diff['updated_count'],
             'held_removals':diff.get('held_removals',[]),
             'coming_soon_count':diff['coming_soon_count'],'communities':diff['communities'],
+            'coming_soon_price_audit':json.loads((root/'coming-soon-prices-report.json').read_text()),
             'identical_to_baseline':src==candidate},indent=2))
           PY
           node --check lennar_preview/phase8-scripts.js
@@ -147,6 +162,20 @@ jobs:
           assert len(data['communities'])==json.loads(Path('lennar_preview/phase8-finalize-report.json').read_text())['communities']
           assert all((Path('communities')/(c['id']+'.html')).exists() for c in data['communities'])
           assert all(h.get('photo') for h in data['homes'])
+          audit=json.loads(Path('lennar_preview/coming-soon-prices-report.json').read_text())
+          verified={x['lot']:x['price'] for x in audit['verified']}
+          masked={x['lot'] for x in audit['masked']}
+          exported={h['lot']:h for h in data['homes'] if h['availability']=='Coming soon'}
+          assert set(exported)==set(verified)|masked, 'Coming Soon export coverage mismatch'
+          assert not (set(verified)&masked), 'Conflicting price verification'
+          for lot,h in exported.items():
+              assert h['price']==verified.get(lot), f'{lot}: public price export mismatch'
+              page=BeautifulSoup((Path('communities')/(h['community_id']+'.html')).read_text(),'html.parser')
+              cards=page.find_all('article',attrs={'data-homesite':lot})
+              assert len(cards)==1, f'{lot}: generated listing missing or duplicated'
+              price=cards[0].select_one('.home-card-top strong')
+              expected_price=chr(36)+format(verified[lot],',') if lot in verified else 'Price on request'
+              assert price and price.get_text(strip=True)==expected_price, f'{lot}: generated public price mismatch'
           for c in data['communities']:
               page=BeautifulSoup((Path('communities')/(c['id']+'.html')).read_text(),'html.parser')
               assert all(card.select_one('.listing-photo img[src]') for card in page.select('.home-card')), c['id']
@@ -166,6 +195,7 @@ jobs:
             lennar_preview/verification-report.json
             lennar_preview/phase6-publish-diff.json
             lennar_preview/photo-hierarchy-report.json
+            lennar_preview/coming-soon-prices-report.json
           if-no-files-found: error
           retention-days: 90
       - name: Publish only if enabled and verified changes exist
