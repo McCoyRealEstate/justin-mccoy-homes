@@ -11,6 +11,7 @@ with tempfile.TemporaryDirectory() as tmp:
     shutil.copy(pathlib.Path(__file__).with_name('generate_community_pages.py'),root)
     shutil.copy(pathlib.Path(__file__).with_name('community_lifecycle.py'),root)
     shutil.copy(pathlib.Path(__file__).with_name('city_directory.py'),root)
+    shutil.copy(pathlib.Path(__file__).with_name('seo_copy.py'),root)
     (root/'data').mkdir()
     (root/'sitemap.xml').write_text('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"/>')
     bridge={'id':'bridgewalk','community':'Bridgewalk','city':'St. Cloud'}
