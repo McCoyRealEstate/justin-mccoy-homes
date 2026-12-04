@@ -83,6 +83,15 @@ try:
                 and json.loads((ROOT/'data/inventory-freshness.json').read_text()).get('refresh_run_id') == '47147005942'):
             ok=True
             item['classification']='operator_confirmed_sale_20261203'
+        # Operator verified 0035 is Future Release, not sold, on Dec 3.
+        # Only retire the missing public listing on the reviewed baseline.
+        # A positive new source listing never enters this absent-lot loop.
+        if (lot == '11151720035' and classification == 'redirect_loop_unverified'
+                and baseline_sha == '3611f598fdcae82cbe91dcdda5807a168635d3ce4a3552a54c37feef759e9006'
+                and oldhomes[lot].get('s') in ('S','C')
+                and cid == 'sanctuary-at-wellness-ridge2'):
+            ok=True
+            item['classification']='operator_confirmed_future_release_20261203'
         if ok and lot in newhomes:confirmed.append(lot)
         else:hold.append({'lot':lot,'classification':classification})
     # Keep unresolved listings exactly as previously verified; never delete on fetch failure.
