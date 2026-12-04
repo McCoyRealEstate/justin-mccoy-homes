@@ -98,3 +98,19 @@ class BrochureBrowserFixtures(unittest.TestCase):
         rows=browser_fetch(self.page,self.url,"Meadow Pointe")
         self.assertEqual(len(rows),1)
         self.assertEqual(row_price(rows[0])["price"],437490)
+
+    def test_nested_pagination_reveals_pre_rendered_rows(self):
+        self.serve("""<h1>Meadow Pointe</h1><section><h2>Available Homesites</h2>
+        <div class="BrochureHomesiteTable_gridRow__test BrochureHomesiteTable_comingSoon__test"><div class="BrochureHomesiteTable_homesiteNumber__test">M147</div><div>$437,490</div><div>5 bd</div><div>Napali</div><div>738 Tundra Loop</div></div>
+        <div id="more-row" hidden class="BrochureHomesiteTable_gridRow__test BrochureHomesiteTable_comingSoon__test"><div class="BrochureHomesiteTable_homesiteNumber__test">M148</div><div>$447,490</div><div>5 bd</div><div>Napali</div><div>740 Tundra Loop</div></div>
+        <button onclick="document.getElementById('more-row').hidden=false;this.hidden=true"><p>View More</p></button></section>""")
+        rows=browser_fetch(self.page,self.url,"Meadow Pointe")
+        self.assertEqual([row_price(row)["price"] for row in rows],[437490,447490])
+
+    def test_retry_dismisses_consent_banner_before_clicking(self):
+        from targeted_coming_soon_prices import click_control
+        self.serve("""<button id="expand" onclick="this.textContent='Expanded'">View More</button>
+        <div id="overlay" style="position:fixed;inset:0;background:white;z-index:100"><button id="onetrust-reject-all-handler" onclick="document.getElementById('overlay').remove()">Reject All</button></div>""")
+        self.page.goto(self.url)
+        self.assertTrue(click_control(self.page,lambda:self.page.locator("#expand")))
+        self.assertEqual(self.page.locator("#expand").inner_text(),"Expanded")
