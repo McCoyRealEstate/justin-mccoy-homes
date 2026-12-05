@@ -28,12 +28,14 @@ for(const [engine,options] of [[chromium,{viewport:{width:1280,height:800}}],[we
   await page.locator('#finance summary').click();
   const rate=page.locator('#finance-fields label').filter({hasText:'Interest Rate'}).locator('input');
   await rate.fill('4.99');
-  const payment=page.locator('tbody tr').filter({has:page.getByRole('rowheader',{name:'Monthly payment estimate',exact:true})});
+  const payment=page.locator('tbody tr').filter({has:page.getByRole('rowheader',{name:'Monthly Payment Estimate',exact:true})});
   const before=await payment.locator('td').allTextContents();
   const link=page.locator('.compare-details').nth(2);
   await link.scrollIntoViewIfNeeded();
   assert.equal(await link.getAttribute('href'),'/?home=fixture3&return=compare');
   assert.equal(await page.locator('.compare-property-actions .compare-action').count(),9);
+  assert.deepEqual(await page.locator('#results tbody th').allTextContents(),['Community','Homesite','Price','Bedrooms','Bathrooms','Square Feet','Garage Spaces','Monthly HOA','Monthly CDD','Principal & Interest','PMI','Property Taxes','Home Insurance','Monthly Payment Estimate','Community Page']);
+  assert.deepEqual(await page.locator('.compare-property-actions').first().locator('.compare-action').allTextContents(),['View Home Details','Explore Community','Floor Plans & Virtual Tours']);
   for(const action of await page.locator('.compare-property-actions .compare-action').all()){
     const size=await action.boundingBox();assert.ok(size.height>=44);
   }
