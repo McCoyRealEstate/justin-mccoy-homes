@@ -46,16 +46,30 @@ def main():
                                      "query":req.get("query") if isinstance(req,dict) else None})
             except Exception as exc:errors.append(str(exc)[:300])
         page.on("response",capture)
-        response=page.goto(URL,wait_until="domcontentloaded",timeout=60000)
-        if response is None or response.status!=200 or urlsplit(page.url).path.rstrip("/")!=urlsplit(URL).path:raise RuntimeError("Invalid source route")
-        page.wait_for_function("() => /\\b\\d+\\s+available homes\\b/i.test(document.body.innerText)",timeout=40000)
-        page.wait_for_timeout(2000)
-        for selector in ("#onetrust-reject-all-handler","#onetrust-close-btn-container button"):
-            item=page.locator(selector).first
-            if item.is_visible():item.click(timeout=5000);break
+        attempts=[]
+        for attempt in range(3):
+            try:
+                response=page.goto(URL,wait_until="domcontentloaded",timeout=60000)
+                if response is None or response.status!=200 or urlsplit(page.url).path.rstrip("/")!=urlsplit(URL).path:
+                    raise RuntimeError("Invalid source route")
+                for selector in ("#onetrust-reject-all-handler","#onetrust-close-btn-container button"):
+                    item=page.locator(selector).first
+                    if item.is_visible():item.click(timeout=5000);break
+                page.wait_for_function("() => /\\b\\d[\\d,]*\\s+available homes?\\b/i.test(document.body.innerText)",timeout=25000)
+                page.wait_for_timeout(1500)
+                break
+            except Exception as exc:
+                attempts.append({"attempt":attempt+1,"error":str(exc)[:400],"url":page.url})
+                print("SOURCE LOAD RETRY "+json.dumps(attempts[-1]),flush=True)
+                if attempt==2:
+                    Path("orlando-pagination.json").write_text(json.dumps({"complete":False,"attempts":attempts,"observations":observations,"errors":errors},indent=2))
+                    raise
+                page.close()
+                page=browser.new_page(viewport={"width":1440,"height":1000},locale="en-US",timezone_id="America/New_York")
+                page.on("response",capture)
         counts=[]
         def current_count():
-            values=re.findall(r"\b(\d[\d,]*)\s+available homes\b",page.locator("body").inner_text(),re.I)
+            values=re.findall(r"\b(\d[\d,]*)\s+available homes?\b",page.locator("body").inner_text(),re.I)
             if len(set(values))!=1:raise RuntimeError("Ambiguous public result count "+str(values))
             return int(values[0].replace(",",""))
         def visible_lots():
