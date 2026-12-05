@@ -74,9 +74,17 @@ def community_buyer_context(name, city, city_route, homes=(), inactive=False):
     examples=''
     if not inactive and plans:
         examples='<p class="sub"><span>Floor plan examples:</span> <span data-seo-plan-examples="true">'+e(', '.join(plans[:4]))+'</span></p>'
+    return ('<section class="content local-search" id="community-buyer-context">'
+            '<p class="sub">'+e(intro)+'</p><p class="sub">'+e(advice)+'</p>'+examples+'</section>')
+
+def community_guide_actions(city, city_route):
+    from html import escape
+    from city_directory import city_label
+    import re
+    city=city_label(city)
+    e=lambda v:escape(str(v),quote=True)
     href='/areas/'+city_route+'.html' if city_route and re.fullmatch(r'[a-z0-9]+(?:-[a-z0-9]+)*',city_route) else '/areas/'
     link='Browse new homes in '+city if href!='/areas/' else 'Browse by city'
-    return ('<section class="content local-search" id="community-buyer-context">'
-            '<p class="sub">'+e(intro)+'</p><p class="sub">'+e(advice)+'</p>'+examples+
+    return ('<section class="content local-search" id="community-guide-actions">'
             '<nav class="city-links" aria-label="Community guides"><a href="'+e(href)+'">'+e(link)+'</a>'
             '<a href="/about/">Meet your New Home Consultant</a></nav></section>')
