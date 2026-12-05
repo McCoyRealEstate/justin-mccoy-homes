@@ -28,7 +28,7 @@ for name,display in cities.items():
     (out/(name+'.html')).write_text(page(title,desc,url,body),encoding='utf-8')
     links.append((display,name,url))
 indexurl='https://jus3d.com/areas/'
-body='<h1>Central Florida New Construction</h1><a class="button" href="/">Search all homes</a><h2>Explore by city</h2>'+''.join('<article><h3><a href="/areas/'+slug+'.html">'+esc(display)+', FL</a></h3></article>' for display,slug,_ in links)
+body='<h1>Central Florida New Construction</h1><a class="button" href="/">Search All Homes</a><h2>Explore by City</h2>'+''.join('<article><h3><a href="/areas/'+slug+'.html">'+esc(display)+', FL</a></h3></article>' for display,slug,_ in links)
 (out/'index.html').write_text(page('Central Florida New Construction Communities | Justin McCoy | Lennar Orlando','Explore new construction communities by city in Central Florida with Justin McCoy.',indexurl,body),encoding='utf-8')
 urls=['https://jus3d.com/',indexurl]+[x[2] for x in links]
 urls=list(dict.fromkeys(urls+['https://jus3d.com/areas/'+f.name for f in sorted(out.glob('*.html')) if f.name!='index.html']))
