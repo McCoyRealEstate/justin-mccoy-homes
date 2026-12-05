@@ -23,6 +23,15 @@ try {
       assert.match(await page.locator('h1').first().innerText(), new RegExp(city.replace('.', '\.'), 'i'));
       assert.equal(await page.locator('link[rel=canonical]').getAttribute('href'), 'https://jus3d.com/areas/' + slug + '.html');
       assert.equal(await page.locator('#city').inputValue(),city);
+      await page.locator('#inventory-checked').waitFor({state:'visible'});
+      const intro=page.locator('#city-community-seo .city-community-intro');
+      if(await page.locator('#city-community-seo').count()){
+        assert.equal(await intro.innerText(),'Discover new construction communities in '+city+', Florida. View each community below to compare homes, estimated payments and locations that suit your budget and lifestyle.');
+        assert.equal(await page.locator('#city-community-seo p').count(),1);
+      }
+      assert.equal(await page.locator('nav[aria-label="New homes by city"] a[href="/areas/"]').innerText(),'All Cities →');
+      assert.equal(await page.locator('nav[aria-label="New homes by city"] a[href="/communities/"]').innerText(),'All Communities →');
+
       assert.equal(await page.locator('#community-city').inputValue(),city);
       assert.equal(await page.locator('#city').isDisabled(),true);
       assert.equal(await page.locator('#community-city').isDisabled(),true);
