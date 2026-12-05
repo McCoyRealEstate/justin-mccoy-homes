@@ -92,7 +92,7 @@ for name,city,slug in targets:
         body=body.replace('<div class="cards">', '<div class="location-card"><div><div class="location-label">📍 Visit Our Welcome Home Center</div><div class="location-address">929 Tundra Loop<br>Groveland, FL 34736</div></div><a class="location-link" href="https://www.google.com/maps/search/?api=1&amp;query=929%20Tundra%20Loop%2C%20Groveland%2C%20FL%2034736" target="_blank" rel="noopener noreferrer">Get Directions →</a></div><div class="cards">',1)
     # Replace redundant legacy closing blocks with the shared city navigation style.
     routes=city_routes(directory or [{'city':c} for _,c,_ in targets])
-    city_nav='<section class="content local-search"><h2>Search by City</h2><nav class="city-links" aria-label="New homes by city">'+''.join('<a href="/areas/'+route+'.html">'+esc(label)+' →</a>' for route,label in routes.items())+'<a href="/communities/">All communities →</a></nav></section>'
+    city_nav='<section class="content local-search"><h2>Search by City</h2><nav class="city-links" aria-label="New homes by city">'+''.join('<a href="/areas/'+route+'.html">'+esc(label)+' →</a>' for route,label in routes.items())+'<a href="/communities/">All Communities →</a></nav></section>'
     peers=[(n,i) for n,c,i in targets if c.casefold()==city.casefold() and i!=slug]
     if peers and not is_sold_out:
         peer_section='<section class="content local-search" id="other-communities"><h2>Other Communities in '+esc(city)+'</h2><nav class="city-links" aria-label="Nearby communities">'+''.join('<a href="/communities/'+esc(i)+'.html">'+esc(n)+' →</a>' for n,i in sorted(peers))+'</nav></section>'
@@ -127,7 +127,7 @@ if directory:
         (out/(slug+'.html')).write_text(render(name+' | Community Availability Update',community_description(slug,name,city,inactive=True),url,body),encoding='utf-8')
     registry_path.write_text(json.dumps(registry,indent=2,sort_keys=True))
 hub='https://jus3d.com/communities/'
-body='<section class="hero"><div class="eyebrow">Lennar Orlando</div><h1>Explore Our Communities</h1><p>Find your next home in Central Florida.</p></section><section class="content"><div class="cards community-directory">'+''.join('<article><h2><a href="/communities/'+esc(slug)+'.html">'+esc(name)+'</a></h2><p>'+esc(city)+', Florida</p><a class="button" href="/communities/'+esc(slug)+'.html">Explore Community →</a></article>' for name,city,slug,_ in links)+'</div><p><a href="/areas/">Browse by city</a> · <a href="/#homes">Search all homes</a></p></section>'
+body='<section class="hero"><div class="eyebrow">Lennar Orlando</div><h1>Explore Our Communities</h1><p>Find your next home in Central Florida.</p></section><section class="content"><div class="cards community-directory">'+''.join('<article><h2><a href="/communities/'+esc(slug)+'.html">'+esc(name)+'</a></h2><p>'+esc(city)+', Florida</p><a class="button" href="/communities/'+esc(slug)+'.html">Explore Community →</a></article>' for name,city,slug,_ in links)+'</div><p><a href="/areas/">Browse by City</a> · <a href="/#homes">Search All Homes</a></p></section>'
 (out/'index.html').write_text(render('Featured Lennar Communities in Central Florida | Justin McCoy | New Home Consultant - Lennar Homes - Orlando Division','Explore Lennar communities across Central Florida with Justin McCoy.',hub,body),encoding='utf-8')
 for name,city,slug,_ in links:
     path=ROOT/'areas'/(cityslug(city)+'.html')
