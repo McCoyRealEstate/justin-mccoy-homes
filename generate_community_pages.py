@@ -9,7 +9,7 @@ from urllib.parse import quote
 from xml.etree import ElementTree as ET
 from community_lifecycle import community_layout, ACTIVE_AVAILABILITY
 from city_directory import city_routes, city_slug
-from seo_copy import community_description, community_buyer_context
+from seo_copy import community_description, community_buyer_context, community_guide_actions
 ROOT=Path(__file__).resolve().parent
 data=json.loads(Path(sys.argv[1]).read_text() if len(sys.argv)>1 else (ROOT/'data/inventory.json').read_text())
 targets=[
@@ -94,11 +94,13 @@ for name,city,slug in targets:
     routes=city_routes(directory or [{'city':c} for _,c,_ in targets])
     city_nav='<section class="content local-search"><h2>Search by City</h2><nav class="city-links" aria-label="New homes by city">'+''.join('<a href="/areas/'+route+'.html">'+esc(label)+' →</a>' for route,label in routes.items())+'<a href="/communities/">All Communities →</a></nav></section>'
     peers=[(n,i) for n,c,i in targets if c.casefold()==city.casefold() and i!=slug]
+    peer_section=''
     if peers and not is_sold_out:
         peer_section='<section class="content local-search" id="other-communities"><h2>Other Communities in '+esc(city)+'</h2><nav class="city-links" aria-label="Nearby communities">'+''.join('<a href="/communities/'+esc(i)+'.html">'+esc(n)+' →</a>' for n,i in sorted(peers))+'</nav></section>'
-        marker='</main><section class="advisor">'
-        assert body.count(marker)==1, 'Missing unique inventory/advisor boundary: '+slug
-        body=body.replace(marker,'</main>'+peer_section+'<section class="advisor">',1)
+    marker='</main><section class="advisor">'
+    assert body.count(marker)==1, 'Missing unique inventory/advisor boundary: '+slug
+    actions=community_guide_actions(city,cityslug(city) if cityslug(city) in routes else None)
+    body=body.replace(marker,'</main>'+peer_section+actions+'<section class="advisor">',1)
     location=re.search(r'<div class="location-card">.*?</a></div>',body,re.S)
     if location: city_nav='<section class="content">'+location.group()+'</section>'+city_nav
     overview=community_buyer_context(name,city,cityslug(city) if cityslug(city) in routes else None,homes,is_sold_out)
@@ -123,6 +125,7 @@ if directory:
         body='<section class="hero community-title"><div class="eyebrow">Lennar Communities</div><h1>Still interested in '+esc(name)+'?</h1><p class="community-location"><span aria-hidden="true">&#9679;</span> '+esc(city)+', Florida</p><p>This community is not currently listed in our active directory. Contact me to confirm its status or explore nearby Lennar communities.</p><p><a class="button" href="mailto:Justin.McCoy@Lennar.com?subject='+quote('Community availability - '+name)+'">Inquire About Availability</a></p></section><section class="content"><h2>Explore Nearby Communities</h2><div class="cards community-directory">'+''.join('<article><h3><a href="/communities/'+esc(a['id'])+'.html">'+esc(a['community'])+'</a></h3><p>'+esc(a['city'])+' · '+str(counts[a['id']])+' available homes</p></article>' for a in alternatives)+'</div><p><a href="/">Browse current inventory</a></p></section>'
         overview=community_buyer_context(name,city,cityslug(city) if cityslug(city) in city_routes(directory) else None,inactive=True)
         body=body.replace('</section>','</section>'+overview,1)
+        body+=community_guide_actions(city,cityslug(city) if cityslug(city) in city_routes(directory) else None)
         url='https://jus3d.com/communities/'+slug+'.html'
         (out/(slug+'.html')).write_text(render(name+' | Community Availability Update',community_description(slug,name,city,inactive=True),url,body),encoding='utf-8')
     registry_path.write_text(json.dumps(registry,indent=2,sort_keys=True))
