@@ -16,9 +16,9 @@ const utility='<header><div class="wrap"><a class="brand" href="/">Justin McCoy<
  await page.route('https://jus3d.com/**',route=>{
  const path=new URL(route.request().url()).pathname;
  const name=path.split('/').pop();
- if(assets.includes(name))return route.fulfill({contentType:'application/javascript',body:read('assets/'+name)});
+ if(assets.includes(name))return route.fulfill({contentType:'application/javascript; charset=utf-8',body:read('assets/'+name)});
  if(path==='/favicon.ico')return route.fulfill({status:204});
- return route.fulfill({contentType:'text/html',body:'<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>*{box-sizing:border-box}body{margin:0} .wrap{margin:auto;width:calc(100% - 44px)}'+css+'</style></head><body>'+(path==='/compare/'?utility:header)+'<main></main><footer></footer>'+assets.map(a=>'<script defer src="/assets/'+a+'"></script>').join('')+'</body></html>'});
+ return route.fulfill({contentType:'text/html; charset=utf-8',body:'<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>*{box-sizing:border-box}body{margin:0} .wrap{margin:auto;width:calc(100% - 44px)}'+css+'</style></head><body>'+(path==='/compare/'?utility:header)+'<main></main><footer></footer>'+assets.map(a=>'<script defer src="/assets/'+a+'"></script>').join('')+'</body></html>'});
  });
  for(const path of ['/','/compare/']){
  await page.goto('https://jus3d.com'+path);
