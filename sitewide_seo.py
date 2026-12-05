@@ -207,7 +207,13 @@ def validate(root):
             if doc.h1 and 'still interested in ' in doc.h1.get_text().lower():
                 assert not context[0].select('[data-seo-plan-examples]'),route
         if route.startswith('/areas/') and route.endswith('.html') and doc.select_one('#city-community-seo'):
-            assert doc.select_one('#city-community-seo .local-buyer-tip'),route
+            section=doc.select_one('#city-community-seo')
+            heading=section.select_one('h2').get_text(strip=True)
+            assert heading.startswith('Communities in '),route
+            city=heading.removeprefix('Communities in ')
+            paragraphs=section.select('p')
+            assert len(paragraphs)==1 and 'city-community-intro' in paragraphs[0].get('class',[]),route
+            assert paragraphs[0].get_text(strip=True)==f'Discover new construction communities in {city}, Florida. View each community below to compare homes, estimated payments and locations that suit your budget and lifestyle.',route
         if route=='/about/':
             assert {a.get('href') for a in doc.select('#about-browse-links a')}=={'/areas/','/communities/'},route
         imgs=doc.find_all('img')
