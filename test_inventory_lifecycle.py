@@ -8,7 +8,7 @@ def home(lot,price=400000):
 def html(homes):
     vals=dict(D=dict(h=homes,c=[dict(id='c'+str(i)) for i in range(20)]),LU={h['lot']:h['lot'] for h in homes},PH=['fixture-photo'],HIMG={},PLANPH={},IMG={},IMPORTED='',UPDATED='')
     return '\n'.join('const '+k+' = '+json.dumps(v)+';' for k,v in vals.items())+'\nif (h.s === "S" || h.s === "C") h.np = 1'
-def run(old,new,missing,classification,runid,restoration=None):
+def run(old,new,missing,classification,runid,restoration=None,prior_held=()):
     with tempfile.TemporaryDirectory() as tmp:
         p=Path(tmp); out=p/'lennar_preview';out.mkdir();(p/'data').mkdir()
         shutil.copy(SCRIPT,p/SCRIPT.name)
@@ -20,7 +20,7 @@ def run(old,new,missing,classification,runid,restoration=None):
         (p/'data/inventory-restoration-20261203.json').write_text(json.dumps(fixture))
         (p/'index.html').write_text(baseline)
         (out/'index-normalized-unpublished.html').write_text(html(new))
-        (p/'data/inventory-freshness.json').write_text(json.dumps(dict(refresh_run_id=runid)))
+        (p/'data/inventory-freshness.json').write_text(json.dumps(dict(refresh_run_id=runid,held_removals=[dict(lot=k,classification='lot_not_in_page_data') for k in prior_held])))
         (out/'preview-report.json').write_text(json.dumps(dict(passed=True,result=dict(publish_performed=False,original_sha256=hashlib.sha256(baseline.encode()).hexdigest(),missing_existing_retained=missing))))
         listings = [
             dict(lot=k, classification=classification, http_status=200,
@@ -91,3 +91,25 @@ assert current_candidate[-1] == reappeared
 r, later_candidate = run(base, base, [], '', 'later')
 assert later_candidate == base and not r['added']
 print('PASS restoration is scoped to the reviewed baseline and current source inventory takes precedence')
+
+# Dec 4 operator review: nine sold, two still available in Salesforce.
+reviewed_sales = ['11171720132','11171720255','11183720079','11196730463',
+                  '26346720238','2636072m141','26368720041','2636872s059','26375720482']
+reviewed_available = ['26375720401','11177720109']
+disputed = reviewed_sales + reviewed_available
+reviewed_baseline = base + [home(k) for k in disputed]
+r, cleaned = run(reviewed_baseline, reviewed_baseline, disputed,
+                 'lot_not_in_page_data','dec4',prior_held=disputed)
+assert {x['lot'] for x in r['removed']} == set(reviewed_sales)
+assert {x['lot'] for x in r['held_removals']} == set(reviewed_available)
+assert {h['lot'] for h in cleaned} == {h['lot'] for h in base} | set(reviewed_available)
+r, recovered = run(cleaned, cleaned+[home(reviewed_sales[0],415000)], [],
+                   '', 'later',prior_held=reviewed_available)
+assert recovered[-1]['p']==415000 and not r['removed']
+r, unknown = run(reviewed_baseline, reviewed_baseline, disputed,
+                 'fetch_error','dec4',prior_held=disputed)
+assert unknown == reviewed_baseline and not r['removed']
+r, unreviewed = run(reviewed_baseline, reviewed_baseline, disputed,
+                    'lot_not_in_page_data','later')
+assert unreviewed == reviewed_baseline and not r['removed']
+print('PASS reviewed nine sales, two confirmed active, source return, outage and prior hold scope')
