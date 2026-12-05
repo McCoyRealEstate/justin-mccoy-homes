@@ -36,7 +36,7 @@ if (Path(__file__).resolve().parent/'home-finder-body.html').exists():
 # Update the existing Search by City navigation without changing its layout.
 nav_pattern=r'(<nav aria-label="New homes by city" class="city-links">).*?(</nav>)'
 city_nav=''.join('<a href="/areas/'+slug+'.html">'+escape(city)+' →</a>' for slug,city in cities.items())
-base,n=re.subn(nav_pattern,lambda m:m[1]+city_nav+'<a href="/communities/">All communities →</a><a href="/areas/">All cities →</a>'+m[2],base,count=1,flags=re.S)
+base,n=re.subn(nav_pattern,lambda m:m[1]+city_nav+'<a href="/communities/">All Communities →</a><a href="/areas/">All Cities →</a>'+m[2],base,count=1,flags=re.S)
 assert n==1,'Missing homepage city navigation'
 (p/'index.html').write_text(base)
 # Keep historical SEO routes functional without advertising inactive cities.
@@ -76,7 +76,7 @@ for slug,city in cities.items():
     s=s.replace('const cities=[...new Set([...homes,...(meta.directory||[])].map(h=>h.city).filter(Boolean))].sort();','const cities=[scope];')
     s=s.replace('sel.value=selected;}','sel.value=scope;sel.disabled=true;}',1)
     s=s.replace('</head>','<style>.city-back{display:inline-block;color:#d4b477;margin-bottom:12px;font-size:14px}.hero h1{font-size:clamp(36px,7vw,72px)}</style></head>')
-    s=s.replace('<div class="wrap hero-in">','<div class="wrap hero-in"><a class="city-back" href="/">← All Central Florida homes</a>',1)
+    s=s.replace('<div class="wrap hero-in">','<div class="wrap hero-in"><a class="city-back" href="/">← All Central Florida Homes</a>',1)
     assert 'const scope='+json.dumps(city) in s and 'sel.disabled=true' in s and 'https://jus3d.com/areas/'+slug+'.html' in s
     # Restore crawlable community relationships after cloning the homepage.
     from html.parser import HTMLParser
@@ -114,10 +114,9 @@ for slug,city in cities.items():
         s=re.sub(r'<script type="application/ld\+json">.*?</script>',lambda _: '<script type="application/ld+json">'+json.dumps(schema)+'</script>',s,count=1,flags=re.S)
         # Use the existing footer area and native link styling; no new hero or controls.
         section='<section class="section local-search" id="city-community-seo" aria-label="Lennar communities in '+escape(city)+'"><div class="wrap"><h2>Communities in '+escape(city)+'</h2><nav class="city-links" aria-label="Community guides">'+''.join('<a href="/communities/'+ident+'.html">'+escape(name)+' →</a>' for ident,name in links)+'</nav></div></section>'
-        # Short buyer-focused descriptions; community links and schema retain verified relationships.
-        local_copy={"groveland":"Explore new homes in Groveland, Lake County, and find a community that suits the way you want to live. Browse the guides below to compare floor plans, home features and available homes.","clermont":"Find your next home in Clermont, Lake County. Explore the communities below to compare layouts, locations and current listings before deciding which homes you would like to tour.","minneola":"Considering a new home in Minneola? Explore the Lake County communities below to see which floor plans, locations and available homes fit your priorities.","st-cloud":"Discover new construction communities in St. Cloud, Osceola County. Explore the neighborhoods below, compare available homes and floor plans, and find the right fit for your lifestyle and budget.","davenport":"Explore Davenport's new home communities with your budget, daily routine and space needs in mind. The guides below make it easy to compare locations, floor plans and current listings.","haines-city":"Start your new home search in Haines City, Polk County. Browse the communities below to compare available homes, floor plans and the features that matter most to you.","kissimmee":"Looking for a new home in Kissimmee, Osceola County? Explore the communities below to compare locations, home designs and available listings at your own pace.","eustis":"Explore new construction in Eustis, Lake County. Visit the community guides below to learn about the homes and floor plans available as you narrow down your search.","dundee":"Discover new home options in Dundee, Polk County. Compare the communities below to find a layout, price range and location that work for your next chapter.","eagle-lake":"Find new home possibilities in Eagle Lake, Polk County. Use the community guides below to explore floor plans, compare current listings and plan your next visit.","edgewater":"Explore new homes in Edgewater, Volusia County. Browse the communities below to compare home designs, locations and available listings before planning a tour.","lake-wales":"Considering a move to Lake Wales, Polk County? Explore the community guides below to compare available homes and layouts and see which options fit your needs.","winter-haven":"Discover new construction communities in Winter Haven, Polk County. Explore the guides below to compare homes, floor plans and locations that suit your budget and lifestyle."}
-        intro=local_copy.get(slug,'Explore new homes in '+city+', Florida. Compare the communities below to find a location and floor plan that fit your needs.')
-        section=section.replace('</h2>','</h2><p class="sub">'+escape(intro)+'</p><p class="sub local-buyer-tip">Compare estimated monthly ownership costs and your preferred move-in timing, not just the home price.</p>',1)
+        # Keep a consistent buyer-focused introduction on every generated city route.
+        intro='Discover new construction communities in '+city+', Florida. View each community below to compare homes, estimated payments and locations that suit your budget and lifestyle.'
+        section=section.replace('</h2>','</h2><p class="sub city-community-intro">'+escape(intro)+'</p>',1)
         marker='<footer class="footer">'
         assert s.count(marker)==1, 'Missing or ambiguous city footer insertion point'
         s=s.replace('</main>'+marker,section+'</main>'+marker,1) if '</main>'+marker in s else s.replace(marker,section+marker,1)
@@ -177,9 +176,9 @@ def directory_hub(kind):
     grid='community-grid' if community_mode else 'city-links'
     grid_id=' id="community-results"' if community_mode else ''
     other='/areas/' if community_mode else '/communities/'
-    label='Browse by city' if community_mode else 'All communities'
+    label='Browse by City' if community_mode else 'All Communities'
     hero='<section class="hero"><div class="wrap hero-in"><div class="eyebrow">Lennar Orlando</div><h1>'+heading+'</h1><p>'+description+'</p></div></section>'
-    content='<main class="section"><div class="wrap"><div class="section-head"><div><div class="kicker">CENTRAL FLORIDA</div><h2>'+('Communities' if community_mode else 'Cities')+'</h2></div></div><nav'+grid_id+' class="'+grid+'" aria-label="'+heading+'">'+''.join(cards)+'</nav><div class="city-links"><a href="'+other+'">'+label+' →</a><a href="/#homes">Search all homes →</a></div></div></main>'
+    content='<main class="section"><div class="wrap"><div class="section-head"><div><div class="kicker">CENTRAL FLORIDA</div><h2>'+('Communities' if community_mode else 'Cities')+'</h2></div></div><nav'+grid_id+' class="'+grid+'" aria-label="'+heading+'">'+''.join(cards)+'</nav><div class="city-links"><a href="'+other+'">'+label+' →</a><a href="/#homes">Search All Homes →</a></div></div></main>'
     scripts=''.join('<script defer src="/assets/'+name+'"></script>' for name in ('jm-language.js','jm-contact.js') if '/assets/'+name not in head)
     target.write_text(head+'<body>'+header+hero+content+footer+scripts+'</body></html>',encoding='utf-8')
     print('Homepage-style directory:',canonical,len(cards))
@@ -224,7 +223,7 @@ for file in sorted((p/'communities').glob('*.html')):
     inquiry=re.search(r'href="(mailto:[^"]+)"[^>]*>Inquire About (?:Future )?Availability</a>',old)
     href=inquiry.group(1) if inquiry else 'mailto:Justin.McCoy@Lennar.com'
     hero='<section class="hero retired-hero">'+art+'<div class="wrap hero-in community-title"><div class="eyebrow">Lennar Communities</div><h1>'+heading+'</h1><p>'+city+', Florida</p></div></section>'
-    content='<main class="section"><div class="wrap"><h2>Explore your next community</h2><p class="sub">There are currently no homes listed in this community. Contact me for future availability, or explore nearby Lennar communities.</p><a class="pill" href="'+href+'">Inquire About Future Availability</a><h2 style="margin-top:32px">Explore Nearby Communities</h2><div class="results">'+''.join(cards)+'</div><section class="local-search" style="margin-top:32px"><h2>Search by City</h2><nav class="city-links" aria-label="New homes by city">'+city_nav+'<a href="/communities/">All communities →</a></nav></section></div></main>'
+    content='<main class="section"><div class="wrap"><h2>Explore your next community</h2><p class="sub">There are currently no homes listed in this community. Contact me for future availability, or explore nearby Lennar communities.</p><a class="pill" href="'+href+'">Inquire About Future Availability</a><h2 style="margin-top:32px">Explore Nearby Communities</h2><div class="results">'+''.join(cards)+'</div><section class="local-search" style="margin-top:32px"><h2>Search by City</h2><nav class="city-links" aria-label="New homes by city">'+city_nav+'<a href="/communities/">All Communities →</a></nav></section></div></main>'
     from html import unescape
     raw_city=c.get('city','')
     context=community_buyer_context(c.get('community') or unescape(name),raw_city,city_slug(raw_city) if city_slug(raw_city) in cities else None,inactive=True)

@@ -286,6 +286,11 @@ jobs:
               expected={'/communities/'+c['id']+'.html' for c in directory if key(c['city'])==key(slug)}
               soup=BeautifulSoup(page.read_text(),'html.parser')
               actual={a['href'] for a in soup.select('#city-community-seo a[href]')}
+              intro=soup.select_one('#city-community-seo .city-community-intro')
+              heading=soup.select_one('#city-community-seo h2').get_text(strip=True)
+              city=heading.removeprefix('Communities in ')
+              assert intro and intro.get_text(strip=True)==f'Discover new construction communities in {city}, Florida. View each community below to compare homes, estimated payments and locations that suit your budget and lifestyle.',slug
+              assert len(soup.select('#city-community-seo p'))==1,slug
               assert actual==expected, (slug,expected,actual)
               for href in actual:
                   assert (root/href.lstrip('/')).is_file(), href
@@ -344,6 +349,8 @@ jobs:
               for p in (root/folder).glob('*.html'):
                   soup=BeautifulSoup(p.read_text(),'html.parser')
                   if not soup.body: continue
+                  # Only the Explore by City directory omits the timestamp.
+                  if folder=='areas' and p.name=='index.html': continue
                   # City search pages already render their own inventory count and freshness.
                   if soup.select_one('#inventory-checked'): continue
                   script=soup.new_tag('script',src='/assets/inventory-freshness.js',defer=True)

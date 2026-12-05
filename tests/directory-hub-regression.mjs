@@ -11,6 +11,13 @@ for (const [engine,options] of [[chromium,{viewport:{width:1440,height:900}}],[w
  assert.equal(await page.locator('h1').innerText(),heading);
  assert.equal(await page.locator('.hero').evaluate(e=>getComputedStyle(e).backgroundColor),background);
  assert.ok(await page.locator('main a[href="'+link+'"]').count());
+ const buttons=await page.locator('main > .wrap > div.city-links a').allTextContents();
+ assert.deepEqual(buttons,[route==='communities'?'Browse by City →':'All Communities →','Search All Homes →']);
+ // Exercise the shared timestamp guard even if a cached build still loads the script.
+ await page.addScriptTag({url:'http://localhost:8765/assets/inventory-freshness.js'});
+ if(route==='communities')await page.locator('main [role=status]').filter({hasText:/Last (?:updated|checked)/}).waitFor();
+ else assert.equal(await page.locator('main [role=status]').count(),0,'Explore by City must not display a timestamp');
+
  if(route==='communities'){
  const cards=page.locator('#community-results .community-item');
  assert.ok(await cards.count());
