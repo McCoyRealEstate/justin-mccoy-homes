@@ -9,6 +9,17 @@ from urllib.parse import urlsplit
 STATUSES={"MOVE_IN_READY":"M","UNDER_CONSTRUCTION":"U","COMING_SOON":"S"}
 PREFIX="/new-homes/florida/orlando/"
 
+def public_price(row):
+    price=row.get("price")
+    formatted=row.get("formattedPrice")
+    if formatted not in (None,""):
+        if not isinstance(formatted,str) or not re.fullmatch(r"\$[1-9]\d{0,2}(?:,\d{3})+",formatted.strip()):
+            raise ValueError("Unrecognized public price: "+str(formatted))
+        price=int(formatted.strip()[1:].replace(",",""))
+    if type(price) is not int or not 100000<=price<=2000000:
+        raise ValueError("Missing or invalid public price")
+    return price
+
 def authority_rows(snapshot):
     if snapshot.get("complete") is not True or snapshot.get("scope")!="ORL":
         raise ValueError("Incomplete or unverified Orlando source")
@@ -19,13 +30,13 @@ def authority_rows(snapshot):
     for row in rows:
         lot=str(row.get("lot") or "").strip().lower()
         path=urlsplit(row.get("url") or "").path.rstrip("/").lower()
-        price=row.get("price")
+        price=public_price(row)
         if (not re.fullmatch(r"[a-z0-9]{8,}",lot) or lot in result
                 or not path.startswith(PREFIX) or path.rsplit("/",1)[-1]!=lot
                 or row.get("status") not in STATUSES
                 or type(price) is not int or price<=0):
             raise ValueError("Invalid or duplicate regional listing: "+lot)
-        result[lot]=row
+        result[lot]={**row,"price":price}
     return result
 
 def reconcile(candidate,snapshot):
