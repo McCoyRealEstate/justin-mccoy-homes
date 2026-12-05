@@ -8,14 +8,17 @@ from playwright.sync_api import sync_playwright
 URL="https://www.lennar.com/new-homes/florida/orlando"
 PREFIX="/new-homes/florida/"
 STATUSES={"MOVE_IN_READY","UNDER_CONSTRUCTION","COMING_SOON"}
-def rows(search):
+def rows(search, unusual=None):
     result=[]
-    for entry in search.get("pagedHomesiteResults",[]):
-        h=entry.get("homesite") or {}
+    for index,entry in enumerate(search.get("pagedHomesiteResults",[])):
+        h=(entry.get("homesite") or {}) if isinstance(entry,dict) else {}
         lot=str(h.get("lotid") or "").strip().lower()
         path=urlsplit(h.get("url") or "").path.lower().rstrip("/")
         if not re.fullmatch(r"[a-z0-9]{8,}",lot) or not path.startswith(PREFIX) or path.rsplit("/",1)[-1]!=lot:
-            raise ValueError("Invalid homesite identity: "+str((lot,path)))
+            if unusual is None:
+                raise ValueError("Invalid homesite identity: "+str((lot,path)))
+            unusual.append({"index":index,"entry":entry})
+            continue
         result.append({"lot":lot,"market":path.split("/")[3],"url":path,"status":h.get("status"),
                        "price":h.get("price"),"wasPrice":h.get("wasPrice"),"formattedPrice":h.get("formattedPrice"),
                        "address":h.get("address")})
@@ -27,6 +30,8 @@ def main():
     pagination_error=None
     authoritative={}
     source_total=None
+    unusual_entries=[]
+    raw_slots=0
     with sync_playwright() as pw:
         browser=pw.chromium.launch(headless=True)
         page=browser.new_page(viewport={"width":1440,"height":1000},locale="en-US",timezone_id="America/New_York")
@@ -116,9 +121,14 @@ def main():
                     body=response.json()
                     if body.get("errors"):raise RuntimeError("GraphQL errors: "+str(body["errors"])[:300])
                     data=body.get("data",{}).get("filteredSearch") or {}
-                batch=rows(data)
+                unusual=[]
+                batch=rows(data,unusual)
+                raw_slots+=len(data.get("pagedHomesiteResults",[]))
+                for entry in unusual:
+                    unusual_entries.append({"offset":offset,**entry})
+                    print("UNCLASSIFIED RESULT "+json.dumps({"offset":offset,**entry},default=str)[:5000],flush=True)
                 if (data.get("totalHomesiteResults")!=total or data.get("isFallback") is True
-                        or len(batch)!=min(size,total-offset)):
+                        or len(batch)+len(unusual)!=min(size,total-offset)):
                     raise RuntimeError("Incomplete public result page at offset "+str(offset)+": "+str(len(batch)))
                 for row in batch:
                     if row["market"]!="orlando":raise RuntimeError("Unexpected non-Orlando market in strict query: "+row["market"])
@@ -127,8 +137,9 @@ def main():
                 if offset:
                     observations.append({"context":{**context,"after":offset},"variables":{**req["variables"],"context":{**context,"after":offset}},"operation":req.get("operationName"),"total":total,"isFallback":data.get("isFallback"),"rows":batch,"map_count":len(data.get("homesiteMapResults") or []),"query":req.get("query")})
                 print("PUBLIC PAGE "+json.dumps({"offset":offset,"rows":len(batch),"markets":dict(Counter(h["market"] for h in batch))}))
-            if len(authoritative)!=total:raise RuntimeError("Public total mismatch")
+            if raw_slots!=total or len(authoritative)+len(unusual_entries)!=total:raise RuntimeError("Public total mismatch")
             print("COMPLETE PUBLIC API ENUMERATION "+str(total))
+            print("IDENTIFIED HOMESITES "+str(len(authoritative))+" UNCLASSIFIED SLOTS "+str(len(unusual_entries)))
             print("STRICT ORLANDO STATUS COUNTS "+json.dumps(dict(Counter(str(h["status"]) for h in authoritative.values())),sort_keys=True))
             print("STRICT ORLANDO PRICE COUNTS "+json.dumps(dict(Counter(str(h["status"])+(":priced" if type(h["price"]) is int and h["price"]>0 else ":unpriced") for h in authoritative.values())),sort_keys=True))
         except Exception as exc:
@@ -148,11 +159,12 @@ def main():
             "api_unique":len(all_rows),"api_only":sorted(set(all_rows)-lots),"dom_only":sorted(lots-set(all_rows)),
             "conflicts":sorted(set(conflicts)),"errors":errors,"pagination_error":pagination_error,"observations":observations,
             "strict_source_total":source_total,"strict_unique":len(authoritative),
+            "raw_slots":raw_slots,"unclassified_count":len(unusual_entries),"unclassified_entries":unusual_entries,
             "strict_status_counts":dict(Counter(str(h["status"]) for h in authoritative.values())),
             "strict_rows":sorted(authoritative.values(),key=lambda h:h["lot"]),
             "orlando_rows":sorted((h for h in all_rows.values() if h["market"]=="orlando"),key=lambda h:h["lot"])}
     Path("orlando-pagination.json").write_text(json.dumps(report,indent=2))
-    print(json.dumps({k:v for k,v in report.items() if k not in ("observations","orlando_rows","visible_lots","strict_rows")},indent=2))
+    print(json.dumps({k:v for k,v in report.items() if k not in ("observations","orlando_rows","visible_lots","strict_rows","unclassified_entries")},indent=2))
     print("ORLANDO PAGINATION SUMMARY "+json.dumps({"observations":[{k:v for k,v in o.items() if k not in ("query","rows")}|{"rows":len(o["rows"]),"markets":dict(Counter(h["market"] for h in o["rows"]))} for o in observations],"orlando_statuses":dict(Counter(h["status"] for h in report["orlando_rows"])),"orlando_lots":[h["lot"] for h in report["orlando_rows"]],"orlando_coming_soon":[h for h in report["orlando_rows"] if h["status"]=="COMING_SOON"]},sort_keys=True))
-    if not observations or len(set(counts))!=1 or errors or source_total!=len(authoritative):raise RuntimeError("Incomplete or inconsistent strict Orlando enumeration")
+    if not observations or len(set(counts))!=1 or errors or source_total!=raw_slots or unusual_entries:raise RuntimeError("Incomplete or unclassified strict Orlando enumeration; diagnostic only")
 if __name__=="__main__":main()
