@@ -14,7 +14,7 @@ cities=city_routes(feed['communities'])
 if (Path(__file__).resolve().parent/'home-finder-body.html').exists():
     finder=p/'home-finder'
     finder.mkdir(exist_ok=True)
-    fields=('lot','plan','city','community','community_id','price','beds','baths','sqft','availability')
+    fields=('lot','plan','city','community','community_id','price','beds','baths','sqft','availability','address','photo','photo_label')
     (finder/'inventory.json').write_text(json.dumps([{k:h.get(k) for k in fields} for h in feed.get('homes',[])]))
     finder_head=base.split('<body>',1)[0]
     finder_head=re.sub(r'<title>.*?</title>','<title>Intelligent Home Finder | Justin McCoy</title>',finder_head,count=1,flags=re.S)
