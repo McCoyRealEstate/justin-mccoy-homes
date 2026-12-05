@@ -3,7 +3,7 @@ import re,sys,json
 from pathlib import Path
 from html import escape
 from city_directory import city_routes, city_slug
-from seo_copy import city_description, community_buyer_context, community_guide_actions
+from seo_copy import city_description, community_buyer_context, community_guide_actions, city_search_title
 p=Path(sys.argv[1])
 base=(p/'index.html').read_text()
 snapshot=Path(sys.argv[2]) if len(sys.argv)>2 else p/'data/inventory.json'
@@ -51,7 +51,7 @@ for slug,city in cities.items():
         if not any(city_slug(x.get('city',''))==slug for x in feed['communities']): continue
         file.parent.mkdir(parents=True,exist_ok=True)
         url='https://jus3d.com/areas/'+slug+'.html'
-        title=city+', FL | New Construction Homes | Lennar'
+        title=city_search_title(city)
         desc='Explore Lennar new construction homes and communities in '+city+', Florida. Browse available homes and connect with Justin McCoy, New Home Consultant.'
         old='<title>'+escape(title)+'</title><meta name="description" content="'+escape(desc)+'"><link rel="canonical" href="'+url+'"><meta property="og:title" content="'+escape(title)+'"><meta property="og:description" content="'+escape(desc)+'"><meta property="og:url" content="'+url+'">'
     s=base
@@ -61,7 +61,9 @@ for slug,city in cities.items():
         if m:s=re.sub(pattern,lambda _:m.group(),s,count=1,flags=re.S)
     # Rebuild route-specific identity from the city metadata, including older generated pages.
     from html import unescape
-    title=unescape(re.search(r'<title>(.*?)</title>',s,re.S).group(1))
+    title=city_search_title(city)
+    s=re.sub(r'<title>.*?</title>',lambda _: '<title>'+escape(title)+'</title>',s,count=1,flags=re.S)
+    s=re.sub(r'<meta property="og:title"[^>]*>',lambda _: '<meta property="og:title" content="'+escape(title)+'">',s,count=1)
     # Use current generator copy rather than stale metadata from a previous refresh.
     desc=city_description(slug, city)
     for pattern,value in [(r'<meta name="description"[^>]*>','<meta name="description" content="'+escape(desc)+'">'),(r'<meta property="og:description"[^>]*>','<meta property="og:description" content="'+escape(desc)+'">'),(r'<meta name="twitter:title"[^>]*>','<meta name="twitter:title" content="'+escape(title)+'">'),(r'<meta name="twitter:description"[^>]*>','<meta name="twitter:description" content="'+escape(desc)+'">')]:
@@ -149,7 +151,7 @@ def directory_hub(kind):
     canonical='https://jus3d.com/'+kind+'/'
     heading='Explore Our Communities' if community_mode else 'Explore by City'
     description='Explore Lennar communities across Central Florida, compare community locations and browse new homes with Orlando New Home Consultant Justin McCoy.' if community_mode else 'Browse Lennar new construction homes by Central Florida city, compare local communities and floor plans, and arrange a tour with Justin McCoy.'
-    title=heading+' | Justin McCoy | Lennar Orlando'
+    title=('Lennar Communities Near Orlando | Justin McCoy' if community_mode else 'New Homes by City Near Orlando | Justin McCoy')
     head=base.split('<body>',1)[0]
     head=re.sub(r'<title>.*?</title>',lambda _: '<title>'+escape(title)+'</title>',head,count=1,flags=re.S)
     for pattern,value in [(r'<meta name="description"[^>]*>','<meta name="description" content="'+escape(description)+'">'),(r'<link rel="canonical"[^>]*>','<link rel="canonical" href="'+canonical+'">'),(r'<meta property="og:title"[^>]*>','<meta property="og:title" content="'+escape(title)+'">'),(r'<meta property="og:description"[^>]*>','<meta property="og:description" content="'+escape(description)+'">'),(r'<meta property="og:url"[^>]*>','<meta property="og:url" content="'+canonical+'">'),(r'<meta name="twitter:title"[^>]*>','<meta name="twitter:title" content="'+escape(title)+'">'),(r'<meta name="twitter:description"[^>]*>','<meta name="twitter:description" content="'+escape(description)+'">')]:
@@ -169,7 +171,7 @@ def directory_hub(kind):
             city=escape(c.get('city',''))
             photo=c.get('monument_photo') or ''
             art='<div class="community-art photo"><img loading="lazy" src="'+escape(photo,quote=True)+'" alt="'+name+' community"></div>' if photo.startswith(('https://','data:image/')) else '<div class="community-art">'+name+'</div>'
-            cards.append('<article class="community-item">'+art+'<div class="community-info"><h3>'+name+'</h3><p class="loc">'+city+', Florida</p><a href="/communities/'+ident+'.html">Explore Community →</a></div></article>')
+            cards.append('<article class="community-item">'+art+'<div class="community-info"><h3><a class="community-name-link" href="/communities/'+ident+'.html">'+name+'</a></h3><p class="loc">'+city+', Florida</p><a href="/communities/'+ident+'.html">Explore Community →</a></div></article>')
     else:
         for slug,city in city_routes(feed['communities']).items():
             cards.append('<a href="/areas/'+slug+'.html">'+escape(city)+', FL →</a>')
@@ -180,6 +182,8 @@ def directory_hub(kind):
     hero='<section class="hero"><div class="wrap hero-in"><div class="eyebrow">Lennar Orlando</div><h1>'+heading+'</h1><p>'+description+'</p></div></section>'
     content='<main class="section"><div class="wrap"><div class="section-head"><div><div class="kicker">CENTRAL FLORIDA</div><h2>'+('Communities' if community_mode else 'Cities')+'</h2></div></div><nav'+grid_id+' class="'+grid+'" aria-label="'+heading+'">'+''.join(cards)+'</nav><div class="city-links"><a href="'+other+'">'+label+' →</a><a href="/#homes">Search All Homes →</a></div></div></main>'
     scripts=''.join('<script defer src="/assets/'+name+'"></script>' for name in ('jm-language.js','jm-contact.js') if '/assets/'+name not in head)
+    if community_mode:
+        head=head.replace('</head>','<style>#community-results .community-info h3>a.community-name-link{display:inline!important;font:inherit!important;color:inherit!important;text-align:inherit!important;background:transparent!important;border:0!important;border-radius:0!important;min-height:0!important;padding:0!important;margin:0!important;text-decoration:none!important}#community-results .community-info h3>a.community-name-link:focus-visible{outline:2px solid #b49352;outline-offset:3px}</style></head>',1)
     target.write_text(head+'<body>'+header+hero+content+footer+scripts+'</body></html>',encoding='utf-8')
     print('Homepage-style directory:',canonical,len(cards))
 directory_hub('communities')
