@@ -40,7 +40,8 @@ const utility='<header><div class="wrap"><a class="brand" href="/">Justin McCoy<
  assert.equal(await page.evaluate(()=>window.callEvents.filter(e=>e[0]==='event'&&e[1]==='call_click').length),1);
  for(const [lang,label] of [['pt-BR','Ligar para Justin no 689-321-6555'],['es','Llamar a Justin al 689-321-6555'],['zh-CN','致电 Justin：689-321-6555'],['en','Call Justin at 689-321-6555']]){
  await page.locator('#jm-language').selectOption(lang);
- await page.waitForFunction(label=>document.querySelector('#jm-header-call').getAttribute('aria-label')===label,label);
+ await page.waitForFunction(({lang,label})=>document.documentElement.lang===lang&&document.querySelector('#jm-header-call').getAttribute('aria-label')===label,{lang,label},{timeout:8000}).catch(async e=>{throw new Error('Call locale mismatch '+JSON.stringify({engine:engine.name(),width,path,lang,actual:await call.getAttribute('aria-label'),documentLang:await page.locator('html').getAttribute('lang'),selected:await page.locator('#jm-language').inputValue()})+': '+e.message)});
+ assert.equal(await call.getAttribute('href'),'tel:+16893216555');
  }
  await page.locator('.jm-menu-toggle').click();assert.equal(await page.locator('#jm-site-menu').isVisible(),true);await page.locator('.jm-menu-toggle').click();assert.equal(await page.locator('#jm-site-menu').isVisible(),false);
  }
