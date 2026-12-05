@@ -8,6 +8,15 @@ from playwright.sync_api import sync_playwright
 URL="https://www.lennar.com/new-homes/florida/orlando"
 PREFIX="/new-homes/florida/"
 STATUSES={"MOVE_IN_READY","UNDER_CONSTRUCTION","COMING_SOON"}
+def is_plan_only(entry):
+    if not isinstance(entry,dict) or "homesite" not in entry or entry["homesite"] is not None:
+        return False
+    plan=entry.get("plan")
+    if not isinstance(plan,dict):return False
+    return (plan.get("__typename")=="PlanType" and bool(re.fullmatch(r"p_\d+",str(plan.get("id",""))))
+            and urlsplit(plan.get("url") or "").path.startswith(PREFIX+"orlando/")
+            and (((plan.get("community") or {}).get("city") or {}).get("market") or {}).get("code")=="ORL")
+
 def rows(search, unusual=None):
     result=[]
     for index,entry in enumerate(search.get("pagedHomesiteResults",[])):
@@ -31,6 +40,8 @@ def main():
     authoritative={}
     source_total=None
     unusual_entries=[]
+    plan_ids=set()
+    unknown_entries=[]
     raw_slots=0
     with sync_playwright() as pw:
         browser=pw.chromium.launch(headless=True)
@@ -126,7 +137,13 @@ def main():
                 raw_slots+=len(data.get("pagedHomesiteResults",[]))
                 for entry in unusual:
                     unusual_entries.append({"offset":offset,**entry})
-                    print("UNCLASSIFIED RESULT "+json.dumps({"offset":offset,**entry},default=str)[:5000],flush=True)
+                    if is_plan_only(entry["entry"]):
+                        plan_id=entry["entry"]["plan"]["id"]
+                        if plan_id in plan_ids:raise RuntimeError("Duplicate floor plan: "+plan_id)
+                        plan_ids.add(plan_id)
+                    else:
+                        unknown_entries.append({"offset":offset,**entry})
+                        print("UNCLASSIFIED RESULT "+json.dumps({"offset":offset,**entry},default=str)[:5000],flush=True)
                 if (data.get("totalHomesiteResults")!=total or data.get("isFallback") is True
                         or len(batch)+len(unusual)!=min(size,total-offset)):
                     raise RuntimeError("Incomplete public result page at offset "+str(offset)+": "+str(len(batch)))
@@ -139,7 +156,12 @@ def main():
                 print("PUBLIC PAGE "+json.dumps({"offset":offset,"rows":len(batch),"markets":dict(Counter(h["market"] for h in batch))}))
             if raw_slots!=total or len(authoritative)+len(unusual_entries)!=total:raise RuntimeError("Public total mismatch")
             print("COMPLETE PUBLIC API ENUMERATION "+str(total))
-            print("IDENTIFIED HOMESITES "+str(len(authoritative))+" UNCLASSIFIED SLOTS "+str(len(unusual_entries)))
+            print("IDENTIFIED HOMESITES "+str(len(authoritative))+" FLOOR PLANS "+str(len(plan_ids))+" UNKNOWN SLOTS "+str(len(unknown_entries)))
+            if len(authoritative)+len(plan_ids)!=total or unknown_entries:
+                raise RuntimeError("Search contains unclassified results")
+            if any(h["status"] not in STATUSES for h in authoritative.values()):
+                raise RuntimeError("Unexpected homesite status")
+            print("FORMATTED PRICE DIFFERENCES "+json.dumps([h for h in authoritative.values() if h.get("formattedPrice") and h["formattedPrice"]!="$"+format(h["price"],",")],sort_keys=True))
             print("STRICT ORLANDO STATUS COUNTS "+json.dumps(dict(Counter(str(h["status"]) for h in authoritative.values())),sort_keys=True))
             print("STRICT ORLANDO PRICE COUNTS "+json.dumps(dict(Counter(str(h["status"])+(":priced" if type(h["price"]) is int and h["price"]>0 else ":unpriced") for h in authoritative.values())),sort_keys=True))
         except Exception as exc:
@@ -159,12 +181,12 @@ def main():
             "api_unique":len(all_rows),"api_only":sorted(set(all_rows)-lots),"dom_only":sorted(lots-set(all_rows)),
             "conflicts":sorted(set(conflicts)),"errors":errors,"pagination_error":pagination_error,"observations":observations,
             "strict_source_total":source_total,"strict_unique":len(authoritative),
-            "raw_slots":raw_slots,"unclassified_count":len(unusual_entries),"unclassified_entries":unusual_entries,
+            "raw_slots":raw_slots,"unclassified_count":len(unknown_entries),"unclassified_entries":unknown_entries,"plan_count":len(plan_ids),
             "strict_status_counts":dict(Counter(str(h["status"]) for h in authoritative.values())),
             "strict_rows":sorted(authoritative.values(),key=lambda h:h["lot"]),
             "orlando_rows":sorted((h for h in all_rows.values() if h["market"]=="orlando"),key=lambda h:h["lot"])}
     Path("orlando-pagination.json").write_text(json.dumps(report,indent=2))
     print(json.dumps({k:v for k,v in report.items() if k not in ("observations","orlando_rows","visible_lots","strict_rows","unclassified_entries")},indent=2))
     print("ORLANDO PAGINATION SUMMARY "+json.dumps({"observations":[{k:v for k,v in o.items() if k not in ("query","rows")}|{"rows":len(o["rows"]),"markets":dict(Counter(h["market"] for h in o["rows"]))} for o in observations],"orlando_statuses":dict(Counter(h["status"] for h in report["orlando_rows"])),"orlando_lots":[h["lot"] for h in report["orlando_rows"]],"orlando_coming_soon":[h for h in report["orlando_rows"] if h["status"]=="COMING_SOON"]},sort_keys=True))
-    if not observations or len(set(counts))!=1 or errors or source_total!=raw_slots or unusual_entries:raise RuntimeError("Incomplete or unclassified strict Orlando enumeration; diagnostic only")
+    if not observations or len(set(counts))!=1 or errors or source_total!=raw_slots or unknown_entries or len(authoritative)+len(plan_ids)!=source_total:raise RuntimeError("Incomplete or unclassified strict Orlando enumeration; diagnostic only")
 if __name__=="__main__":main()
