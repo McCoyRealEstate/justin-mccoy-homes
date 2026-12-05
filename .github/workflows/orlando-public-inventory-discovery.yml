@@ -2,14 +2,14 @@ name: Orlando public inventory discovery
 on:
   push:
     branches: [release/orlando-inventory-authority-20261204]
-    paths: ['.github/workflows/orlando-public-inventory-discovery.yml']
+    paths: ['.github/workflows/orlando-public-inventory-discovery.yml', 'audit_orlando_public_pagination.py']
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   discover:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
@@ -87,3 +87,10 @@ jobs:
         with:
           name: orlando-public-discovery
           path: orlando-discovery.json
+      - name: Enumerate public search pages and reconcile market scope
+        run: python audit_orlando_public_pagination.py
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: orlando-public-pagination
+          path: orlando-pagination.json
