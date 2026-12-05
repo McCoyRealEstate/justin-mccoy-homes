@@ -284,6 +284,31 @@ try:
             except Exception as exc:
                 photo_failed+=1
                 report["warnings"].append("Photo download failed for "+k+": "+str(exc)[:100])
+    # Diagnostic only until the public regional result set and count have
+    # been independently validated. Apollo cache presence alone does not prove
+    # search membership or completeness (it may contain featured or cached homes).
+    regional_rows=[]
+    for h in objects(directory,"HomesiteType"):
+        key=lot(h)
+        url=canon(h.get("url"))
+        if key and url.startswith(canon(BASE)+"/") and url.rsplit("/",1)[-1]==key:
+            regional_rows.append({"lot":key,"status":h.get("status"),"url":url})
+    regional_active={row["lot"] for row in regional_rows
+                     if row["status"] in ("MOVE_IN_READY","UNDER_CONSTRUCTION","COMING_SOON")}
+    root=directory.get("ROOT_QUERY",{})
+    report["regional_inventory_audit"]={
+        "url":BASE.rstrip("/"),
+        "regional_homesite_object_count":len(objects(directory,"HomesiteType")),
+        "regional_rows":sorted(regional_rows,key=lambda row:row["lot"]),
+        "regional_active_lots":sorted(regional_active),
+        "fresh_import_lots":sorted(source_lots),
+        "regional_only":sorted(regional_active-source_lots),
+        "import_only":sorted(source_lots-regional_active),
+        "baseline_only":sorted(set(oldhomes)-regional_active),
+        "root_query_fields":sorted(root) if isinstance(root,dict) else [],
+        "authority_verified":False,
+    }
+    print("REGIONAL INVENTORY AUDIT "+json.dumps(report["regional_inventory_audit"],sort_keys=True))
     missing_existing=sorted(set(oldhomes)-source_lots)
     report["warnings"].append(str(len(missing_existing))+" existing homes absent from source; all retained pending separate verification") if missing_existing else None
     if photo_failed>max(3,int(len(available)*.10)):fail("Too many failed photo downloads")
