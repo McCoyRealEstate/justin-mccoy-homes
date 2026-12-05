@@ -49,6 +49,13 @@ for (const [engine,options] of [[chromium,{viewport:{width:1440,height:900}}],[w
   await page.waitForFunction(h=>document.querySelector('.about-bio h2')?.textContent.trim()===h,heading);
  }
  await page.goto('http://localhost:8765/communities/meadow-pointe.html');
+ const hero=page.locator('.hero.community-photo-hero');
+ assert.equal(await hero.count(),1);
+ const heroSizes=await hero.evaluate(e=>({title:parseFloat(getComputedStyle(e.querySelector('h1')).fontSize),eyebrow:parseFloat(getComputedStyle(e.querySelector('.eyebrow')).fontSize),city:parseFloat(getComputedStyle(e.querySelector('.community-location')).fontSize),expected:Math.max(30,Math.min(innerWidth*.045,48)),fits:e.querySelector('h1').scrollWidth<=e.clientWidth}));
+ assert.ok(Math.abs(heroSizes.title-heroSizes.expected)<0.1,JSON.stringify(heroSizes));
+ assert.equal(heroSizes.eyebrow,10);
+ assert.equal(heroSizes.city,13);
+ assert.ok(heroSizes.fits);
  const cards=page.locator('.home-card[data-homesite]');
  assert.ok(await cards.count()>1);
  assert.equal(await page.locator('.home-card button.community-save-home[data-save]').count(),await cards.count());
