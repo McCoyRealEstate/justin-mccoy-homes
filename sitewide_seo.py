@@ -7,6 +7,7 @@ from collections import Counter
 from bs4 import BeautifulSoup
 from audit_crawl_links import audit
 from city_directory import city_slug
+from seo_copy import city_search_title, community_search_title
 
 ORIGIN='https://jus3d.com'
 NS='http://www.sitemaps.org/schemas/sitemap/0.9'
@@ -199,6 +200,20 @@ def validate(root):
         # Report length and alt-attribute gaps instead of inventing image
         # descriptions or enforcing arbitrary snippet lengths.
         doc=BeautifulSoup(raw,'html.parser')
+        if route=='/communities/':
+            assert title=='Lennar Communities Near Orlando | Justin McCoy',route
+            for card in doc.select('#community-results .community-item'):
+                name_link=card.select_one('h3 a.community-name-link')
+                cta=card.select_one('.community-info > a')
+                assert name_link and cta and name_link.get_text(strip=True),route
+                assert name_link.get('href')==cta.get('href') and name_link.get('href') in routes,route
+        if route=='/areas/':
+            assert title=='New Homes by City Near Orlando | Justin McCoy',route
+        if route.startswith('/areas/') and route.endswith('.html'):
+            city_heading=doc.select_one('.hero h1')
+            assert city_heading,route
+            city=city_heading.get_text(strip=True).removesuffix(', Florida')
+            assert title==city_search_title(city),(route,title)
         if route.startswith('/communities/') and route.endswith('.html'):
             context=doc.select('#community-buyer-context')
             assert len(context)==1,('Missing community buyer context',route)
@@ -228,6 +243,11 @@ def validate(root):
                 assert previous and 'inventory-first' in previous.get('class',[]),route
             if doc.h1 and 'still interested in ' in doc.h1.get_text().lower():
                 assert not context[0].select('[data-seo-plan-examples]'),route
+            else:
+                location=doc.select_one('.hero .community-location')
+                assert location and doc.h1,route
+                city=location.get_text(strip=True).lstrip('●').strip().removesuffix(', Florida')
+                assert title==community_search_title(doc.h1.get_text(strip=True),city),(route,title,city)
         if route.startswith('/areas/') and route.endswith('.html') and doc.select_one('#city-community-seo'):
             section=doc.select_one('#city-community-seo')
             heading=section.select_one('h2').get_text(strip=True)
