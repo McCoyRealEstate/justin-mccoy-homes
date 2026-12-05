@@ -1,7 +1,26 @@
 import unittest
+import json
+from bs4 import BeautifulSoup
+from sitewide_seo import normalize_authority, validate_authority, PERSON_ID, WEBSITE_ID, AUTHORITY_MARKER, schema_nodes
 from seo_copy import CITY_DESCRIPTIONS, COMMUNITY_DESCRIPTIONS, city_description, community_description, community_buyer_context, community_guide_actions, city_search_title, community_search_title
 
 class CopyTest(unittest.TestCase):
+    def test_professional_graph_resolves_and_is_idempotent(self):
+        route='/communities/'
+        url='https://jus3d.com'+route
+        head=BeautifulSoup('<script type="application/ld+json">'+json.dumps({'@context':'https://schema.org','@type':'CollectionPage','url':url,'publisher':{'@id':PERSON_ID},'isPartOf':{'@id':WEBSITE_ID}})+'</script>','html.parser')
+        with self.assertRaises(AssertionError):
+            validate_authority(head,route)
+        normalize_authority(head,route)
+        validate_authority(head,route)
+        self.assertEqual(len(head.find_all('script',id=AUTHORITY_MARKER)),1)
+        initial=str(head)
+        normalize_authority(head,route)
+        self.assertEqual(str(head),initial)
+        head.find('script',id=AUTHORITY_MARKER).decompose()
+        with self.assertRaises(AssertionError):
+            validate_authority(head,route)
+
     def test_search_intent_titles(self):
         self.assertEqual(city_search_title('Saint Cloud'),'New Construction Homes in St. Cloud, FL | Lennar')
         self.assertEqual(city_search_title('Haines City'),'New Construction Homes in Haines City, FL | Lennar')
