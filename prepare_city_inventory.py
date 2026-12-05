@@ -70,7 +70,7 @@ for h in homes:
     if not c or h.get('s') not in ('M','U','S','C'):continue
     status=h.get('s')
     is_soon=status in ('S','C')
-    public_soon_price=is_soon and type(h.get('p')) is int and 100000<=h['p']<=2000000 and h.get('brochure_price_verified')==h['p']
+    public_soon_price=is_soon and type(h.get('p')) is int and 100000<=h['p']<=2000000 and (h.get('regional_price_verified')==h['p'] or h.get('brochure_price_verified')==h['p'])
     price=h.get('p')
     photo_url,photo_label=photo(h)
     assert photo_url, 'Missing photo for '+str(h['lot'])

@@ -1,12 +1,12 @@
 name: Lennar Phase 8 - Automatic Refresh (Every Hour)
 # Post-cutover verification: successful refresh triggers standalone Pages publishing.
-# Coming Soon brochure enrichment is price-only and fail-closed; release-branch validation never publishes.
+# Strict public Orlando source controls availability and price; release-branch validation never publishes.
 # Revalidate the synchronized production snapshot before promoting this release.
 
 on:
   workflow_dispatch:
   push:
-    branches: [main, maintenance/source-recovery-20261127, maintenance/community-reporting-20261127, release/inventory-confirmations-20261203, release/targeted-coming-soon-prices-20261203, release/coming-soon-retry-20261203]
+    branches: [main, maintenance/source-recovery-20261127, maintenance/community-reporting-20261127, release/inventory-confirmations-20261203, release/targeted-coming-soon-prices-20261203, release/coming-soon-retry-20261203, release/orlando-inventory-authority-20261204]
     paths:
       - '.github/workflows/lennar-phase8-auto-refresh.yml'
       - 'community_lifecycle.py'
@@ -20,6 +20,11 @@ on:
       - 'tests/test_targeted_coming_soon_prices.py'
       - 'generate_community_pages.py'
       - 'tests/test_community_lifecycle.py'
+      - 'test_inventory_lifecycle.py'
+      - 'audit_orlando_public_pagination.py'
+      - 'orlando_inventory_authority.py'
+      - 'apply_orlando_inventory_authority.py'
+      - 'tests/test_orlando_inventory_authority.py'
       - 'homepage-v2-preview.html'
   schedule:
     - cron: '17 * * * *'
@@ -86,7 +91,25 @@ jobs:
           sha256sum index.html | cut -d' ' -f1 > lennar_publish/baseline.sha256
       - name: Verify reversible community lifecycle rules
         if: steps.freshness.outputs.skip != 'true'
-        run: python -m unittest discover -s tests -p test_community_lifecycle.py -v
+        run: |
+          python -m unittest discover -s tests -p test_community_lifecycle.py -v
+          python test_inventory_lifecycle.py
+      - name: Install required public search browser
+        if: steps.freshness.outputs.skip != 'true'
+        run: python -m pip install playwright && python -m playwright install --with-deps chromium
+      - name: Verify exact regional authority rules
+        if: steps.freshness.outputs.skip != 'true'
+        run: python -m unittest discover -s tests -p test_orlando_inventory_authority.py -v
+      - name: Retrieve complete strict Orlando public inventory
+        if: steps.freshness.outputs.skip != 'true'
+        run: |
+          for attempt in 1 2 3; do
+            rm -f orlando-authority-snapshot.json
+            if python audit_orlando_public_pagination.py && test -s orlando-authority-snapshot.json; then exit 0; fi
+            echo "Public inventory attempt $attempt failed; not publishing partial results"
+            sleep 10
+          done
+          exit 1
       - name: Build and independently verify candidate
         if: steps.freshness.outputs.skip != 'true'
         run: |
@@ -95,16 +118,12 @@ jobs:
           python lennar_phase6_dry_run.py
           python lennar_phase8_finalize.py
           python validate_photo_hierarchy.py lennar_preview/index-phase8-candidate.html
-      - name: Install optional brochure browser
+      - name: Apply exact public inventory and customer-facing prices
         if: steps.freshness.outputs.skip != 'true'
-        continue-on-error: true
-        run: python -m pip install playwright && python -m playwright install --with-deps chromium
-      - name: Validate targeted Coming Soon pricing safeguards
-        if: steps.freshness.outputs.skip != 'true'
-        run: python -m unittest discover -s tests -p test_targeted_coming_soon_prices.py -v
-      - name: Enrich only verified public Coming Soon prices
-        if: steps.freshness.outputs.skip != 'true'
-        run: python targeted_coming_soon_prices.py
+        run: |
+          python apply_orlando_inventory_authority.py
+          python apply_seo.py lennar_preview/index-phase8-candidate.html
+          python validate_photo_hierarchy.py lennar_preview/index-phase8-candidate.html
       - name: Validate candidate and prepare change report
         if: steps.freshness.outputs.skip != 'true'
         run: |
@@ -119,13 +138,19 @@ jobs:
           fix=json.loads((root/'phase8-finalize-report.json').read_text())
           assert all(x['passed'] for x in (diff,prev,verify,fix))
           assert not diff['errors'] and not diff['warnings']
-          assert len(diff['removed'])<=15 and len(diff['added'])<=30
+          authority=json.loads((root/'orlando-authority-report.json').read_text())
+          assert authority['passed'] and authority['source_homes']==diff['candidate_homes']
+          assert not any(authority[k] for k in ('extra','missing','price_mismatches','status_mismatches'))
           assert diff['candidate_homes']>=100 and diff['communities']>=20
           src=Path('index.html').read_bytes()
           assert hashlib.sha256(src).hexdigest()==diff['baseline_sha256']
           html=(root/'index-phase8-candidate.html').read_text()
           assert 'let i = HIMG[h.lot] ?? HIMG[h.lot.toLowerCase()] ?? HIMG[h.lot.toUpperCase()];' in html
           assert 'if (h.s === "S" || h.s === "C") h.np = 1' in html
+          from orlando_inventory_authority import assert_parity
+          from apply_orlando_inventory_authority import data
+          snapshot=json.loads(Path('orlando-authority-snapshot.json').read_text())
+          assert_parity(data(html)[0],snapshot)
           assert len(html.encode())<20_000_000
           scripts=[s.get_text() for s in BeautifulSoup(html,'html.parser').find_all('script') if not s.get('src') and s.get('type') not in ('application/json','application/ld+json')]
           (root/'phase8-scripts.js').write_text('\n;\n'.join(scripts))
@@ -138,6 +163,7 @@ jobs:
             'added':diff['added'],'removed':diff['removed'],'updated_count':diff['updated_count'],
             'held_removals':diff.get('held_removals',[]),
             'coming_soon_count':diff['coming_soon_count'],'communities':diff['communities'],
+            'regional_authority':authority,
             'coming_soon_price_audit':json.loads((root/'coming-soon-prices-report.json').read_text()),
             'identical_to_baseline':src==candidate},indent=2))
           PY
@@ -162,6 +188,13 @@ jobs:
           assert len(data['communities'])==json.loads(Path('lennar_preview/phase8-finalize-report.json').read_text())['communities']
           assert all((Path('communities')/(c['id']+'.html')).exists() for c in data['communities'])
           assert all(h.get('photo') for h in data['homes'])
+          from orlando_inventory_authority import authority_rows,STATUSES
+          source=authority_rows(json.loads(Path('orlando-authority-snapshot.json').read_text()))
+          exported_all={str(h['lot']).lower():h for h in data['homes']}
+          assert len(exported_all)==len(data['homes']) and set(exported_all)==set(source)
+          labels={'M':'Move-in ready','U':'Under construction','S':'Coming soon'}
+          for lot,h in exported_all.items():
+              assert h['price']==source[lot]['price'] and h['availability']==labels[STATUSES[source[lot]['status']]],lot
           audit=json.loads(Path('lennar_preview/coming-soon-prices-report.json').read_text())
           verified={x['lot']:x['price'] for x in audit['verified']}
           masked={x['lot'] for x in audit['masked']}
@@ -202,6 +235,9 @@ jobs:
             lennar_preview/phase6-publish-diff.json
             lennar_preview/photo-hierarchy-report.json
             lennar_preview/coming-soon-prices-report.json
+            lennar_preview/orlando-authority-report.json
+            orlando-authority-snapshot.json
+            orlando-pagination.json
           if-no-files-found: error
           retention-days: 90
       - name: Publish only if enabled and verified changes exist

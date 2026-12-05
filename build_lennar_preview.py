@@ -100,6 +100,12 @@ try:
     regional_candidates=set(discovered)
     promo_candidates=candidates(promo_directory,promo_soup)
     discovered |= promo_candidates
+    authority_path=ROOT/"orlando-authority-snapshot.json"
+    authority=None
+    if authority_path.exists():
+        from orlando_inventory_authority import authority_rows
+        authority=authority_rows(json.loads(authority_path.read_text()))
+        discovered |= {BASE+"/".join(row["url"].strip("/").split("/")[3:5]) for row in authority.values()}
     report["community_discovery"]={"regional_count":len(regional_candidates),"promo_count":len(promo_candidates),"combined_count":len(discovered),"regional_only":sorted(regional_candidates-promo_candidates),"promo_only":sorted(promo_candidates-regional_candidates),"baseline_count":len(D["c"])}
     print("COMMUNITY DISCOVERY "+json.dumps(report["community_discovery"],sort_keys=True))
     if len(discovered)<max(10,len(D["c"])//2):fail("Community discovery appears truncated")
@@ -218,6 +224,17 @@ try:
     fee_unknown=[]
     source_lots=set()
     entries=[(h,st,None) for h in available]+[(h,cs,cid) for cid,h,cs in soon.values()]
+    if authority is not None:
+        # Public search controls membership. Secondary sources supply metadata only.
+        entries=[(h,ss,cid) for h,ss,cid in entries if lot(h) in authority]
+        found={lot(h) for h,_,_ in entries}
+        for k in sorted(set(authority)-found):
+            row=authority[k]
+            state=read(urljoin(BASE,row["url"]))
+            matches=[h for h in objects(state,"HomesiteType") if lot(h)==k and canon(h.get("url"))==canon(row["url"])]
+            if len(matches)!=1:fail("Cannot retrieve exact public homesite metadata: "+k)
+            entries.append((matches[0],state,cmid(row["url"])))
+        report["public_authority_metadata_coverage"]=len({lot(h) for h,_,_ in entries})
     for src,state,declared_cid in entries:
         k=lot(src); source_lots.add(k)
         col=canon(coll(state,src))
@@ -225,8 +242,9 @@ try:
         if cid not in communities:fail("Unknown community/collection for "+k+": "+col)
         if declared_cid and cid!=declared_cid:fail("Coming Soon community mismatch for "+k)
         url=listing_url(src,k)
-        is_soon=src.get("status")=="COMING_SOON"
-        status="S" if is_soon else ("M" if src["status"]=="MOVE_IN_READY" else "U")
+        authoritative_status=authority[k]["status"] if authority is not None else src.get("status")
+        is_soon=authoritative_status=="COMING_SOON"
+        status="S" if is_soon else ("M" if authoritative_status=="MOVE_IN_READY" else "U")
         home=newhomes.get(k)
         if home is None:
             home={"lot":k,"cm":cid,"g":0,"miss":0}
@@ -243,7 +261,7 @@ try:
             report["floorplan_source_audit"][plan_url]={"collection":col,"lot":k,"plan_keys":list(plan),"homesite_keys":list(src),"plan_fields":{key:str(value)[:1800] for key,value in plan.items() if re.search(r"floor|garage|car|layout|story|stories|url|id",key,re.I)},"homesite_fields":{key:str(value)[:1000] for key,value in src.items() if re.search(r"floor|garage|car|layout|story|stories",key,re.I)}}
         changes={"a":src.get("address") or home.get("a"),"s":status,"bd":safe_num(src.get("beds"),home.get("bd")),"ba":safe_num(src.get("baths"),0)+.5*safe_num(src.get("halfBaths"),0),"sq":safe_num(src.get("sqft"),home.get("sq")),"pl":src.get("planName") or plan.get("name") or home.get("pl"),"miss":0}
         if not is_soon:
-            price=safe_num(src.get("price"))
+            price=authority[k]["price"] if authority is not None else safe_num(src.get("price"))
             if price is None or not 100000<=price<=2000000:fail("Invalid price "+k)
             changes["p"]=price
             changes["w"]=safe_num(src.get("wasPrice"),price) or price
@@ -284,6 +302,31 @@ try:
             except Exception as exc:
                 photo_failed+=1
                 report["warnings"].append("Photo download failed for "+k+": "+str(exc)[:100])
+    # Diagnostic only until the public regional result set and count have
+    # been independently validated. Apollo cache presence alone does not prove
+    # search membership or completeness (it may contain featured or cached homes).
+    regional_rows=[]
+    for h in objects(directory,"HomesiteType"):
+        key=lot(h)
+        url=canon(h.get("url"))
+        if key and url.startswith(canon(BASE)+"/") and url.rsplit("/",1)[-1]==key:
+            regional_rows.append({"lot":key,"status":h.get("status"),"url":url})
+    regional_active={row["lot"] for row in regional_rows
+                     if row["status"] in ("MOVE_IN_READY","UNDER_CONSTRUCTION","COMING_SOON")}
+    root=directory.get("ROOT_QUERY",{})
+    report["regional_inventory_audit"]={
+        "url":BASE.rstrip("/"),
+        "regional_homesite_object_count":len(objects(directory,"HomesiteType")),
+        "regional_rows":sorted(regional_rows,key=lambda row:row["lot"]),
+        "regional_active_lots":sorted(regional_active),
+        "fresh_import_lots":sorted(source_lots),
+        "regional_only":sorted(regional_active-source_lots),
+        "import_only":sorted(source_lots-regional_active),
+        "baseline_only":sorted(set(oldhomes)-regional_active),
+        "root_query_fields":sorted(root) if isinstance(root,dict) else [],
+        "authority_verified":False,
+    }
+    print("REGIONAL INVENTORY AUDIT "+json.dumps(report["regional_inventory_audit"],sort_keys=True))
     missing_existing=sorted(set(oldhomes)-source_lots)
     report["warnings"].append(str(len(missing_existing))+" existing homes absent from source; all retained pending separate verification") if missing_existing else None
     if photo_failed>max(3,int(len(available)*.10)):fail("Too many failed photo downloads")

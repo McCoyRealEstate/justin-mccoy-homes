@@ -1,0 +1,121 @@
+name: Orlando public inventory discovery
+on:
+  push:
+    branches: [release/orlando-inventory-authority-20261204]
+    paths: ['.github/workflows/orlando-public-inventory-discovery.yml', 'audit_orlando_public_pagination.py', 'orlando_inventory_authority.py', 'tests/test_orlando_inventory_authority.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: python -m pip install playwright && python -m playwright install --with-deps chromium
+      - name: Inspect hydrated unfiltered public search and result response schema
+        run: |
+          python - <<'PY'
+          import json, re
+          from urllib.parse import urlsplit
+          from playwright.sync_api import sync_playwright
+          url="https://www.lennar.com/new-homes/florida/orlando"
+          responses=[]
+          def shape(obj,depth=0):
+              if depth>=4:return type(obj).__name__
+              if isinstance(obj,dict):return {k:shape(v,depth+1) for k,v in list(obj.items())[:35]}
+              if isinstance(obj,list):return {"length":len(obj),"sample":shape(obj[0],depth+1) if obj else None}
+              return type(obj).__name__
+          def inspect(obj,path="",depth=0):
+              if depth>12:return []
+              rows=[]
+              if isinstance(obj,dict):
+                  keys={k.lower():k for k in obj}
+                  lot=next((obj[keys[k]] for k in ("lotid","homesiteid","lot","homesitenumber") if k in keys and isinstance(obj[keys[k]],(str,int))),None)
+                  if lot is not None:
+                      fields={k:v for k,v in obj.items() if isinstance(v,(str,int,float,type(None))) and re.search(r"lot|homesite|price|status|url|address|availability",k,re.I)}
+                      rows.append({"path":path,"fields":fields})
+                  for k,v in obj.items():
+                      if isinstance(v,(dict,list)):rows.extend(inspect(v,path+"."+k,depth+1))
+                      elif re.search(r"^(total|totalcount|totalhits|totalresults|numberofhomes|count|hasnextpage|pagecount)$",k,re.I):
+                          rows.append({"path":path+"."+k,"value":v})
+              elif isinstance(obj,list):
+                  for i,v in enumerate(obj):rows.extend(inspect(v,path+"["+str(i)+"]",depth+1))
+              return rows
+          def on_response(response):
+              try:
+                  if response.request.resource_type not in ("xhr","fetch"):return
+                  u=urlsplit(response.url)
+                  if not (u.hostname and (u.hostname=="lennar.com" or u.hostname.endswith(".lennar.com") or "algolia" in u.hostname)):return
+                  if "json" not in response.headers.get("content-type",""):return
+                  data=response.json()
+                  rows=inspect(data)
+                  if not rows:return
+                  responses.append({"host":u.hostname,"path":u.path,"status":response.status,"shape":shape(data),"rows":rows})
+              except Exception:pass
+          with sync_playwright() as pw:
+              browser=pw.chromium.launch(headless=True)
+              page=browser.new_page(viewport={"width":1440,"height":1000})
+              page.on("response",on_response)
+              result=page.goto(url,wait_until="domcontentloaded",timeout=60000)
+              if result is None or result.status!=200 or urlsplit(page.url).path.rstrip("/")!=urlsplit(url).path:raise RuntimeError("Regional route unavailable")
+              try:page.wait_for_function("() => /\\b\\d+\\s+available homes\\b/i.test(document.body.innerText)",timeout=40000)
+              except Exception:pass
+              page.wait_for_timeout(3500)
+              for sel in ("#onetrust-reject-all-handler","#onetrust-close-btn-container button"):
+                  if page.locator(sel).first.is_visible():
+                      page.locator(sel).first.click(timeout=4000)
+                      break
+              def snapshot():
+                  return page.evaluate("""() => ({counts:document.body.innerText.match(/\\b\\d+\\s+available homes\\b/gi)||[], topText:document.body.innerText.slice(0,11000), links:Array.from(document.querySelectorAll('a[href]')).filter(a=>a.getClientRects().length && /\\/orlando\\/[^/]+\\/[^/]+\\/[^/]+\\/[^/]+\\/[a-z0-9]{8,}(?:[/?#]|$)/i.test(a.href)).map(a=>({href:a.href,text:a.innerText, parent:a.parentElement.innerText.slice(0,500)})),controls:Array.from(document.querySelectorAll('button,a,[role=button]')).filter(a=>a.getClientRects().length && /more|next|page|load|show all/i.test((a.innerText||'')+' '+(a.getAttribute('aria-label')||''))).map(a=>({text:a.innerText,label:a.getAttribute('aria-label'),className:String(a.className)})).slice(0,50)})""")
+              snapshots=[snapshot()]
+              for _ in range(5):
+                  page.mouse.wheel(0,1300)
+                  page.wait_for_timeout(600)
+              snapshots.append(snapshot())
+              browser.close()
+          audit={"snapshots":snapshots,"responses":responses}
+          with open("orlando-discovery.json","w") as f:json.dump(audit,f,indent=2)
+          print(json.dumps({"snapshots":snapshots,"responses":[{**x,"rows":x["rows"][:8],"row_count":len(x["rows"])} for x in responses]},indent=2))
+          if not any(s["counts"] for s in snapshots):raise RuntimeError("No hydrated regional result count")
+          PY
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: orlando-public-discovery
+          path: orlando-discovery.json
+      - name: Test exact regional authority gate
+        run: python -m unittest discover -s tests -p test_orlando_inventory_authority.py -v
+      - name: Enumerate public search pages and reconcile market scope
+        run: python audit_orlando_public_pagination.py
+      - name: Compare source with current homepage metadata without publishing
+        run: |
+          python - <<'PY'
+          import json,re
+          from pathlib import Path
+          from orlando_inventory_authority import authority_rows,reconcile,assert_parity
+          s=json.loads(Path("orlando-authority-snapshot.json").read_text())
+          html=Path("index.html").read_text()
+          m=re.search(r"(?m)^const\s+D\s*=\s*",html)
+          if not m:raise RuntimeError("Homepage data not found")
+          d,_=json.JSONDecoder().raw_decode(html[m.end():])
+          src=authority_rows(s)
+          old={str(h["lot"]).lower():h for h in d["h"]}
+          report={"baseline":len(old),"source":len(src),"extra":sorted(set(old)-set(src)),
+                  "missing":sorted(set(src)-set(old)),
+                  "price_differences":[{"lot":lot,"old":old[lot]["p"],"public":row["price"]} for lot,row in src.items() if lot in old and old[lot]["p"]!=row["price"]]}
+          print("HOMEPAGE RECONCILIATION "+json.dumps(report,sort_keys=True))
+          result=reconcile(d,s)
+          assert_parity(result,s)
+          print("EXACT RECONCILED HOMEPAGE COUNT "+str(len(result["h"])))
+          PY
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: orlando-public-pagination
+          path: |
+            orlando-pagination.json
+            orlando-authority-snapshot.json
