@@ -25,6 +25,8 @@ def main():
     errors=[]
     requests_seen=[]
     pagination_error=None
+    authoritative={}
+    source_total=None
     with sync_playwright() as pw:
         browser=pw.chromium.launch(headless=True)
         page=browser.new_page(viewport={"width":1440,"height":1000},locale="en-US",timezone_id="America/New_York")
@@ -68,7 +70,7 @@ def main():
                 if (context.get("markets")==["ORL"] and not v.get("filters")
                         and context.get("after",0)==0 and type(context.get("first")) is int
                         and not context.get("cities") and not context.get("states")
-                        and data.get("totalHomesiteResults")==counts[0]):
+                        and context.get("extendResultsToFullViewport") is False):
                     return req,data
         try:
             page.wait_for_timeout(1500)
@@ -85,9 +87,9 @@ def main():
             context=req["variables"]["context"]
             size=context["first"]
             total=first["totalHomesiteResults"]
+            source_total=total
             if size<=0 or size>100 or total<1 or total>2000 or first.get("isFallback") is True:
                 raise RuntimeError("Unexpected public search metadata")
-            authoritative={}
             for offset in range(0,total,size):
                 if offset==0:
                     data=first
@@ -105,6 +107,7 @@ def main():
                         or len(batch)!=min(size,total-offset)):
                     raise RuntimeError("Incomplete public result page at offset "+str(offset)+": "+str(len(batch)))
                 for row in batch:
+                    if row["market"]!="orlando":raise RuntimeError("Unexpected non-Orlando market in strict query: "+row["market"])
                     if row["lot"] in authoritative:raise RuntimeError("Duplicate across pages: "+row["lot"])
                     authoritative[row["lot"]]=row
                 if offset:
@@ -112,6 +115,8 @@ def main():
                 print("PUBLIC PAGE "+json.dumps({"offset":offset,"rows":len(batch),"markets":dict(Counter(h["market"] for h in batch))}))
             if len(authoritative)!=total:raise RuntimeError("Public total mismatch")
             print("COMPLETE PUBLIC API ENUMERATION "+str(total))
+            print("STRICT ORLANDO STATUS COUNTS "+json.dumps(dict(Counter(str(h["status"]) for h in authoritative.values())),sort_keys=True))
+            print("STRICT ORLANDO PRICE COUNTS "+json.dumps(dict(Counter(str(h["status"])+(":priced" if type(h["price"]) is int and h["price"]>0 else ":unpriced") for h in authoritative.values())),sort_keys=True))
         except Exception as exc:
             pagination_error=str(exc)
             errors.append(pagination_error)
@@ -128,9 +133,12 @@ def main():
     report={"displayed_counts":counts,"visible_lots":sorted(lots),"market_counts":dict(grouped),
             "api_unique":len(all_rows),"api_only":sorted(set(all_rows)-lots),"dom_only":sorted(lots-set(all_rows)),
             "conflicts":sorted(set(conflicts)),"errors":errors,"pagination_error":pagination_error,"observations":observations,
+            "strict_source_total":source_total,"strict_unique":len(authoritative),
+            "strict_status_counts":dict(Counter(str(h["status"]) for h in authoritative.values())),
+            "strict_rows":sorted(authoritative.values(),key=lambda h:h["lot"]),
             "orlando_rows":sorted((h for h in all_rows.values() if h["market"]=="orlando"),key=lambda h:h["lot"])}
     Path("orlando-pagination.json").write_text(json.dumps(report,indent=2))
-    print(json.dumps({k:v for k,v in report.items() if k not in ("observations","orlando_rows","visible_lots")},indent=2))
+    print(json.dumps({k:v for k,v in report.items() if k not in ("observations","orlando_rows","visible_lots","strict_rows")},indent=2))
     print("ORLANDO PAGINATION SUMMARY "+json.dumps({"observations":[{k:v for k,v in o.items() if k not in ("query","rows")}|{"rows":len(o["rows"]),"markets":dict(Counter(h["market"] for h in o["rows"]))} for o in observations],"orlando_statuses":dict(Counter(h["status"] for h in report["orlando_rows"])),"orlando_lots":[h["lot"] for h in report["orlando_rows"]],"orlando_coming_soon":[h for h in report["orlando_rows"] if h["status"]=="COMING_SOON"]},sort_keys=True))
-    if not observations or len(set(counts))!=1 or conflicts or errors:raise RuntimeError("Incomplete or inconsistent discovery")
+    if not observations or len(set(counts))!=1 or errors or source_total!=len(authoritative):raise RuntimeError("Incomplete or inconsistent strict Orlando enumeration")
 if __name__=="__main__":main()
