@@ -6,6 +6,7 @@ from xml.etree import ElementTree as ET
 from collections import Counter
 from bs4 import BeautifulSoup
 from audit_crawl_links import audit
+from city_directory import city_slug
 
 ORIGIN='https://jus3d.com'
 NS='http://www.sitemaps.org/schemas/sitemap/0.9'
@@ -203,10 +204,28 @@ def validate(root):
             assert len(context)==1,('Missing community buyer context',route)
             assert not context[0].select('h2'),('Unwanted community context heading',route)
             assert len(context[0].select('p.sub'))>=2,route
-            assert len(context[0].select('nav a'))==2,route
-            assert context[0].select_one('a[href="/about/"]'),route
-            city_links=[a.get('href') for a in context[0].select('a[href^="/areas/"]')]
-            assert len(city_links)==1 and city_links[0] in routes,(route,city_links)
+            assert not context[0].select('nav a'),route
+            actions=doc.select('#community-guide-actions')
+            assert len(actions)==1,route
+            links=actions[0].select('nav a')
+            assert len(links)==2 and links[1].get('href')=='/about/',route
+            assert links[1].get_text(strip=True)=='Meet your New Home Consultant',route
+            href=links[0].get('href')
+            label=links[0].get_text(strip=True)
+            assert href in routes and href.startswith('/areas/'),(route,href)
+            if href=='/areas/':
+                assert label=='Browse by City',route
+            else:
+                assert label.startswith('Browse all Homes in '),route
+                assert city_slug(label.removeprefix('Browse all Homes in '))==Path(href).stem,route
+            previous=actions[0].find_previous_sibling()
+            peers=doc.select_one('#other-communities')
+            if peers:
+                assert previous==peers,('Actions must follow related communities',route)
+            elif doc.h1 and 'still interested in ' in doc.h1.get_text().lower():
+                assert actions[0].find_previous('h2',string='Explore Nearby Communities'),route
+            else:
+                assert previous and 'inventory-first' in previous.get('class',[]),route
             if doc.h1 and 'still interested in ' in doc.h1.get_text().lower():
                 assert not context[0].select('[data-seo-plan-examples]'),route
         if route.startswith('/areas/') and route.endswith('.html') and doc.select_one('#city-community-seo'):

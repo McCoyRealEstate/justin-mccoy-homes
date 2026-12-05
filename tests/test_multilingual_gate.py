@@ -108,16 +108,24 @@ def inspect_page(page, origin, path):
     baseline=page.evaluate(SNAPSHOT)
     context=page.locator('#community-buyer-context')
     initial_context=context.inner_text() if context.count() else None
+    actions=page.locator('#community-guide-actions')
     if initial_context is not None:
         expect(context.locator('h2')).to_have_count(0)
         assert context.locator('p.sub').count()>=2,path
-        assert context.locator('nav a').count()==2,path
+        assert context.locator('nav a').count()==0,path
+        expect(actions).to_have_count(1)
+        expect(actions.locator('nav a')).to_have_count(2)
+        city_button=actions.locator('nav a').first
+        initial_action=city_button.inner_text()
+        assert initial_action.startswith('Browse all Homes in ') or initial_action=='Browse by City',path
+        assert actions.locator('nav a').nth(1).get_attribute('href')=='/about/',path
+        assert actions.evaluate("el=>{const peers=document.querySelector('#other-communities');if(peers)return el.previousElementSibling===peers;const main=document.querySelector('main.inventory-first');if(main)return el.previousElementSibling===main;const results=document.querySelector('main .results');return !!results&&!!(results.compareDocumentPosition(el)&Node.DOCUMENT_POSITION_FOLLOWING)}"),path
         assert context.evaluate("el=>el.previousElementSibling?.classList.contains('hero')"),(path,'overview not immediately below hero')
     peers=page.locator('#other-communities')
     if peers.count():
         assert peers.count()==1,path
         assert peers.evaluate("el=>el.previousElementSibling?.matches('main.inventory-first') && !!el.previousElementSibling.querySelector('#available-homes .home-grid')"),(path,'same-city communities must immediately follow inventory')
-        assert peers.evaluate("el=>el.nextElementSibling?.matches('section.advisor, section.jm-advisor')"),(path,'same-city communities must precede advisor')
+        assert peers.evaluate("el=>el.nextElementSibling?.matches('#community-guide-actions') && el.nextElementSibling.nextElementSibling?.matches('section.advisor, section.jm-advisor')"),(path,'same-city communities must precede advisor')
         assert peers.evaluate("el=>[...document.querySelectorAll('nav[aria-label=\"New homes by city\"]')].every(n=>!!(el.compareDocumentPosition(n)&Node.DOCUMENT_POSITION_FOLLOWING))"),(path,'same-city communities must precede city links')
     plans=context.locator('[data-seo-plan-examples]')
     initial_plans=plans.inner_text() if plans.count() else None
@@ -129,7 +137,13 @@ def inspect_page(page, origin, path):
         if initial_context is not None:
             expect(context.locator('h2')).to_have_count(0)
             assert context.locator('p.sub').count()>=2,path
-            for action in context.locator('nav a').all():
+            if initial_action.startswith('Browse all Homes in '):
+                city=initial_action.removeprefix('Browse all Homes in ')
+                expected=['','Explore todos os imóveis em '+city,'Explore todas las viviendas en '+city,'浏览 '+city+' 的全部房源'][i]
+                expect(city_button).to_have_text(expected)
+            else:
+                expect(city_button).not_to_have_text(initial_action)
+            for action in actions.locator('nav a').all():
                 assert action.bounding_box()['height']>=44,(path,'overview touch target')
                 assert action.evaluate("el=>getComputedStyle(el).borderTopStyle")=='solid',(path,'overview button border')
             assert context.inner_text()!=initial_context,(path,LANGS[i],'buyer context not translated')

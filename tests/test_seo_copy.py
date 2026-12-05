@@ -1,5 +1,5 @@
 import unittest
-from seo_copy import CITY_DESCRIPTIONS, COMMUNITY_DESCRIPTIONS, city_description, community_description, community_buyer_context
+from seo_copy import CITY_DESCRIPTIONS, COMMUNITY_DESCRIPTIONS, city_description, community_description, community_buyer_context, community_guide_actions
 
 class CopyTest(unittest.TestCase):
     def test_reviewed_copy(self):
@@ -21,10 +21,13 @@ class CopyTest(unittest.TestCase):
         active=community_buyer_context('Fixture & Co','Saint Cloud','st-cloud',homes)
         self.assertNotIn('<h2>',active)
         self.assertIn('Review floor plans, construction status and estimated ownership costs before choosing a home to tour.',active)
-        self.assertIn('Meet your New Home Consultant',active)
-        self.assertIn('Browse new homes in St. Cloud',active)
+        self.assertNotIn('<nav',active)
+        actions=community_guide_actions('Saint Cloud','st-cloud')
+        self.assertIn('Meet your New Home Consultant',actions)
+        self.assertIn('Browse all Homes in St. Cloud',actions)
+        self.assertIn('/areas/st-cloud.html',actions)
+        self.assertIn('Browse all Homes in Haines City',community_guide_actions('Haines City','haines-city'))
         self.assertIn('Fixture &amp; Co in St. Cloud, Florida.',active)
-        self.assertIn('/areas/st-cloud.html',active)
         self.assertIn('A &amp; B, McCartney',active)
         self.assertNotIn('Sold Plan',active)
         self.assertNotIn('Unknown',active)
@@ -32,8 +35,11 @@ class CopyTest(unittest.TestCase):
         self.assertIn('Looking for alternatives',retired)
         self.assertNotIn('<h2>',retired)
         self.assertIn('Compare nearby communities and ask about future availability.',retired)
-        self.assertIn('Meet your New Home Consultant',retired)
+        self.assertNotIn('<nav',retired)
         self.assertNotIn('McCartney',retired)
-        self.assertIn('href="/areas/"',retired)
+        fallback=community_guide_actions('Saint Cloud',None)
+        self.assertIn('href="/areas/"',fallback)
+        self.assertIn('Browse by City',fallback)
+        self.assertIn('Meet your New Home Consultant',fallback)
 
 if __name__=='__main__': unittest.main()
