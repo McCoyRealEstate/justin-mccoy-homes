@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - 'generate_city_experience.py'
+      - 'seo_copy.py'
+      - 'tests/directory-hub-regression.mjs'
       - 'generate_community_pages.py'
       - 'city_directory.py'
       - '.github/workflows/city-page-browser-regression.yml'
@@ -14,6 +16,8 @@ on:
       - '.github/workflows/city-page-browser-regression.yml'
       - 'homepage-v2-preview.html'
       - 'generate_city_experience.py'
+      - 'seo_copy.py'
+      - 'tests/directory-hub-regression.mjs'
       - 'city_directory.py'
       - 'generate_community_pages.py'
       - 'prepare_city_inventory.py'
