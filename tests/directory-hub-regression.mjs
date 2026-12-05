@@ -52,12 +52,16 @@ for (const [engine,options] of [[chromium,{viewport:{width:1440,height:900}}],[w
  const activeContext=page.locator('#community-buyer-context');
  assert.equal(await activeContext.locator('h2').count(),0);
  assert.match(await activeContext.locator('p.sub').first().innerText(),/Explore new construction homes at Meadow Pointe/);
- assert.equal(await activeContext.locator('nav a').count(),2);
+ assert.equal(await activeContext.locator('nav a').count(),0);
+ const activeActions=page.locator('#community-guide-actions');
+ assert.equal(await activeActions.count(),1);
+ assert.deepEqual(await activeActions.locator('nav a').allTextContents(),['Browse all Homes in Groveland','Meet your New Home Consultant']);
+ assert.equal(await activeActions.locator('nav a').first().getAttribute('href'),'/areas/groveland.html');
  const peers=page.locator('#other-communities');
  assert.equal(await peers.count(),1);
  assert.equal(await peers.locator('h2').innerText(),'Other Communities in Groveland');
  assert.ok(await peers.evaluate(e=>e.previousElementSibling?.matches('main.inventory-first') && !!e.previousElementSibling.querySelector('#available-homes .home-grid')));
- assert.ok(await peers.evaluate(e=>e.nextElementSibling?.matches('section.advisor,section.jm-advisor')));
+ assert.ok(await peers.evaluate(e=>e.nextElementSibling?.matches('#community-guide-actions')&&e.nextElementSibling.nextElementSibling?.matches('section.advisor,section.jm-advisor')));
  assert.ok(await peers.locator('a[href="/communities/hidden-ridge.html"]').count());
  assert.equal(await peers.locator('a[href="/communities/meadow-pointe.html"]').count(),0);
  await page.goto('http://localhost:8765/communities/sold-out-fixture.html');
@@ -67,10 +71,14 @@ for (const [engine,options] of [[chromium,{viewport:{width:1440,height:900}}],[w
  assert.equal(await overview.locator('h2').count(),0);
  assert.match(await overview.locator('p.sub').first().innerText(),/Looking for alternatives/);
  assert.equal(await overview.locator('p.sub').count(),2);
- assert.equal(await overview.locator('nav a').count(),2);
+ assert.equal(await overview.locator('nav a').count(),0);
  assert.ok(await overview.evaluate(e=>e.previousElementSibling?.classList.contains('hero')));
  assert.ok(await overview.evaluate(e=>e.nextElementSibling?.matches('main')));
- for(const link of await overview.locator('nav a').all()){
+ const retiredActions=page.locator('#community-guide-actions');
+ assert.equal(await retiredActions.count(),1);
+ assert.equal(await retiredActions.locator('nav a').count(),2);
+ assert.ok(await retiredActions.evaluate(e=>{const results=document.querySelector('main .results');return !!results&&!!(results.compareDocumentPosition(e)&Node.DOCUMENT_POSITION_FOLLOWING)}));
+ for(const link of await retiredActions.locator('nav a').all()){
   assert.ok((await link.boundingBox()).height>=44);
   assert.equal(await link.evaluate(e=>getComputedStyle(e).borderTopStyle),'solid');
  }
