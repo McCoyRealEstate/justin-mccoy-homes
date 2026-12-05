@@ -49,6 +49,10 @@ for (const [engine,options] of [[chromium,{viewport:{width:1440,height:900}}],[w
   await page.waitForFunction(h=>document.querySelector('.about-bio h2')?.textContent.trim()===h,heading);
  }
  await page.goto('http://localhost:8765/communities/meadow-pointe.html');
+ const activeContext=page.locator('#community-buyer-context');
+ assert.equal(await activeContext.locator('h2').count(),0);
+ assert.match(await activeContext.locator('p.sub').first().innerText(),/Explore new construction homes at Meadow Pointe/);
+ assert.equal(await activeContext.locator('nav a').count(),2);
  const peers=page.locator('#other-communities');
  assert.equal(await peers.count(),1);
  assert.equal(await peers.locator('h2').innerText(),'Other Communities in Groveland');
@@ -60,16 +64,21 @@ for (const [engine,options] of [[chromium,{viewport:{width:1440,height:900}}],[w
  assert.match(await page.locator('h1').innerText(),/Still interested/i);
  const overview=page.locator('#community-buyer-context');
  assert.equal(await overview.count(),1);
- assert.equal(await overview.locator('h2').innerText(),'Community Overview');
+ assert.equal(await overview.locator('h2').count(),0);
+ assert.match(await overview.locator('p.sub').first().innerText(),/Looking for alternatives/);
+ assert.equal(await overview.locator('p.sub').count(),2);
+ assert.equal(await overview.locator('nav a').count(),2);
  assert.ok(await overview.evaluate(e=>e.previousElementSibling?.classList.contains('hero')));
  assert.ok(await overview.evaluate(e=>e.nextElementSibling?.matches('main')));
  for(const link of await overview.locator('nav a').all()){
   assert.ok((await link.boundingBox()).height>=44);
   assert.equal(await link.evaluate(e=>getComputedStyle(e).borderTopStyle),'solid');
  }
- for(const [locale,heading] of [['pt-BR','Visão geral da comunidade'],['es','Información general de la comunidad'],['zh-CN','社区概况'],['en','Community Overview']]){
+ for(const [locale,prefix] of [['pt-BR','Busca alternativas a '],['es','¿Busca alternativas a '],['zh-CN','正在寻找佛罗里达州 '],['en','Looking for alternatives to ']]){
   await page.locator('#jm-language').selectOption(locale);
-  await page.waitForFunction(h=>document.querySelector('#community-buyer-context h2')?.textContent.trim()===h,heading);
+  await page.waitForFunction(p=>document.querySelector('#community-buyer-context p.sub')?.textContent.trim().startsWith(p),prefix);
+  assert.equal(await overview.locator('h2').count(),0);
+  assert.equal(await overview.locator('nav a').count(),2);
  }
 
  assert.equal(await page.getByText('Last updated',{exact:false}).count(),0);
