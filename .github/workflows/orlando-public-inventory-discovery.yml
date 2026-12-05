@@ -91,8 +91,31 @@ jobs:
         run: python -m unittest discover -s tests -p test_orlando_inventory_authority.py -v
       - name: Enumerate public search pages and reconcile market scope
         run: python audit_orlando_public_pagination.py
+      - name: Compare source with current homepage metadata without publishing
+        run: |
+          python - <<'PY'
+          import json,re
+          from pathlib import Path
+          from orlando_inventory_authority import authority_rows,reconcile,assert_parity
+          s=json.loads(Path("orlando-authority-snapshot.json").read_text())
+          html=Path("index.html").read_text()
+          m=re.search(r"(?m)^const\s+D\s*=\s*",html)
+          if not m:raise RuntimeError("Homepage data not found")
+          d,_=json.JSONDecoder().raw_decode(html[m.end():])
+          src=authority_rows(s)
+          old={str(h["lot"]).lower():h for h in d["h"]}
+          report={"baseline":len(old),"source":len(src),"extra":sorted(set(old)-set(src)),
+                  "missing":sorted(set(src)-set(old)),
+                  "price_differences":[{"lot":lot,"old":old[lot]["p"],"public":row["price"]} for lot,row in src.items() if lot in old and old[lot]["p"]!=row["price"]]}
+          print("HOMEPAGE RECONCILIATION "+json.dumps(report,sort_keys=True))
+          result=reconcile(d,s)
+          assert_parity(result,s)
+          print("EXACT RECONCILED HOMEPAGE COUNT "+str(len(result["h"])))
+          PY
       - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: orlando-public-pagination
-          path: orlando-pagination.json
+          path: |
+            orlando-pagination.json
+            orlando-authority-snapshot.json
