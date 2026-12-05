@@ -92,6 +92,22 @@ try:
                 and cid == 'sanctuary-at-wellness-ridge2'):
             ok=True
             item['classification']='operator_confirmed_future_release_20261203'
+        # Dec 4 Salesforce review: nine of the eleven previously held lots
+        # are sold. Apply only to an already-held listing which is still
+        # missing from the fresh import and direct page data. A fresh
+        # positive listing bypasses this entire absent-lot loop.
+        reviewed_sales = {'11171720132','11171720255','11183720079',
+                          '11196730463','26346720238','2636072m141',
+                          '26368720041','2636872s059','26375720482'}
+        previous = json.loads((ROOT/'data/inventory-freshness.json').read_text())
+        prior_held = {str(x['lot']).lower() for x in previous.get('held_removals', [])
+                      if x.get('classification') == 'lot_not_in_page_data'}
+        if (lot in reviewed_sales and lot in prior_held
+                and classification == 'lot_not_in_page_data'
+                and item.get('http_status') == 200
+                and item.get('matching_homesite_objects') == 0):
+            ok=True
+            item['classification']='operator_confirmed_sale_20261204'
         if ok and lot in newhomes:confirmed.append(lot)
         else:hold.append({'lot':lot,'classification':classification})
     # Keep unresolved listings exactly as previously verified; never delete on fetch failure.
