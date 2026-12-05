@@ -1,0 +1,29 @@
+name: In-place property dialog regression
+on:
+  pull_request:
+  push:
+    branches: [main]
+    paths:
+      - 'assets/in-place-property-dialog.js'
+      - 'assets/property-details.css'
+      - 'home-finder.js'
+      - 'home-finder-body.html'
+      - 'compare/index.html'
+      - 'collections/index.html'
+      - 'generate_city_experience.py'
+      - 'tests/in-place-property-dialog-browser.cjs'
+      - '.github/workflows/in-place-property-dialog-regression.yml'
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check assets/in-place-property-dialog.js
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium webkit
+      - run: node tests/in-place-property-dialog-browser.cjs
