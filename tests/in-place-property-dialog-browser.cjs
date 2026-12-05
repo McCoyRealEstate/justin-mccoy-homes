@@ -4,13 +4,15 @@ const raw=Array.from({length:12},(_,i)=>({lot:'fixture'+(i+1),cm:'fixture',pl:'P
 const feed={D:{h:raw,c:[{id:'fixture',n:'Fixture Community',city:'Clermont'}]},HIMG:{},PH:[],PLANPH:{},IMG:{}};
 const finder=raw.map(h=>({lot:h.lot,plan:h.pl,community:'Fixture Community',community_id:h.cm,city:'Clermont',address:h.a,price:h.p,beds:h.bd,baths:h.ba,sqft:h.sq,availability:'Move-in ready'}));
 const fresh={verified_at:new Date().toISOString(),verification_status:'complete',held_removals:[]};
+const headingReference=read('homepage-v2-preview.html').split('<body>',1)[0].replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'')+'<body><section class="section" id="homes"><div class="section-head"><h2>Available Homes</h2></div></section><section class="section" id="communities"><div class="section-head"><h2>Communities</h2></div></section></body></html>';
 const finderPage='<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/assets/property-details.css"><script defer src="/assets/ownership-details.js"></script><script defer src="/assets/in-place-property-dialog.js"></script></head><body>'+read('home-finder-body.html')+'<script defer src="/home-finder-engine.js"></script><script defer src="/home-finder.js"></script></body></html>';
 (async()=>{for(const [engine,options] of [[chromium,{viewport:{width:1280,height:800}}],[webkit,devices['iPhone 13']]]){
  const browser=await engine.launch();try{
  const page=await browser.newPage(options);const errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.addInitScript(()=>localStorage.setItem('jm-favorites-v1',JSON.stringify(['fixture1','fixture2','fixture3','fixture4','fixture5','fixture6'])));
+ await page.addInitScript(()=>localStorage.setItem('jm-favorites-v1',JSON.stringify(['fixture1','fixture2','fixture3','fixture4','fixture5','fixture6','removedfixture'])));
  await page.route('https://dialog.test/**',async route=>{
  const path=new URL(route.request().url()).pathname;
+ if(path==='/heading-reference/')return route.fulfill({contentType:'text/html',body:headingReference});
  if(path==='/')return route.fulfill({status:500,body:'Unexpected homepage navigation'});
  if(path==='/home-finder/')return route.fulfill({contentType:'text/html',body:finderPage});
  if(path==='/compare/'||path==='/collections/')return route.fulfill({contentType:'text/html',body:read(path.slice(1)+'index.html')});
@@ -21,6 +23,10 @@ const finderPage='<!doctype html><html><head><meta name="viewport" content="widt
  if((path.startsWith('/assets/')||path.startsWith('/home-finder'))&&fs.existsSync('.'+path)&&fs.statSync('.'+path).isFile())return route.fulfill({contentType:path.endsWith('.css')?'text/css':'application/javascript',body:read('.'+path)});
  return route.fulfill({status:200,body:''});
  });
+ const typography=e=>{const s=getComputedStyle(e);return [s.fontFamily,s.fontSize,s.fontWeight,s.lineHeight,s.letterSpacing]};
+ await page.goto('https://dialog.test/heading-reference/');
+ const headingStyle=await page.locator('#homes h2').evaluate(typography);
+ assert.deepEqual(await page.locator('#communities h2').evaluate(typography),headingStyle);
  for(const path of ['/home-finder/','/compare/?home=fixture1&home=fixture2&home=fixture3','/collections/']){
  await page.goto('https://dialog.test'+path);
  if(path.startsWith('/home-finder')){await page.locator('#finder-form button[type=submit]:enabled').waitFor();await page.locator('#finder-query').fill('4 bedrooms');await page.locator('#finder-form button[type=submit]').click();await page.locator('#hf-more').click()}
@@ -44,7 +50,16 @@ const finderPage='<!doctype html><html><head><meta name="viewport" content="widt
  assert.equal(await link.evaluate(e=>document.activeElement===e),true);
  if(path.startsWith('/home-finder'))assert.equal(await page.locator('.hf-card').count(),12);
  if(path.startsWith('/compare'))assert.equal(await page.locator('#finance-fields label').filter({hasText:'Interest Rate'}).locator('input').inputValue(),'4.99');
- if(path.startsWith('/collections'))assert.equal(await page.locator('.favorite-list-card').count(),6);
+ if(path.startsWith('/collections')){
+ assert.equal(await page.locator('.favorite-list-card').count(),6);
+ assert.deepEqual(await page.locator('#favorites-title').evaluate(typography),headingStyle);
+ assert.equal(await page.locator('#status span').first().innerText(),'7 saved homes');
+ assert.equal(await page.locator('.favorites-availability').innerText(),'1 saved home is no longer in current inventory. Contact Justin for alternatives.');
+ const heading=await page.locator('#favorites-title').boundingBox(),status=await page.locator('#status').boundingBox();
+ assert.ok(status.y>=heading.y+heading.height&&Math.abs(status.x-heading.x)<=2,JSON.stringify({heading,status}));
+ assert.ok(await page.locator('#favorites-title').evaluate(e=>{const s=getComputedStyle(e);return e.getBoundingClientRect().height<=parseFloat(s.lineHeight)+2}));
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
+ }
  await link.click();await page.locator('#detail[open]').waitFor();await page.keyboard.press('Escape');await page.locator('#detail').waitFor({state:'detached'});
  console.log(engine.name(),path,'in-place details, unchanged URL, scroll, focus and selections passed');
  }
