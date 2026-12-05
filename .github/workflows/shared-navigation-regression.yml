@@ -1,5 +1,8 @@
 name: Shared navigation regression
 on:
+  pull_request:
+    paths:
+      - '.github/workflows/shared-navigation-regression.yml'
   schedule:
     - cron: '5 8 * * *'
   workflow_dispatch:
@@ -49,7 +52,17 @@ jobs:
                   await page.locator('#jm-language').waitFor();
                   assert.equal(await page.locator('#jm-language').count(),1,path+' duplicate language control');
                   const languageStyle=await page.locator('#jm-language').evaluate(e=>{const c=getComputedStyle(e);return [c.backgroundColor,c.color,c.borderTopColor,c.borderRadius,c.height,c.width]});
-                  assert.deepEqual(languageStyle,['rgb(16, 45, 73)','rgb(255, 255, 255)','rgb(216, 179, 114)','3px','30px','104px'],path+' inconsistent language styling');
+                  const expectedLanguageWidth=await page.evaluate(()=>matchMedia('(max-width:360px)').matches?'76px':matchMedia('(max-width:700px)').matches?'90px':'104px');
+                  assert.deepEqual(languageStyle,['rgb(16, 45, 73)','rgb(255, 255, 255)','rgb(216, 179, 114)','3px','30px',expectedLanguageWidth],path+' inconsistent language styling');
+                  const directCall=page.locator('header #jm-header-call');
+                  assert.equal(await directCall.count(),1,path+' missing or duplicate direct-call button');
+                  assert.equal(await directCall.getAttribute('href'),'tel:+16893216555',path+' wrong direct-call number');
+                  const controlLayout=await page.evaluate(()=>{
+                    const nodes=['.jm-brand','#jm-header-call','#jm-language','.jm-menu-toggle'].map(s=>document.querySelector('header '+s));
+                    const boxes=nodes.map(e=>e.getBoundingClientRect());
+                    return boxes.every(b=>b.width>0&&b.left>=-1&&b.right<=innerWidth+1)&&boxes.every((b,i)=>i===0||boxes[i-1].right<=b.left+1);
+                  });
+                  assert(controlLayout,path+' clipped or overlapping header controls');
                   const connect=page.locator('#connect-toggle'),optionsPanel=page.locator('#connect-options');
                   await connect.waitFor();
                   assert.equal(await connect.count(),1,path+' duplicate contact button');
