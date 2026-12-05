@@ -4,6 +4,7 @@ from collections import Counter
 from pathlib import Path
 from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright
+from orlando_inventory_authority import authority_rows
 
 URL="https://www.lennar.com/new-homes/florida/orlando"
 PREFIX="/new-homes/florida/"
@@ -189,4 +190,8 @@ def main():
     print(json.dumps({k:v for k,v in report.items() if k not in ("observations","orlando_rows","visible_lots","strict_rows","unclassified_entries")},indent=2))
     print("ORLANDO PAGINATION SUMMARY "+json.dumps({"observations":[{k:v for k,v in o.items() if k not in ("query","rows")}|{"rows":len(o["rows"]),"markets":dict(Counter(h["market"] for h in o["rows"]))} for o in observations],"orlando_statuses":dict(Counter(h["status"] for h in report["orlando_rows"])),"orlando_lots":[h["lot"] for h in report["orlando_rows"]],"orlando_coming_soon":[h for h in report["orlando_rows"] if h["status"]=="COMING_SOON"]},sort_keys=True))
     if not observations or len(set(counts))!=1 or errors or source_total!=raw_slots or unknown_entries or len(authoritative)+len(plan_ids)!=source_total:raise RuntimeError("Incomplete or unclassified strict Orlando enumeration; diagnostic only")
+    snapshot={"complete":True,"scope":"ORL","total":len(authoritative),"raw_total":source_total,
+              "floor_plan_count":len(plan_ids),"source_url":URL,"rows":report["strict_rows"]}
+    authority_rows(snapshot)
+    Path("orlando-authority-snapshot.json").write_text(json.dumps(snapshot,indent=2))
 if __name__=="__main__":main()
