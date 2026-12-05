@@ -1,0 +1,23 @@
+name: Compare detail return regression
+on:
+  pull_request:
+  push:
+    branches: [main]
+    paths:
+      - 'compare/index.html'
+      - 'homepage-v2-preview.html'
+      - 'tests/compare-return-browser.cjs'
+      - '.github/workflows/compare-return-regression.yml'
+permissions:
+  contents: read
+jobs:
+  compare-return:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium webkit
+      - run: node tests/compare-return-browser.cjs
