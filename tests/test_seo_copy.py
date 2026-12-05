@@ -1,7 +1,14 @@
 import unittest
-from seo_copy import CITY_DESCRIPTIONS, COMMUNITY_DESCRIPTIONS, city_description, community_description, community_buyer_context, community_guide_actions
+from seo_copy import CITY_DESCRIPTIONS, COMMUNITY_DESCRIPTIONS, city_description, community_description, community_buyer_context, community_guide_actions, city_search_title, community_search_title
 
 class CopyTest(unittest.TestCase):
+    def test_search_intent_titles(self):
+        self.assertEqual(city_search_title('Saint Cloud'),'New Construction Homes in St. Cloud, FL | Lennar')
+        self.assertEqual(city_search_title('Haines City'),'New Construction Homes in Haines City, FL | Lennar')
+        self.assertEqual(community_search_title('Waterlin','Saint Cloud'),'Waterlin | Lennar New Homes in St. Cloud, FL')
+        self.assertEqual(community_search_title('Lennar at Esplanade','Kissimmee'),'Lennar at Esplanade | New Homes in Kissimmee, FL')
+        self.assertEqual(community_search_title('Future Community','Future City'),'Future Community | Lennar New Homes in Future City, FL')
+
     def test_reviewed_copy(self):
         self.assertEqual(len(CITY_DESCRIPTIONS),13)
         self.assertEqual(len(COMMUNITY_DESCRIPTIONS),26)
