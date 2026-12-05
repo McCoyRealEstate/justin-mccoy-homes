@@ -86,7 +86,8 @@ for (const [engine,options] of [[chromium,{viewport:{width:1440,height:900}}],[w
   await page.locator('#jm-language').selectOption(locale);
   await page.waitForFunction(p=>document.querySelector('#community-buyer-context p.sub')?.textContent.trim().startsWith(p),prefix);
   assert.equal(await overview.locator('h2').count(),0);
-  assert.equal(await overview.locator('nav a').count(),2);
+  assert.equal(await overview.locator('nav a').count(),0);
+  assert.equal(await retiredActions.locator('nav a').count(),2);
  }
 
  assert.equal(await page.getByText('Last updated',{exact:false}).count(),0);
