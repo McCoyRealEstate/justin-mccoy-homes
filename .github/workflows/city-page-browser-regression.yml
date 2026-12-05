@@ -7,6 +7,8 @@ on:
       - 'seo_copy.py'
       - 'tests/directory-hub-regression.mjs'
       - 'generate_community_pages.py'
+      - 'assets/community-favorites.js'
+      - 'assets/listing-card.css'
       - 'city_directory.py'
       - '.github/workflows/city-page-browser-regression.yml'
   push:
@@ -20,6 +22,8 @@ on:
       - 'tests/directory-hub-regression.mjs'
       - 'city_directory.py'
       - 'generate_community_pages.py'
+      - 'assets/community-favorites.js'
+      - 'assets/listing-card.css'
       - 'prepare_city_inventory.py'
       - 'community_lifecycle.py'
       - 'tests/multilingual-browser-regression.mjs'
@@ -81,6 +85,7 @@ jobs:
             'homes':[{'community_id':h['cm'],'community':next(c['n'] for c in directory if c['id']==h['cm']),
                      'city':next(c['city'] for c in directory if c['id']==h['cm']),
                      'lot':h['lot'],'plan':h['pl'],'price':h['p'],'sqft':h['sq'],
+                     'photo':'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7' if h['lot']=='300000' else '',
                      'availability':'Coming soon' if h['s']=='C' else ('Under construction' if h['s']=='U' else 'Move-in ready')}
                      for h in homes], 'listings':[]}
           (root/'data'/'inventory.json').write_text(json.dumps(community_data))
