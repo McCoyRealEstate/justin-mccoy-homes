@@ -173,10 +173,14 @@ def check(browser,root,origin,production,viewport):
             match=re.search(r'<section[^>]*id="city-community-seo"[^>]*>.*?</section>',city_page.read_text(),re.S)
             if not match: continue
             section_html=match.group(0)
-            paragraph=re.search(r'<p class="sub">([^<]+)</p>',section_html)
+            paragraph=re.search(r'<p class="sub city-community-intro">([^<]+)</p>',section_html)
             assert paragraph,city_page
             copy=unescape(paragraph.group(1))
-            assert 70<=len(copy)<=350,(city_page,copy)
+            heading=re.search(r'<h2>Communities in ([^<]+)</h2>',section_html)
+            assert heading,city_page
+            city=unescape(heading.group(1))
+            assert copy==f'Discover new construction communities in {city}, Florida. View each community below to compare homes, estimated payments and locations that suit your budget and lifestyle.',city_page
+            assert len(re.findall(r'<p\b',section_html))==1,city_page
             assert all(x not in copy for x in ['Community guides include','Floor plans currently represented','Listed floor plans offer','Listed home sizes range']),city_page
             assert re.search(r'href="/communities/[^"]+\.html"',section_html),city_page
             descriptions.append(copy)
@@ -190,7 +194,7 @@ def check(browser,root,origin,production,viewport):
         assert section.locator('a[href^="/communities/"]').count()>0
         page.locator('#jm-language').select_option('es')
         expect(section.locator('h2')).to_have_text('Comunidades en St. Cloud')
-        expect(section.locator('p.sub').first).to_contain_text('Descubra comunidades de obra nueva')
+        expect(section.locator('p.sub').first).to_contain_text('Descubra comunidades de viviendas nuevas')
     ctx.close()
 
 def main():
