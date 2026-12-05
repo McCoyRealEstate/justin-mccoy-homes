@@ -42,6 +42,8 @@ PERSON={
     'description':'New Home Consultant with Lennar in the Orlando Division, helping buyers explore new construction homes across Central Florida.',
     'knowsAbout':['New construction homes','Lennar Orlando communities','New home floor plans'],
 }
+WEBSITE={'@type':'WebSite','@id':WEBSITE_ID,'name':'Justin McCoy | New Home Consultant','url':ORIGIN+'/', 'publisher':{'@id':PERSON_ID}}
+AUTHORITY_MARKER='JUS3D_PROFESSIONAL_ENTITY'
 PAGE_TYPES={'WebPage','CollectionPage','ProfilePage','AboutPage'}
 def schema_nodes(value):
     if isinstance(value,dict):
@@ -52,6 +54,8 @@ def schema_nodes(value):
         for item in value:
             yield from schema_nodes(item)
 def normalize_authority(head,route):
+    old=head.find('script',id=AUTHORITY_MARKER)
+    if old: old.decompose()
     # Keep existing city, community, breadcrumb and residence relationships.
     # Normalize fully described Person nodes; retain relationship-only nodes.
     for block in head.find_all('script',type='application/ld+json'):
@@ -64,8 +68,20 @@ def normalize_authority(head,route):
                 node['publisher']={'@id':PERSON_ID}
                 node['isPartOf']={'@id':WEBSITE_ID}
             if node.get('@id')==WEBSITE_ID and node.get('@type')=='WebSite':
-                node['publisher']={'@id':PERSON_ID}
+                node.update(WEBSITE)
         block.string=json.dumps(data,ensure_ascii=True,separators=(',',':')).replace('<',r'\u003c')
+    # Ensure references resolve on the same document, including directory and realtor pages.
+    # Retain the full inline Person on ProfilePage for profile consumers.
+    nodes=[n for block in head.find_all('script',type='application/ld+json') for n in schema_nodes(json.loads(block.string or block.get_text()))]
+    missing=[]
+    for entity in (PERSON,WEBSITE):
+        if not any(n.get('@id')==entity['@id'] and n.get('@type')==entity['@type'] and n.get('name') for n in nodes):
+            missing.append(entity)
+    if missing:
+        block=head.new_tag('script',type='application/ld+json',id=AUTHORITY_MARKER)
+        block.string=json.dumps({'@context':'https://schema.org','@graph':missing},ensure_ascii=True,separators=(',',':'))
+        head.append(block)
+
 def validate_authority(head,route):
     nodes=[n for b in head.find_all('script',type='application/ld+json') for n in schema_nodes(json.loads(b.string or b.get_text()))]
     page=[n for n in nodes if n.get('@id')==ORIGIN+route+'#webpage' and n.get('@type') in PAGE_TYPES]
@@ -73,8 +89,10 @@ def validate_authority(head,route):
     people=[n for n in nodes if n.get('@id')==PERSON_ID and n.get('@type')=='Person' and n.get('name')]
     for person in people:
         assert all(person.get(k)==v for k,v in PERSON.items()),('Inconsistent professional entity',route)
-    if route in ('/','/about/'):
-        assert people,('Missing professional entity',route)
+    assert people,('Missing local professional entity definition',route)
+    websites=[n for n in nodes if n.get('@id')==WEBSITE_ID and n.get('@type')=='WebSite' and n.get('name')]
+    assert websites,('Missing local website entity definition',route)
+    assert all(all(n.get(k)==v for k,v in WEBSITE.items()) for n in websites),('Inconsistent website entity',route)
     if route=='/about/':
         assert any(n.get('@type')=='ProfilePage' and n.get('mainEntity',{}).get('@id')==PERSON_ID for n in page),route
 def head_parts(html):
@@ -271,7 +289,7 @@ def validate(root):
         assert len(get_meta(head,'description'))==1,p
         shares+=1
     audit(root)
-    return {'indexable_pages':len(routes),'utility_pages':len(PRIVATE),'property_share_pages':shares,'pages':report,'missing_alt_count':sum(x['missing_alt'] for x in report)}
+    return {'indexable_pages':len(routes),'utility_pages':len(PRIVATE),'property_share_pages':shares,'pages':report,'professional_entity_pages_verified':len(routes),'missing_alt_count':sum(x['missing_alt'] for x in report)}
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('root')

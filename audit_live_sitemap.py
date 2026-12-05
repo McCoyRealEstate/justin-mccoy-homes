@@ -11,10 +11,11 @@ from urllib.parse import urlsplit
 from xml.etree import ElementTree as ET
 import requests
 from bs4 import BeautifulSoup
+from sitewide_seo import validate_authority
 
 ORIGIN = 'https://jus3d.com'
 
-def inspect(url, html, headers, version):
+def inspect(url, html, headers, version, require_authority=False):
     soup = BeautifulSoup(html, 'html.parser')
     issues = []
     head = soup.head
@@ -44,6 +45,11 @@ def inspect(url, html, headers, version):
                 raise ValueError('Not an object or array')
         except ValueError:
             issues.append('Invalid JSON-LD')
+    if require_authority:
+        try:
+            validate_authority(head,urlsplit(url).path)
+        except (AssertionError, ValueError, TypeError, AttributeError) as exc:
+            issues.append('Professional entity validation failed: '+str(exc))
     return issues
 
 def check(url,version):
@@ -51,7 +57,7 @@ def check(url,version):
         response = requests.get(url,timeout=25,allow_redirects=False)
         issues = [] if response.status_code == 200 else ['HTTP '+str(response.status_code)]
         if not issues:
-            issues.extend(inspect(url,response.text,response.headers,version))
+            issues.extend(inspect(url,response.text,response.headers,version,require_authority=True))
         return {'url':url,'status':response.status_code,'issues':issues}
     except requests.RequestException as exc:
         return {'url':url,'issues':[str(exc)]}
