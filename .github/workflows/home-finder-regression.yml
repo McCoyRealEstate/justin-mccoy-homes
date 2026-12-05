@@ -44,7 +44,12 @@ jobs:
           assert actual and len(actual)==len(feed['homes'])
           assert len({h['lot'] for h in actual})==len(actual)
           assert {h['lot'] for h in actual}=={h['lot'] for h in feed['homes']}
-          print('Generated finder validated:',len(actual),'homes')
+          expected={h['lot']:h for h in feed['homes']}
+          for h in actual:
+              for field in ('photo','photo_label','address','price','availability','plan','beds','baths','sqft'):
+                  assert h[field]==expected[h['lot']][field], (h['lot'],field)
+              assert h['photo'], h['lot']
+          print('Generated finder validated:',len(actual),'homes and exact listing media')
           PY
       - name: Audit live inventory and ownership coverage
         run: |
