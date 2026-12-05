@@ -1,0 +1,89 @@
+"""Read-only public search pagination and market-scope investigation."""
+import json,re
+from collections import Counter
+from pathlib import Path
+from urllib.parse import urlsplit
+from playwright.sync_api import sync_playwright
+
+URL="https://www.lennar.com/new-homes/florida/orlando"
+PREFIX="/new-homes/florida/"
+STATUSES={"MOVE_IN_READY","UNDER_CONSTRUCTION","COMING_SOON"}
+def rows(search):
+    result=[]
+    for entry in search.get("pagedHomesiteResults",[]):
+        h=entry.get("homesite") or {}
+        lot=str(h.get("lotid") or "").strip().lower()
+        path=urlsplit(h.get("url") or "").path.lower().rstrip("/")
+        if not re.fullmatch(r"[a-z0-9]{8,}",lot) or not path.startswith(PREFIX) or path.rsplit("/",1)[-1]!=lot:
+            raise ValueError("Invalid homesite identity: "+str((lot,path)))
+        result.append({"lot":lot,"market":path.split("/")[3],"url":path,"status":h.get("status"),
+                       "price":h.get("price"),"wasPrice":h.get("wasPrice"),"formattedPrice":h.get("formattedPrice"),
+                       "address":h.get("address")})
+    return result
+def main():
+    observations=[]
+    errors=[]
+    with sync_playwright() as pw:
+        browser=pw.chromium.launch(headless=True)
+        page=browser.new_page(viewport={"width":1440,"height":1000},locale="en-US",timezone_id="America/New_York")
+        def capture(response):
+            if urlsplit(response.url).path!="/api/graphql-light":return
+            try:
+                body=response.json()
+                data=body.get("data",{}).get("filteredSearch")
+                if not data or not data.get("pagedHomesiteResults"):return
+                req=response.request.post_data_json
+                variables=req.get("variables",{}) if isinstance(req,dict) else {}
+                context=variables.get("context",{})
+                observations.append({"context":context,"variables":variables,"operation":req.get("operationName") if isinstance(req,dict) else None,
+                                     "total":data.get("totalHomesiteResults"),"isFallback":data.get("isFallback"),
+                                     "rows":rows(data),"map_count":len(data.get("homesiteMapResults") or []),
+                                     "query":req.get("query") if isinstance(req,dict) else None})
+            except Exception as exc:errors.append(str(exc)[:300])
+        page.on("response",capture)
+        response=page.goto(URL,wait_until="domcontentloaded",timeout=60000)
+        if response is None or response.status!=200 or urlsplit(page.url).path.rstrip("/")!=urlsplit(URL).path:raise RuntimeError("Invalid source route")
+        page.wait_for_function("() => /\\b\\d+\\s+available homes\\b/i.test(document.body.innerText)",timeout=40000)
+        page.wait_for_timeout(2000)
+        for selector in ("#onetrust-reject-all-handler","#onetrust-close-btn-container button"):
+            item=page.locator(selector).first
+            if item.is_visible():item.click(timeout=5000);break
+        counts=[]
+        def current_count():
+            values=re.findall(r"\b(\d[\d,]*)\s+available homes\b",page.locator("body").inner_text(),re.I)
+            if len(set(values))!=1:raise RuntimeError("Ambiguous public result count "+str(values))
+            return int(values[0].replace(",",""))
+        def visible_lots():
+            return page.evaluate("""() => [...new Set(Array.from(document.querySelectorAll('a[href]')).filter(a=>a.getClientRects().length && /Homesite #/i.test(a.innerText) && /\\/new-homes\\/florida\\/[^/]+\\/[^/]+\\/[^/]+\\/(?:[^/]+\\/){1,2}[a-z0-9]{8,}\\/?$/i.test(new URL(a.href).pathname)).map(a=>new URL(a.href).pathname.split('/').filter(Boolean).at(-1).toLowerCase()))]""")
+        lots=set(visible_lots())
+        for n in range(40):
+            counts.append(current_count())
+            controls=page.get_by_role("button",name="Load more homes",exact=True)
+            if not controls.count() or not controls.first.is_visible():break
+            before=set(lots)
+            controls.first.scroll_into_view_if_needed(timeout=10000)
+            controls.first.click(timeout=15000)
+            for _ in range(40):
+                page.wait_for_timeout(500)
+                lots.update(visible_lots())
+                if lots-before:break
+            if not lots-before:raise RuntimeError("Load more homes made no progress")
+        else:raise RuntimeError("Pagination limit")
+        counts.append(current_count())
+        browser.close()
+    all_rows={}
+    conflicts=[]
+    for o in observations:
+        for row in o["rows"]:
+            if row["lot"] in all_rows and all_rows[row["lot"]]!=row:conflicts.append(row["lot"])
+            all_rows[row["lot"]]=row
+    grouped=Counter(h["market"] for h in all_rows.values())
+    report={"displayed_counts":counts,"visible_lots":sorted(lots),"market_counts":dict(grouped),
+            "api_unique":len(all_rows),"api_only":sorted(set(all_rows)-lots),"dom_only":sorted(lots-set(all_rows)),
+            "conflicts":sorted(set(conflicts)),"errors":errors,"observations":observations,
+            "orlando_rows":sorted((h for h in all_rows.values() if h["market"]=="orlando"),key=lambda h:h["lot"])}
+    Path("orlando-pagination.json").write_text(json.dumps(report,indent=2))
+    print(json.dumps({k:v for k,v in report.items() if k not in ("observations","orlando_rows","visible_lots")},indent=2))
+    print("ORLANDO PAGINATION SUMMARY "+json.dumps({"observations":[{k:v for k,v in o.items() if k not in ("query","rows")}|{"rows":len(o["rows"]),"markets":dict(Counter(h["market"] for h in o["rows"]))} for o in observations],"orlando_statuses":dict(Counter(h["status"] for h in report["orlando_rows"])),"orlando_lots":[h["lot"] for h in report["orlando_rows"]],"orlando_coming_soon":[h for h in report["orlando_rows"] if h["status"]=="COMING_SOON"]},sort_keys=True))
+    if not observations or len(set(counts))!=1 or conflicts or errors:raise RuntimeError("Incomplete or inconsistent discovery")
+if __name__=="__main__":main()
