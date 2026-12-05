@@ -2,6 +2,9 @@
 :root {
   --jm-font-body: system-ui,-apple-system,BlinkMacSystemFont,sans-serif;
   --jm-font-heading: Georgia,serif;
+  --jm-section-heading-size: clamp(32px,4vw,46px);
+  --jm-section-heading-line: 1.12;
+  --jm-section-heading-tracking: -.035em;
   --jm-navy: #10283f;
   --jm-gold: #d5b174;
   --jm-utility-header: #091b2c;
