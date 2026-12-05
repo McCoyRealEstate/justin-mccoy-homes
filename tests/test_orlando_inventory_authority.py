@@ -33,4 +33,12 @@ class RegionalAuthorityTest(unittest.TestCase):
         s=snapshot(row(A))
         with self.assertRaises(ValueError):assert_parity({"h":[home(B)]},s)
         with self.assertRaises(ValueError):assert_parity({"h":[home(A)]},s)
+    def test_formatted_public_price_takes_precedence(self):
+        s=snapshot({**row(A,453490,"COMING_SOON"),"formattedPrice":"$448,490"})
+        result=reconcile({"h":[home(A)]},s)
+        self.assertEqual(result["h"][0]["p"],448490)
+        assert_parity(result,s)
+    def test_non_numeric_public_price_fails_closed(self):
+        s=snapshot({**row(A),"formattedPrice":"Contact us"})
+        with self.assertRaises(ValueError):authority_rows(s)
 if __name__=="__main__":unittest.main()
