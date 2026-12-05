@@ -1,0 +1,34 @@
+name: Header direct call regression
+on:
+  pull_request:
+    paths:
+      - 'assets/site-navigation.js'
+      - 'assets/jm-language.js'
+      - 'assets/jm-contact.js'
+      - 'assets/jm-analytics.js'
+      - '.github/workflows/pages-v2-production.yml'
+      - 'tests/header-direct-call-browser.cjs'
+      - '.github/workflows/header-direct-call-regression.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'assets/site-navigation.js'
+      - 'assets/jm-language.js'
+      - 'assets/jm-contact.js'
+      - 'assets/jm-analytics.js'
+      - '.github/workflows/pages-v2-production.yml'
+      - 'tests/header-direct-call-browser.cjs'
+      - '.github/workflows/header-direct-call-regression.yml'
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium webkit
+      - run: node tests/header-direct-call-browser.cjs
