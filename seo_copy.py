@@ -84,7 +84,7 @@ def community_guide_actions(city, city_route):
     city=city_label(city)
     e=lambda v:escape(str(v),quote=True)
     href='/areas/'+city_route+'.html' if city_route and re.fullmatch(r'[a-z0-9]+(?:-[a-z0-9]+)*',city_route) else '/areas/'
-    link='Browse new homes in '+city if href!='/areas/' else 'Browse by city'
+    link='Browse all Homes in '+city if href!='/areas/' else 'Browse by City'
     return ('<section class="content local-search" id="community-guide-actions">'
             '<nav class="city-links" aria-label="Community guides"><a href="'+e(href)+'">'+e(link)+'</a>'
             '<a href="/about/">Meet your New Home Consultant</a></nav></section>')
