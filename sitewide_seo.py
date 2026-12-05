@@ -201,6 +201,9 @@ def validate(root):
         if route.startswith('/communities/') and route.endswith('.html'):
             context=doc.select('#community-buyer-context')
             assert len(context)==1,('Missing community buyer context',route)
+            assert not context[0].select('h2'),('Unwanted community context heading',route)
+            assert len(context[0].select('p.sub'))>=2,route
+            assert len(context[0].select('nav a'))==2,route
             assert context[0].select_one('a[href="/about/"]'),route
             city_links=[a.get('href') for a in context[0].select('a[href^="/areas/"]')]
             assert len(city_links)==1 and city_links[0] in routes,(route,city_links)
