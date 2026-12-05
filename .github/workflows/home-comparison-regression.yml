@@ -86,6 +86,10 @@ jobs:
                 const ids=homes.map(h=>String(h.lot).trim().toLowerCase());
                 for(let i=0;i<3;i++)await selects.nth(i).selectOption(ids[i]);
                 if(await page.locator('thead th').count()!==4)throw Error('Expected three compared homes');
+                const headings=await page.locator('#results tbody th').allTextContents();
+                for(const label of ['Square Feet','Garage Spaces','Principal & Interest','Property Taxes','Home Insurance','Monthly Payment Estimate','Community Page'])if(!headings.includes(label))throw Error('Missing Title Case heading '+label);
+                const actions=await page.locator('.compare-property-actions').first().locator('.compare-action').allTextContents();
+                if(JSON.stringify(actions)!==JSON.stringify(['View Home Details','Explore Community','Floor Plans & Virtual Tours']))throw Error('Comparison action labels incorrect');
                 const prices=await page.locator('tbody tr').filter({has:page.getByRole('rowheader',{name:'Price',exact:true})}).locator('td').allTextContents();
                 for(let i=0;i<3;i++){const p=homes[i].p;if(typeof p==='number'&&p>0&&prices[i]!==p.toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}))throw Error('Price mismatch')}
                 if(!await selects.nth(1).locator('option').filter({hasText: /./}).evaluateAll((opts,id)=>opts.some(o=>o.value===id&&o.disabled),ids[0]))throw Error('Duplicate selection allowed');
@@ -98,7 +102,7 @@ jobs:
                 if(await selects.nth(0).inputValue()!==ids[1]||await selects.nth(1).inputValue()!==ids[0]||await selects.nth(2).inputValue()!=='')throw Error('Shared link restoration failed');
                 await page.locator('#finance summary').click();
                 const rate=page.locator('#finance-fields label').filter({hasText:/Interest Rate/}).locator('input');
-                const paymentRow=page.locator('tbody tr').filter({has:page.getByRole('rowheader',{name:'Monthly payment estimate',exact:true})});
+                const paymentRow=page.locator('tbody tr').filter({has:page.getByRole('rowheader',{name:'Monthly Payment Estimate',exact:true})});
                 const before=await paymentRow.locator('td').allTextContents();
                 if(await rate.inputValue()!=='6.25')throw Error('Incorrect default mortgage rate');
                   if(!await page.getByRole('rowheader',{name:'Homesite',exact:true}).count())throw Error('Missing homesite comparison row');
