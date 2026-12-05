@@ -43,6 +43,17 @@ COMMUNITY_DESCRIPTIONS = {
     "woodland-ranch-estates": "Explore Woodland Ranch Estates by Lennar in Dundee, FL. Compare home designs, property details and current listings with Justin McCoy."
 }
 
+def city_search_title(city):
+    from city_directory import city_label
+    return 'New Construction Homes in '+city_label(city)+', FL | Lennar'
+
+def community_search_title(name, city):
+    from city_directory import city_label
+    # Community search intent leads with the verified proper name; avoid repeating the brand.
+    name=str(name).strip()
+    brand='' if 'lennar' in name.casefold() else 'Lennar '
+    return name+' | '+brand+'New Homes in '+city_label(city)+', FL'
+
 def city_description(slug, city):
     return CITY_DESCRIPTIONS.get(slug, 'Explore Lennar new homes in '+city+', FL. Compare communities, floor plans and listings with Justin McCoy.')
 

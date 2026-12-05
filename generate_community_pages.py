@@ -9,7 +9,7 @@ from urllib.parse import quote
 from xml.etree import ElementTree as ET
 from community_lifecycle import community_layout, ACTIVE_AVAILABILITY
 from city_directory import city_routes, city_slug
-from seo_copy import community_description, community_buyer_context, community_guide_actions
+from seo_copy import community_description, community_buyer_context, community_guide_actions, community_search_title
 ROOT=Path(__file__).resolve().parent
 data=json.loads(Path(sys.argv[1]).read_text() if len(sys.argv)>1 else (ROOT/'data/inventory.json').read_text())
 targets=[
@@ -41,7 +41,7 @@ for name,city,slug in targets:
     rows=sorted({str(r['community']) for r in data['listings'] if str(r.get('community','')).lower().split(' - ')[0]==name.lower()})
     if not rows:rows=[name]
     url='https://jus3d.com/communities/'+slug+'.html'
-    title=name+' | New Construction Homes | '+city+', FL'
+    title=community_search_title(name,city)
     # Buyer-focused search snippets, not unverified claims about inventory or incentives.
     desc=community_description(slug,name,city)
     official_link=OFFICIAL_COMMUNITY_URLS.get(name)

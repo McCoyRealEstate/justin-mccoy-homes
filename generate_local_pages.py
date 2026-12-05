@@ -7,7 +7,7 @@ from pathlib import Path
 from html import escape
 from urllib.parse import quote
 from city_directory import city_routes, city_label, city_slug
-from seo_copy import city_description
+from seo_copy import city_description, city_search_title
 ROOT=Path(__file__).resolve().parent
 data=json.loads(Path(sys.argv[1]).read_text() if len(sys.argv)>1 else (ROOT/'data/inventory.json').read_text())
 cities=city_routes(data.get('communities',[]) or [{'city':r.get('city','')} for r in data.get('listings',[])])
@@ -21,7 +21,7 @@ for name,display in cities.items():
     communities=sorted({r['community'] for r in (data.get('communities') or data['listings']) if city_slug(r.get('city',''))==name})
     if not communities:continue
     url='https://jus3d.com/areas/'+name+'.html'
-    title=display+', FL | New Construction Homes | Lennar'
+    title=city_search_title(display)
     desc=city_description(name, display)
     cards=''.join('<article><h3>'+esc(c)+'</h3><a href="/">View Homes</a></article>' for c in communities)
     body='<p><a href="/areas/">Central Florida communities</a> / '+esc(display)+'</p><h1>New Construction Homes in '+esc(display)+', Florida</h1><p>Lennar communities, available homes and pricing in '+esc(display)+'.</p><a class="button" href="/">Browse available homes</a><h2>Lennar communities in '+esc(display)+'</h2>'+cards+'<h2>Private Tours &amp; Inquiries</h2><p><a href="mailto:Justin.McCoy@Lennar.com">Email Justin McCoy</a> · <a href="tel:+14075725398">407-572-5398</a></p>'

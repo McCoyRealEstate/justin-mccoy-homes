@@ -9,6 +9,7 @@ for (const [engine,options] of [[chromium,{viewport:{width:1440,height:900}}],[w
  for(const [route,heading,link] of [['communities','Explore Our Communities','/communities/villa-mar.html'],['areas','Explore by City','/areas/winter-haven.html']]){
  await page.goto('http://localhost:8765/'+route+'/');
  assert.equal(await page.locator('h1').innerText(),heading);
+ assert.equal(await page.title(),route==='communities'?'Lennar Communities Near Orlando | Justin McCoy':'New Homes by City Near Orlando | Justin McCoy');
  assert.equal(await page.locator('.hero').evaluate(e=>getComputedStyle(e).backgroundColor),background);
  assert.ok(await page.locator('main a[href="'+link+'"]').count());
  const buttons=await page.locator('main > .wrap > div.city-links a').allTextContents();
@@ -21,6 +22,9 @@ for (const [engine,options] of [[chromium,{viewport:{width:1440,height:900}}],[w
  if(route==='communities'){
  const cards=page.locator('#community-results .community-item');
  assert.ok(await cards.count());
+ const namedLinks=cards.locator('h3 a.community-name-link');
+ assert.equal(await namedLinks.count(),await cards.count());
+ assert.ok(await namedLinks.first().evaluate(e=>{const cs=getComputedStyle(e),heading=getComputedStyle(e.parentElement);return e.href===e.closest('.community-info').querySelector(':scope > a').href&&cs.fontSize===heading.fontSize&&cs.color===heading.color&&cs.padding==='0px'&&cs.borderTopWidth==='0px'}));
  const photos=cards.locator('img');
  assert.equal(await photos.count(),await cards.count());
  await photos.first().scrollIntoViewIfNeeded();
@@ -49,6 +53,7 @@ for (const [engine,options] of [[chromium,{viewport:{width:1440,height:900}}],[w
   await page.waitForFunction(h=>document.querySelector('.about-bio h2')?.textContent.trim()===h,heading);
  }
  await page.goto('http://localhost:8765/communities/meadow-pointe.html');
+ assert.equal(await page.title(),'Meadow Pointe | Lennar New Homes in Groveland, FL');
  const hero=page.locator('.hero.community-photo-hero');
  assert.equal(await hero.count(),1);
  const heroSizes=await hero.evaluate(e=>({title:parseFloat(getComputedStyle(e.querySelector('h1')).fontSize),eyebrow:parseFloat(getComputedStyle(e.querySelector('.eyebrow')).fontSize),city:parseFloat(getComputedStyle(e.querySelector('.community-location')).fontSize),expected:Math.max(30,Math.min(innerWidth*.045,48)),fits:e.querySelector('h1').scrollWidth<=e.clientWidth}));
