@@ -21,7 +21,7 @@ if (Path(__file__).resolve().parent/'home-finder-body.html').exists():
     finder_head=re.sub(r'<link rel="canonical"[^>]*>','<link rel="canonical" href="https://jus3d.com/home-finder/">',finder_head,count=1)
     finder_head=re.sub(r'<script type="application/ld\+json">.*?</script>','',finder_head,flags=re.S)
     finder_head=re.sub(r'<meta name="description"[^>]*>','<meta name="description" content="Match your preferences to available Lennar Orlando new homes.">',finder_head,count=1)
-    finder_head=finder_head.replace('</head>','<meta name="robots" content="noindex,follow"></head>')
+    finder_head=finder_head.replace('</head>','<meta name="robots" content="noindex,follow"><script defer src="/assets/in-place-property-dialog.js"></script></head>')
     finder_header=re.search(r'<header class="nav">.*?</header>',base,re.S).group()
     finder_header=re.sub(r'href="#([^"]+)"',r'href="/#\1"',finder_header)
     finder_footer=re.search(r'<footer class="footer">.*?</footer>',base,re.S).group()
