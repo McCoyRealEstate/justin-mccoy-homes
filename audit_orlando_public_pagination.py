@@ -1,5 +1,5 @@
 """Read-only public search pagination and market-scope investigation."""
-import json,re
+import copy,json,re
 from collections import Counter
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -23,6 +23,8 @@ def rows(search):
 def main():
     observations=[]
     errors=[]
+    requests_seen=[]
+    pagination_error=None
     with sync_playwright() as pw:
         browser=pw.chromium.launch(headless=True)
         page=browser.new_page(viewport={"width":1440,"height":1000},locale="en-US",timezone_id="America/New_York")
@@ -35,6 +37,7 @@ def main():
                 req=response.request.post_data_json
                 variables=req.get("variables",{}) if isinstance(req,dict) else {}
                 context=variables.get("context",{})
+                if isinstance(req,dict):requests_seen.append((copy.deepcopy(req),data))
                 observations.append({"context":context,"variables":variables,"operation":req.get("operationName") if isinstance(req,dict) else None,
                                      "total":data.get("totalHomesiteResults"),"isFallback":data.get("isFallback"),
                                      "rows":rows(data),"map_count":len(data.get("homesiteMapResults") or []),
@@ -56,20 +59,64 @@ def main():
         def visible_lots():
             return page.evaluate("""() => [...new Set(Array.from(document.querySelectorAll('a[href]')).filter(a=>a.getClientRects().length && /Homesite #/i.test(a.innerText) && /\\/new-homes\\/florida\\/[^/]+\\/[^/]+\\/[^/]+\\/(?:[^/]+\\/){1,2}[a-z0-9]{8,}\\/?$/i.test(new URL(a.href).pathname)).map(a=>new URL(a.href).pathname.split('/').filter(Boolean).at(-1).toLowerCase()))]""")
         lots=set(visible_lots())
-        for n in range(40):
-            counts.append(current_count())
-            controls=page.get_by_role("button",name="Load more homes",exact=True)
-            if not controls.count() or not controls.first.is_visible():break
-            before=set(lots)
-            controls.first.scroll_into_view_if_needed(timeout=10000)
-            controls.first.click(timeout=15000)
-            for _ in range(40):
-                page.wait_for_timeout(500)
-                lots.update(visible_lots())
-                if lots-before:break
-            if not lots-before:raise RuntimeError("Load more homes made no progress")
-        else:raise RuntimeError("Pagination limit")
         counts.append(current_count())
+        # Replay the exact unfiltered public browser request. Never guess a query.
+        def initial():
+            for req,data in requests_seen:
+                v=req.get("variables") or {}
+                context=v.get("context") or {}
+                if (context.get("markets")==["ORL"] and not v.get("filters")
+                        and context.get("after",0)==0 and type(context.get("first")) is int
+                        and not context.get("cities") and not context.get("states")
+                        and data.get("totalHomesiteResults")==counts[0]):
+                    return req,data
+        try:
+            page.wait_for_timeout(1500)
+            base=initial()
+            if base is None:
+                control=page.get_by_role("button",name="Load more homes",exact=True).first
+                if control.is_visible():
+                    control.click(timeout=15000)
+                    page.wait_for_timeout(2500)
+                base=initial()
+            if base is None:
+                raise RuntimeError("No matching unfiltered first-page browser request; observed "+str([o.get("variables") for o in observations])[:1200])
+            req,first=base
+            context=req["variables"]["context"]
+            size=context["first"]
+            total=first["totalHomesiteResults"]
+            if size<=0 or size>100 or total<1 or total>2000 or first.get("isFallback") is True:
+                raise RuntimeError("Unexpected public search metadata")
+            authoritative={}
+            for offset in range(0,total,size):
+                if offset==0:
+                    data=first
+                else:
+                    payload=copy.deepcopy(req)
+                    payload["variables"]["context"]["after"]=offset
+                    response=page.request.post("https://www.lennar.com/api/graphql-light",data=payload,
+                                               headers={"Content-Type":"application/json","Accept":"application/json","Referer":URL},timeout=45000)
+                    if response.status!=200:raise RuntimeError("Public search HTTP "+str(response.status))
+                    body=response.json()
+                    if body.get("errors"):raise RuntimeError("GraphQL errors: "+str(body["errors"])[:300])
+                    data=body.get("data",{}).get("filteredSearch") or {}
+                batch=rows(data)
+                if (data.get("totalHomesiteResults")!=total or data.get("isFallback") is True
+                        or len(batch)!=min(size,total-offset)):
+                    raise RuntimeError("Incomplete public result page at offset "+str(offset)+": "+str(len(batch)))
+                for row in batch:
+                    if row["lot"] in authoritative:raise RuntimeError("Duplicate across pages: "+row["lot"])
+                    authoritative[row["lot"]]=row
+                if offset:
+                    observations.append({"context":{**context,"after":offset},"variables":{**req["variables"],"context":{**context,"after":offset}},"operation":req.get("operationName"),"total":total,"isFallback":data.get("isFallback"),"rows":batch,"map_count":len(data.get("homesiteMapResults") or []),"query":req.get("query")})
+                print("PUBLIC PAGE "+json.dumps({"offset":offset,"rows":len(batch),"markets":dict(Counter(h["market"] for h in batch))}))
+            if len(authoritative)!=total:raise RuntimeError("Public total mismatch")
+            print("COMPLETE PUBLIC API ENUMERATION "+str(total))
+        except Exception as exc:
+            pagination_error=str(exc)
+            errors.append(pagination_error)
+        counts.append(current_count())
+        lots.update(visible_lots())
         browser.close()
     all_rows={}
     conflicts=[]
@@ -80,7 +127,7 @@ def main():
     grouped=Counter(h["market"] for h in all_rows.values())
     report={"displayed_counts":counts,"visible_lots":sorted(lots),"market_counts":dict(grouped),
             "api_unique":len(all_rows),"api_only":sorted(set(all_rows)-lots),"dom_only":sorted(lots-set(all_rows)),
-            "conflicts":sorted(set(conflicts)),"errors":errors,"observations":observations,
+            "conflicts":sorted(set(conflicts)),"errors":errors,"pagination_error":pagination_error,"observations":observations,
             "orlando_rows":sorted((h for h in all_rows.values() if h["market"]=="orlando"),key=lambda h:h["lot"])}
     Path("orlando-pagination.json").write_text(json.dumps(report,indent=2))
     print(json.dumps({k:v for k,v in report.items() if k not in ("observations","orlando_rows","visible_lots")},indent=2))
