@@ -108,10 +108,10 @@ def inspect_page(page, origin, path):
     baseline=page.evaluate(SNAPSHOT)
     context=page.locator('#community-buyer-context')
     initial_context=context.inner_text() if context.count() else None
-    heading=context.locator('h2')
-    initial_heading=heading.inner_text() if context.count() else None
-    if initial_heading is not None:
-        assert initial_heading=='Community Overview',(path,initial_heading)
+    if initial_context is not None:
+        expect(context.locator('h2')).to_have_count(0)
+        assert context.locator('p.sub').count()>=2,path
+        assert context.locator('nav a').count()==2,path
         assert context.evaluate("el=>el.previousElementSibling?.classList.contains('hero')"),(path,'overview not immediately below hero')
     peers=page.locator('#other-communities')
     if peers.count():
@@ -127,7 +127,8 @@ def inspect_page(page, origin, path):
         assert page.evaluate("localStorage.getItem('jm-language')")==LANGS[i],path
         snapshot=page.evaluate(SNAPSHOT)
         if initial_context is not None:
-            expect(heading).to_have_text(next(row[i] for row in ROWS if row[0]=='Community Overview'))
+            expect(context.locator('h2')).to_have_count(0)
+            assert context.locator('p.sub').count()>=2,path
             for action in context.locator('nav a').all():
                 assert action.bounding_box()['height']>=44,(path,'overview touch target')
                 assert action.evaluate("el=>getComputedStyle(el).borderTopStyle")=='solid',(path,'overview button border')
