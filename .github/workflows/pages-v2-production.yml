@@ -444,7 +444,7 @@ jobs:
           body header.jm-integrated-header #jm-site-menu[hidden]{display:none!important}
           body header.jm-integrated-header #jm-site-menu a{width:100%;box-sizing:border-box;white-space:normal;overflow-wrap:anywhere}
 
-          @media(max-width:620px){body:has(.float) .jm-integrated-header a[href^='tel:']{display:none!important}.jm-integrated-header .navin{gap:8px}.jm-integrated-header .logo{flex-shrink:1;min-width:0}.jm-integrated-header .jm-menu-bar{margin-left:0}}
+          @media(max-width:620px){body:has(.float) .jm-integrated-header a[href^='tel:']:not(.jm-header-call){display:none!important}.jm-integrated-header .navin{gap:8px}.jm-integrated-header .logo{flex-shrink:1;min-width:0}.jm-integrated-header .jm-menu-bar{margin-left:0}}
           .jm-menu-toggle{font:inherit;font-weight:700;color:#fff;background:transparent;border:0;margin:0;padding:10px 14px;min-height:44px;cursor:pointer}
           #jm-site-menu{position:absolute;right:16px;top:100%;width:min(320px,calc(100vw - 32px));background:#102d49;color:white;padding:12px;border:1px solid #d8b372;border-radius:8px;box-shadow:0 12px 30px #0004;text-align:left;z-index:50}
           #jm-site-menu[hidden]{display:none!important}
@@ -491,7 +491,7 @@ jobs:
           body .hero p{color:#d3e0eb!important;font-size:16px!important;line-height:1.55!important}
           body .hero .eyebrow{color:#d8b372!important;font-size:12px!important;letter-spacing:.18em!important;font-weight:800!important}
           body header.jm-integrated-header{background:#071b30!important;border-bottom:1px solid #d8b37266!important}
-          body header.jm-integrated-header a[href^='tel:']{display:none!important}
+          body header.jm-integrated-header a[href^='tel:']:not(.jm-header-call){display:none!important}
           body .float{position:fixed!important;bottom:calc(12px + env(safe-area-inset-bottom))!important;left:auto!important;right:16px!important;display:block!important;z-index:20;max-width:calc(100vw - 32px);filter:drop-shadow(0 3px 9px #0004)}
           body #connect-toggle{min-height:44px;border:1px solid #d8b372;border-radius:30px;padding:12px 20px;background:#d8b372;color:#071b30;font:800 14px system-ui;cursor:pointer}
           body #connect-options{position:absolute;bottom:calc(100% + 8px);right:0;width:220px;max-width:calc(100vw - 32px);padding:0;background:transparent;border:0;display:grid;gap:8px}
@@ -500,6 +500,27 @@ jobs:
           """
           css+="""
           body header.jm-integrated-header select#jm-language{appearance:none!important;-webkit-appearance:none!important;box-sizing:border-box!important;background:#102d49 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='16' viewBox='0 0 12 16'%3E%3Cpath d='M3 6l3-3 3 3M3 10l3 3 3-3' fill='none' stroke='%23ffffff' stroke-width='1.4'/%3E%3C/svg%3E") no-repeat right 8px center!important;color:#fff!important;border:1px solid #d8b372!important;border-radius:3px!important;height:30px!important;min-height:30px!important;width:104px!important;min-width:104px!important;max-width:104px!important;padding:0 24px 0 7px!important;font:400 12px/1.2 system-ui,sans-serif!important;box-shadow:none!important;margin:0!important;color-scheme:dark}
+          """
+          css+="""
+          body header.jm-integrated-header a.jm-header-call{display:flex!important;align-items:center;justify-content:center;box-sizing:border-box;order:1;flex:0 0 44px;width:44px;min-width:44px;height:44px;min-height:44px;padding:0!important;margin:0!important;border:0!important;background:transparent!important;border-radius:50%;text-decoration:none!important}
+          body header.jm-integrated-header a.jm-header-call svg{display:block;width:34px;height:34px;flex:none}
+          body header.jm-integrated-header a.jm-header-call:hover svg{filter:brightness(1.09)}
+          body header.jm-integrated-header a.jm-header-call:focus-visible{outline:2px solid #d8b372;outline-offset:2px}
+          @media(max-width:700px){
+            body header.jm-integrated-header,body header.jm-integrated-header>.navin,body header.jm-integrated-header>.wrap{flex-wrap:nowrap!important;gap:6px!important}
+            body header.jm-integrated-header a.jm-brand span.jm-brand-name{font-size:clamp(16px,4.7vw,22px)!important}
+            body header.jm-integrated-header a.jm-brand small.jm-brand-subtitle{font-size:clamp(7.5px,2.1vw,9px)!important;letter-spacing:.08em!important}
+            body header.jm-integrated-header select#jm-language{flex:0 0 90px!important;width:90px!important;min-width:90px!important;max-width:90px!important}
+            body header.jm-integrated-header .jm-menu-bar{flex:0 0 40px!important}
+            body header.jm-integrated-header .jm-menu-toggle{width:40px!important}
+          }
+          @media(max-width:360px){
+            body header.jm-integrated-header,body header.jm-integrated-header>.navin,body header.jm-integrated-header>.wrap{gap:4px!important}
+            body header.jm-integrated-header select#jm-language{flex:0 0 76px!important;width:76px!important;min-width:76px!important;max-width:76px!important;font-size:11px!important;padding-right:18px!important;background-position:right 4px center!important}
+            body header.jm-integrated-header .jm-menu-bar{flex:0 0 34px!important}
+            body header.jm-integrated-header .jm-menu-toggle{width:34px!important}
+            body header.jm-integrated-header a.jm-header-call svg{width:32px;height:32px}
+          }
           """
           asset=root/'assets'/'page-spacing.css'
           asset.write_text(css)
@@ -624,6 +645,7 @@ jobs:
           node --check /tmp/site/assets/community-property-detail.js
           node --check /tmp/site/assets/compare-selection.js
           node --check /tmp/site/assets/jm-analytics.js
+          node --check /tmp/site/assets/site-navigation.js
       - name: Block publication on four-language regression
         run: |
           python -m pip install playwright
