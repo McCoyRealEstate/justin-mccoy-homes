@@ -100,6 +100,12 @@ try:
     regional_candidates=set(discovered)
     promo_candidates=candidates(promo_directory,promo_soup)
     discovered |= promo_candidates
+    authority_path=ROOT/"orlando-authority-snapshot.json"
+    authority=None
+    if authority_path.exists():
+        from orlando_inventory_authority import authority_rows
+        authority=authority_rows(json.loads(authority_path.read_text()))
+        discovered |= {BASE+"/".join(row["url"].strip("/").split("/")[3:5]) for row in authority.values()}
     report["community_discovery"]={"regional_count":len(regional_candidates),"promo_count":len(promo_candidates),"combined_count":len(discovered),"regional_only":sorted(regional_candidates-promo_candidates),"promo_only":sorted(promo_candidates-regional_candidates),"baseline_count":len(D["c"])}
     print("COMMUNITY DISCOVERY "+json.dumps(report["community_discovery"],sort_keys=True))
     if len(discovered)<max(10,len(D["c"])//2):fail("Community discovery appears truncated")
@@ -218,6 +224,17 @@ try:
     fee_unknown=[]
     source_lots=set()
     entries=[(h,st,None) for h in available]+[(h,cs,cid) for cid,h,cs in soon.values()]
+    if authority is not None:
+        # Public search controls membership. Secondary sources supply metadata only.
+        entries=[(h,ss,cid) for h,ss,cid in entries if lot(h) in authority]
+        found={lot(h) for h,_,_ in entries}
+        for k in sorted(set(authority)-found):
+            row=authority[k]
+            state=read(urljoin(BASE,row["url"]))
+            matches=[h for h in objects(state,"HomesiteType") if lot(h)==k and canon(h.get("url"))==canon(row["url"])]
+            if len(matches)!=1:fail("Cannot retrieve exact public homesite metadata: "+k)
+            entries.append((matches[0],state,cmid(row["url"])))
+        report["public_authority_metadata_coverage"]=len({lot(h) for h,_,_ in entries})
     for src,state,declared_cid in entries:
         k=lot(src); source_lots.add(k)
         col=canon(coll(state,src))
@@ -225,8 +242,9 @@ try:
         if cid not in communities:fail("Unknown community/collection for "+k+": "+col)
         if declared_cid and cid!=declared_cid:fail("Coming Soon community mismatch for "+k)
         url=listing_url(src,k)
-        is_soon=src.get("status")=="COMING_SOON"
-        status="S" if is_soon else ("M" if src["status"]=="MOVE_IN_READY" else "U")
+        authoritative_status=authority[k]["status"] if authority is not None else src.get("status")
+        is_soon=authoritative_status=="COMING_SOON"
+        status="S" if is_soon else ("M" if authoritative_status=="MOVE_IN_READY" else "U")
         home=newhomes.get(k)
         if home is None:
             home={"lot":k,"cm":cid,"g":0,"miss":0}
@@ -243,7 +261,7 @@ try:
             report["floorplan_source_audit"][plan_url]={"collection":col,"lot":k,"plan_keys":list(plan),"homesite_keys":list(src),"plan_fields":{key:str(value)[:1800] for key,value in plan.items() if re.search(r"floor|garage|car|layout|story|stories|url|id",key,re.I)},"homesite_fields":{key:str(value)[:1000] for key,value in src.items() if re.search(r"floor|garage|car|layout|story|stories",key,re.I)}}
         changes={"a":src.get("address") or home.get("a"),"s":status,"bd":safe_num(src.get("beds"),home.get("bd")),"ba":safe_num(src.get("baths"),0)+.5*safe_num(src.get("halfBaths"),0),"sq":safe_num(src.get("sqft"),home.get("sq")),"pl":src.get("planName") or plan.get("name") or home.get("pl"),"miss":0}
         if not is_soon:
-            price=safe_num(src.get("price"))
+            price=authority[k]["price"] if authority is not None else safe_num(src.get("price"))
             if price is None or not 100000<=price<=2000000:fail("Invalid price "+k)
             changes["p"]=price
             changes["w"]=safe_num(src.get("wasPrice"),price) or price
