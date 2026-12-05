@@ -21,3 +21,8 @@
 .home-card .community-save-home:hover{background:#fff!important}
 .home-card .community-save-home:focus-visible{outline:3px solid #b49352;outline-offset:2px}
 .home-card:not(:has(.listing-photo)) .community-save-home{position:static;align-self:flex-end;margin-bottom:8px!important}
+
+/* Match the homepage gold Show More Homes button; preserve community pagination. */
+.community-more-homes{display:block;margin:18px auto;padding:13px 20px;min-height:44px;background:#d8b372!important;color:#061526!important;border:0;border-radius:3px;font:800 15px/1.4 system-ui,-apple-system,sans-serif;cursor:pointer}
+.community-more-homes[hidden]{display:none!important}
+.community-more-homes:focus-visible{outline:3px solid #10263e;outline-offset:3px}

@@ -49,6 +49,13 @@ for (const [engine,options] of [[chromium,{viewport:{width:1440,height:900}}],[w
   await page.waitForFunction(h=>document.querySelector('.about-bio h2')?.textContent.trim()===h,heading);
  }
  await page.goto('http://localhost:8765/communities/meadow-pointe.html');
+ const hero=page.locator('.hero.community-photo-hero');
+ assert.equal(await hero.count(),1);
+ const heroSizes=await hero.evaluate(e=>({title:parseFloat(getComputedStyle(e.querySelector('h1')).fontSize),eyebrow:parseFloat(getComputedStyle(e.querySelector('.eyebrow')).fontSize),city:parseFloat(getComputedStyle(e.querySelector('.community-location')).fontSize),expected:Math.max(30,Math.min(innerWidth*.045,48)),fits:e.querySelector('h1').scrollWidth<=e.clientWidth}));
+ assert.ok(Math.abs(heroSizes.title-heroSizes.expected)<0.1,JSON.stringify(heroSizes));
+ assert.equal(heroSizes.eyebrow,10);
+ assert.equal(heroSizes.city,13);
+ assert.ok(heroSizes.fits);
  const cards=page.locator('.home-card[data-homesite]');
  assert.ok(await cards.count()>1);
  assert.equal(await page.locator('.home-card button.community-save-home[data-save]').count(),await cards.count());
@@ -79,6 +86,23 @@ for (const [engine,options] of [[chromium,{viewport:{width:1440,height:900}}],[w
  await heart.click();
  await heart.click();
  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('jm-favorites-v1'))),[]);
+ const more=page.locator('.community-more-homes');
+ await more.waitFor({state:'visible'});
+ const batch=await page.evaluate(()=>matchMedia('(max-width:700px)').matches?10:15);
+ const total=await cards.count();
+ const visibleCards=page.locator('.home-card[data-homesite]:visible');
+ assert.equal(await visibleCards.count(),Math.min(batch,total));
+ assert.equal(await more.evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(216, 179, 114)');
+ assert.equal(await more.evaluate(e=>getComputedStyle(e).color),'rgb(6, 21, 38)');
+ assert.equal(await more.innerText(),'Show More Homes ('+Math.min(batch,total-batch)+' more)');
+ await more.click();
+ assert.equal(await visibleCards.count(),Math.min(batch*2,total));
+ while(await more.isVisible()) await more.click();
+ assert.equal(await visibleCards.count(),total);
+ assert.equal(await more.isVisible(),false);
+ await page.reload();
+ await more.waitFor({state:'visible'});
+ assert.equal(await visibleCards.count(),Math.min(batch,total));
  const activeContext=page.locator('#community-buyer-context');
  assert.equal(await activeContext.locator('h2').count(),0);
  assert.match(await activeContext.locator('p.sub').first().innerText(),/Explore new construction homes at Meadow Pointe/);
