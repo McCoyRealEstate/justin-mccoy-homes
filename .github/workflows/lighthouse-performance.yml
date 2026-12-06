@@ -34,7 +34,7 @@ jobs:
           preset=()
           if [ "${{ matrix.device }}" = desktop ]; then preset=(--preset=desktop); fi
           failed=0
-          for path in / /areas/groveland.html /communities/meadow-pointe.html; do
+          for path in / /communities/ /areas/groveland.html /communities/meadow-pointe.html; do
             slug="$(echo "$path" | tr '/' '-' | sed 's/^-//;s/-$//')"
             slug="${slug:-homepage}"
             lighthouse "https://jus3d.com$path" "${preset[@]}" --only-categories=performance,accessibility,best-practices,seo --chrome-flags="--headless --no-sandbox --disable-dev-shm-usage" --output=json --output-path="reports/$slug.json" --quiet || failed=1
@@ -48,7 +48,7 @@ jobs:
           for f in pathlib.Path('reports').glob('*.json'):
               d=json.loads(f.read_text())
               print(f.name, {k:round(v['score']*100) if v.get('score') is not None else None for k,v in d.get('categories',{}).items()})
-              for key in ('first-contentful-paint','largest-contentful-paint','speed-index','total-blocking-time','cumulative-layout-shift','mainthread-work-breakdown','bootup-time','long-tasks','layout-shifts','layout-shift-elements','layout-shift-culprits-insight'):
+              for key in ('first-contentful-paint','largest-contentful-paint','speed-index','total-blocking-time','cumulative-layout-shift','mainthread-work-breakdown','bootup-time','long-tasks','layout-shifts','layout-shift-elements','layout-shift-culprits-insight','largest-contentful-paint-element','lcp-breakdown-insight','lcp-discovery-insight','image-delivery-insight','network-requests'):
                   a=d.get('audits',{}).get(key)
                   if a: print(key,a.get('displayValue'),json.dumps(a.get('details',{}))[:12000])
               for ref in d.get('categories',{}).get('accessibility',{}).get('auditRefs',[]):
