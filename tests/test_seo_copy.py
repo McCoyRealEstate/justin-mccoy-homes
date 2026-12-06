@@ -1,4 +1,5 @@
 import unittest
+from seo_copy import verified_nextgen_plans
 import json
 from bs4 import BeautifulSoup
 from sitewide_seo import normalize_authority, validate_authority, PERSON_ID, WEBSITE_ID, AUTHORITY_MARKER, schema_nodes
@@ -20,6 +21,21 @@ class CopyTest(unittest.TestCase):
         head.find('script',id=AUTHORITY_MARKER).decompose()
         with self.assertRaises(AssertionError):
             validate_authority(head,route)
+
+    def test_verified_nextgen_intent(self):
+        home={'community_id':'waterlin','plan':'Mccartney','availability':'Move-in ready'}
+        self.assertEqual(verified_nextgen_plans([home]),['McCartney'])
+        self.assertEqual(verified_nextgen_plans([{**home,'availability':'Sold'}]),[])
+        self.assertEqual(verified_nextgen_plans([{**home,'community_id':'unknown'}]),[])
+        self.assertEqual(verified_nextgen_plans([{**home,'plan':'McCartney II'}]),[])
+        self.assertIn('Next Gen®',city_description('st-cloud','St. Cloud',[home]))
+        self.assertNotIn('Next Gen®',city_description('st-cloud','St. Cloud',[]))
+        self.assertIn('Next Gen®',community_description('waterlin','Waterlin','St. Cloud',homes=[home]))
+        self.assertEqual(community_description('waterlin','Waterlin','Saint Cloud',homes=[home]),community_description('waterlin','Waterlin','St. Cloud',homes=[home]))
+        self.assertNotIn('Next Gen®',community_description('waterlin','Waterlin','St. Cloud',inactive=True,homes=[home]))
+        self.assertNotIn('Next Gen®',community_description('westview','Westview','Kissimmee',homes=[home]))
+        self.assertIn('data-nextgen-context="true"',community_buyer_context('Waterlin','St. Cloud','st-cloud',[home]))
+        self.assertNotIn('data-nextgen-context',community_buyer_context('Waterlin','St. Cloud','st-cloud',[home],inactive=True))
 
     def test_search_intent_titles(self):
         self.assertEqual(city_search_title('Saint Cloud'),'New Construction Homes in St. Cloud, FL | Lennar')

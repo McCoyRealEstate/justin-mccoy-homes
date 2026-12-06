@@ -128,7 +128,12 @@ def inspect_page(page, origin, path):
         assert peers.evaluate("el=>el.nextElementSibling?.matches('#community-guide-actions') && el.nextElementSibling.nextElementSibling?.matches('section.advisor, section.jm-advisor')"),(path,'same-city communities must precede advisor')
         assert peers.evaluate("el=>[...document.querySelectorAll('nav[aria-label=\"New homes by city\"]')].every(n=>!!(el.compareDocumentPosition(n)&Node.DOCUMENT_POSITION_FOLLOWING))"),(path,'same-city communities must precede city links')
     plans=context.locator('[data-seo-plan-examples]')
-    initial_plans=plans.inner_text() if plans.count() else None
+    initial_plans=plans.all_inner_texts()
+    nextgen=context.locator('[data-nextgen-context]')
+    assert nextgen.count()<=1,path
+    if nextgen.count():
+        expect(nextgen.locator('span').first).to_have_text('Next Gen® floor plans for multigenerational living:')
+        assert nextgen.locator('[data-seo-plan-examples]').count()==1,path
     for i in (1,2,3):
         selector.select_option(LANGS[i])
         expect(page.locator('html')).to_have_attribute('lang',LANGS[i])
@@ -149,7 +154,10 @@ def inspect_page(page, origin, path):
             assert context.inner_text()!=initial_context,(path,LANGS[i],'buyer context not translated')
             for phrase in ('Explore new construction homes at ','Looking for alternatives to ','Browse new homes in '):
                 assert phrase not in context.inner_text(),(path,LANGS[i],phrase,'English residual')
-            if initial_plans is not None: assert plans.inner_text()==initial_plans,(path,LANGS[i],'floor plan names changed')
+            assert plans.all_inner_texts()==initial_plans,(path,LANGS[i],'floor plan names changed')
+            if nextgen.count():
+                expected_nextgen=['','Plantas Next Gen® para moradia multigeracional:','Planos Next Gen® para viviendas multigeneracionales:','适合多代同堂的 Next Gen® 户型：'][i]
+                expect(nextgen.locator('span').first).to_have_text(expected_nextgen)
         assert snapshot['cards']==baseline['cards'], (path,LANGS[i],'listing IDs or public prices changed')
         for row in ROWS:
             if row[0] in baseline['labels'] and row[i]!=row[0]:

@@ -65,7 +65,7 @@ for slug,city in cities.items():
     s=re.sub(r'<title>.*?</title>',lambda _: '<title>'+escape(title)+'</title>',s,count=1,flags=re.S)
     s=re.sub(r'<meta property="og:title"[^>]*>',lambda _: '<meta property="og:title" content="'+escape(title)+'">',s,count=1)
     # Use current generator copy rather than stale metadata from a previous refresh.
-    desc=city_description(slug, city)
+    desc=city_description(slug, city, (h for h in feed['homes'] if city_slug(h.get('city',''))==slug))
     for pattern,value in [(r'<meta name="description"[^>]*>','<meta name="description" content="'+escape(desc)+'">'),(r'<meta property="og:description"[^>]*>','<meta property="og:description" content="'+escape(desc)+'">'),(r'<meta name="twitter:title"[^>]*>','<meta name="twitter:title" content="'+escape(title)+'">'),(r'<meta name="twitter:description"[^>]*>','<meta name="twitter:description" content="'+escape(desc)+'">')]:
         s,n=re.subn(pattern,lambda _:value,s,count=1)
         if not n: s=s.replace('</head>',value+'</head>',1)
