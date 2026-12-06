@@ -1,0 +1,51 @@
+name: IndexNow changed public URLs
+on:
+  workflow_run:
+    workflows: ["Publish standalone Homepage V2"]
+    types: [completed]
+  workflow_dispatch:
+  schedule:
+    - cron: '41 14 * * *'
+  pull_request:
+    paths:
+      - notify_indexnow.py
+      - tests/test_indexnow.py
+      - .github/workflows/indexnow.yml
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: indexnow-${{ github.event_name == 'pull_request' && github.ref || 'production' }}
+  cancel-in-progress: false
+
+jobs:
+  verify-and-notify:
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.sha || 'main' }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install requests beautifulsoup4
+      - name: Verify notification safeguards
+        run: python -m unittest discover -s tests -p test_indexnow.py -v
+      - name: Notify IndexNow of changed published URLs
+        if: github.event_name != 'pull_request'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python notify_indexnow.py indexnow-state.json
+      - name: Retain last accepted content snapshot
+        if: success() && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: indexnow-state-v1
+          path: indexnow-state.json
+          if-no-files-found: error
+          retention-days: 90
