@@ -54,12 +54,39 @@ def community_search_title(name, city):
     brand='' if 'lennar' in name.casefold() else 'Lennar '
     return name+' | '+brand+'New Homes in '+city_label(city)+', FL'
 
-def city_description(slug, city):
+# Reviewed official Lennar plan pages. Match community ID AND exact plan name;
+# never infer a suite from bedroom count or advertise a sold-out floor plan.
+NEXT_GEN_SOURCES = {
+    ('meadow-pointe','mccartney'): 'https://www.lennar.com/new-homes/florida/orlando/groveland/meadow-pointe/classic-collection/mccartney/2636072m116',
+    ('hidden-ridge','mccartney'): 'https://www.lennar.com/new-homes/florida/orlando/groveland/hidden-ridge/estate-collection/mccartney',
+    ('hidden-ridge','discovery'): 'https://www.lennar.com/new-homes/florida/orlando/groveland/hidden-ridge/estate-collection/discovery',
+    ('meadow-pointe','independence'): 'https://www.lennar.com/new-homes/florida/orlando/groveland/meadow-pointe/legacy-collection/independence',
+    ('sugarloaf-ridge','mccartney'): 'https://www.lennar.com/new-homes/florida/orlando/minneola/sugarloaf-ridge/classic-collection/mccartney',
+    ('waterlin','mccartney'): 'https://www.lennar.com/new-homes/florida/orlando/saint-cloud/waterlin/classic-collection/mccartney',
+    ('providence','mccartney'): 'https://www.lennar.com/new-homes/florida/orlando/davenport/providence/classic-collection/mccartney',
+    ('reedy-isle','mccartney'): 'https://www.lennar.com/new-homes/florida/orlando/davenport/reedy-isle/classic-collection/mccartney',
+    ('ranches-at-lake-mcleod','mccartney'): 'https://www.lennar.com/new-homes/florida/orlando/eagle-lake/ranches-at-lake-mcleod/classic-collection/mccartney/26370721137',
+    ('sanctuary-at-wellness-ridge2','mccartney'): 'https://www.lennar.com/new-homes/florida/orlando/clermont/sanctuary-at-wellness-ridge2/classic-collection/mccartney',
+    ('westview','mccartney'): 'https://www.lennar.com/new-homes/florida/orlando/kissimmee/westview/classic-collection/mccartney/11196730463',
+    ('the-glades-at-crossprairie','mccartney'): 'https://www.lennar.com/new-homes/florida/orlando/saint-cloud/the-glades-at-crossprairie/classic-collection/mccartney',
+}
+NEXT_GEN_NAMES={'mccartney':'McCartney','discovery':'Discovery','independence':'Independence'}
+def verified_nextgen_plans(homes):
+    from community_lifecycle import ACTIVE_AVAILABILITY
+    keys={(str(h.get('community_id','')),str(h.get('plan','')).strip().casefold())
+          for h in homes if h.get('availability') in ACTIVE_AVAILABILITY}
+    return sorted({NEXT_GEN_NAMES[plan] for community,plan in keys if (community,plan) in NEXT_GEN_SOURCES})
+
+def city_description(slug, city, homes=()):
+    if verified_nextgen_plans(homes):
+        return 'Explore Lennar new homes in '+city+', FL, including verified Next Gen® floor plans for multigenerational living. Compare communities with Justin McCoy.'
     return CITY_DESCRIPTIONS.get(slug, 'Explore Lennar new homes in '+city+', FL. Compare communities, floor plans and listings with Justin McCoy.')
 
-def community_description(slug, name, city, inactive=False):
+def community_description(slug, name, city, inactive=False, homes=()):
     if inactive:
         return 'Interested in '+name+' in '+city+', FL? Explore nearby Lennar communities or contact Justin McCoy about future availability.'
+    if verified_nextgen_plans(h for h in homes if h.get('community_id')==slug):
+        return 'Explore Lennar homes at '+name+' in '+city+', FL, including Next Gen® floor plans for multigenerational living. Compare current listings.'
     return COMMUNITY_DESCRIPTIONS.get(slug, 'Explore Lennar new homes at '+name+' in '+city+', FL. Review floor plans and property details with Justin McCoy.')
 
 # Public buyer context uses verified route identity and current listing names only.
@@ -85,6 +112,9 @@ def community_buyer_context(name, city, city_route, homes=(), inactive=False):
     examples=''
     if not inactive and plans:
         examples='<p class="sub"><span>Floor plan examples:</span> <span data-seo-plan-examples="true">'+e(', '.join(plans[:4]))+'</span></p>'
+    nextgen=verified_nextgen_plans(homes) if not inactive else []
+    if nextgen:
+        examples+='<p class="sub" data-nextgen-context="true"><span>Next Gen® floor plans for multigenerational living:</span> <span data-seo-plan-examples="true">'+e(', '.join(nextgen))+'</span></p>'
     return ('<section class="content local-search" id="community-buyer-context">'
             '<p class="sub">'+e(intro)+'</p><p class="sub">'+e(advice)+'</p>'+examples+'</section>')
 
