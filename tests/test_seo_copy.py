@@ -5,7 +5,36 @@ from bs4 import BeautifulSoup
 from sitewide_seo import normalize_authority, validate_authority, PERSON_ID, WEBSITE_ID, AUTHORITY_MARKER, schema_nodes
 from seo_copy import CITY_DESCRIPTIONS, COMMUNITY_DESCRIPTIONS, city_description, community_description, community_buyer_context, community_guide_actions, city_search_title, community_search_title
 
+from sitewide_seo import visible_content_graph, normalize_visible_content, validate_visible_content, CONTENT_MARKER
+
 class CopyTest(unittest.TestCase):
+    def test_visible_content_graph(self):
+        route='/areas/'
+        routes=[route,'/areas/st-cloud.html','/areas/groveland.html']
+        doc=BeautifulSoup('<main><nav class="city-links"><a href="/areas/st-cloud.html">St. Cloud, FL →</a><a href="/areas/groveland.html">Groveland, FL →</a></nav><a href="/">Other</a></main>','html.parser')
+        head=BeautifulSoup('','html.parser')
+        original=str(doc)
+        normalize_visible_content(head,doc,route,routes)
+        self.assertEqual(str(doc),original)
+        validate_visible_content(head,doc,route,routes)
+        items=visible_content_graph(doc,route,routes)['mainEntity']['itemListElement']
+        self.assertEqual([x['position'] for x in items],[1,2])
+        self.assertEqual(items[0]['item']['name'],'St. Cloud, FL')
+        initial=str(head)
+        normalize_visible_content(head,doc,route,routes)
+        self.assertEqual(str(head),initial)
+        doc.select_one('a')['href']='/areas/missing.html'
+        with self.assertRaises(AssertionError):
+            validate_visible_content(head,doc,route,routes)
+        route='/communities/waterlin.html'
+        doc=BeautifulSoup('<h1>Waterlin</h1><section id="community-buyer-context"><span data-seo-plan-examples>McCartney, Discovery</span><span data-seo-plan-examples>McCartney</span></section>','html.parser')
+        normalize_visible_content(head,doc,route,[route])
+        self.assertEqual([x['name'] for x in visible_content_graph(doc,route,[route])['mentions']],['McCartney','Discovery'])
+        doc.h1.string='Still interested in Waterlin?'
+        normalize_visible_content(head,doc,route,[route])
+        self.assertIsNone(head.find('script',id=CONTENT_MARKER))
+        validate_visible_content(head,doc,route,[route])
+
     def test_professional_graph_resolves_and_is_idempotent(self):
         route='/communities/'
         url='https://jus3d.com'+route
