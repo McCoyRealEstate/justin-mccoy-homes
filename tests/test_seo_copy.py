@@ -31,6 +31,7 @@ class CopyTest(unittest.TestCase):
         self.assertIn('Next Gen®',city_description('st-cloud','St. Cloud',[home]))
         self.assertNotIn('Next Gen®',city_description('st-cloud','St. Cloud',[]))
         self.assertIn('Next Gen®',community_description('waterlin','Waterlin','St. Cloud',homes=[home]))
+        self.assertEqual(community_description('waterlin','Waterlin','Saint Cloud',homes=[home]),community_description('waterlin','Waterlin','St. Cloud',homes=[home]))
         self.assertNotIn('Next Gen®',community_description('waterlin','Waterlin','St. Cloud',inactive=True,homes=[home]))
         self.assertNotIn('Next Gen®',community_description('westview','Westview','Kissimmee',homes=[home]))
         self.assertIn('data-nextgen-context="true"',community_buyer_context('Waterlin','St. Cloud','st-cloud',[home]))
