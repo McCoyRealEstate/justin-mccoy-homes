@@ -9,7 +9,7 @@ function setup(consent,chooser,referrer='',existingTag=true){
  const document={referrer,readyState:'complete',head:element(),body:element(),createElement:element,querySelector:()=>null,getElementById:id=>id==='jm-contact-choice'&&chooser?{}:null,addEventListener:(name,fn)=>listeners[name]=fn};
  const window=existingTag?{gtag:(...args)=>calls.push(args)}:{};
  vm.runInNewContext(source,{window,document,URL,location:new URL('https://jus3d.com/appointments/?private=secret'),localStorage:{getItem:()=>consent,setItem(){}}});
- function click(href,inside=false){const el={getAttribute:()=>href,matches:()=>false,closest:()=>inside?{}:null};listeners.click({target:{closest:()=>el}});}
+ function click(href,inside=false,selectors=[]){const el={getAttribute:()=>href,matches:s=>s.split(',').some(part=>selectors.includes(part.trim())),closest:()=>inside?{}:null};listeners.click({target:{closest:()=>el}});}
  return {click,calls,window};
 }
 test('direct and chooser calls, SMS, incentive and WhatsApp count once',()=>{
@@ -50,4 +50,28 @@ test('organic traffic attribution keeps only the external HTTP(S) origin after c
  }
  const c=setup('no',false,'https://www.google.com/',false);
  c.window.jmAnalytics.track('email_click');assert.equal(c.window.dataLayer,undefined);
+});
+
+
+test('buyer cards measure favorite additions and property detail intent across all route types',()=>{
+ const a=setup('yes',true);
+ // Homepage and community hearts, plus the Finder heart with no data-save.
+ a.click('',false,['[data-save][aria-pressed="false"]']);
+ a.click('',false,['button.save-home[aria-pressed="false"]']);
+ a.click('',false,['button.save-home[aria-pressed="true"]']);
+ a.click('',false,['[data-save][aria-pressed="true"]']);
+ // Existing property buttons and community links plus Finder, Compare and Favorites anchors.
+ a.click('',false,['button.property-details-cta[data-id]']);
+ a.click('/?home=PRIVATE123',false,['.home-card > a','a[data-jm-property]']);
+ for(const route of ['finder','compare','collections'])a.click('/?home=PRIVATE123&return='+route,false,['a[data-jm-property]']);
+ a.click('tel:+16893216555');
+ a.click('/appointments/?home=PRIVATE123');
+ assert.deepEqual(a.calls.map(x=>x[1]),['add_favorite','add_favorite','view_property','view_property','view_property','view_property','view_property','call_click','schedule_tour']);
+ for(const call of a.calls){assert.equal(call[2].page_location,'https://jus3d.com/appointments/');assert.equal(Object.keys(call[2]).length,2);}
+ assert.ok(!JSON.stringify(a.calls).includes('PRIVATE123'));
+ const b=setup('no',true,'https://www.google.com/');
+ b.click('',false,['button.save-home[aria-pressed="false"]']);
+ b.click('/?home=PRIVATE123',false,['a[data-jm-property]']);
+ b.click('tel:+16893216555');
+ assert.equal(b.calls.length,0);
 });

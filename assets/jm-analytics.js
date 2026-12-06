@@ -45,8 +45,9 @@ function init(){
   if(saved==='yes')choice('yes');else if(saved==='no')choice('no');else preferences();
 }
 document.addEventListener('click',e=>{const el=e.target.closest?.('a,button');if(!el)return;const href=el.getAttribute('href')||'';let url;try{url=new URL(href,location.origin);}catch{return;}let event;
-if(el.matches('[data-save][aria-pressed="false"]'))event='add_favorite';
-else if(el.matches('button.property-details-cta[data-id],.home-card > a'))event='view_property';
+// Capture buyer intent consistently across homepage, city, community and buyer-tool cards.
+if(el.matches('[data-save][aria-pressed="false"],button.save-home[aria-pressed="false"]'))event='add_favorite';
+else if(el.matches('button.property-details-cta[data-id],.home-card > a,a[data-jm-property]'))event='view_property';
 else if(el.matches('.property-tour-launch'))event='virtual_tour_click';
 else if(href.startsWith('tel:')){if(el.closest('#jm-contact-choice')||!document.getElementById('jm-contact-choice')||!href.replace(/[^0-9]/g,'').match(/^(?:1)?4075725398$/))event='call_click';}
 else if(href.startsWith('mailto:'))event='email_click';
