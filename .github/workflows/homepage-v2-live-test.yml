@@ -69,6 +69,9 @@ jobs:
             if(await share.isVisible())throw Error('Share visible with no favorites');
             await fav.click();
             console.log('Sort and favorites layout verified '+engine.name()+' '+viewport.width);
+            await page.locator('#browse-communities').click();
+            await page.waitForFunction(()=>/^\d+ communities$/.test(document.querySelector('#community-count')?.textContent||''));
+            if(!await page.locator('#communities').isVisible())throw Error('Community tab did not open');
             const counts=await page.locator('#community-count').innerText();
             const links=await page.locator('#community-results a').evaluateAll(a=>a.map(x=>x.getAttribute('href')));
             if(links.length<20||links.length!==parseInt(counts)||links.some(x=>!x.startsWith('/communities/')))throw Error('Community directory mismatch: '+counts);
@@ -92,6 +95,8 @@ jobs:
               await community.waitForFunction(()=>Array.from(document.querySelectorAll('.advisor-photo, .listing-photo img, .community-hero-image')).every(i=>i.complete&&i.naturalWidth>0),{},{timeout:30000});
             }
             await community.close();
+            await page.locator('#browse-homes').click();
+            await page.locator('#results button[data-id]').first().waitFor({state:'visible'});
             if(await page.locator('iframe').count())throw Error('Unexpected iframe');
             if(await page.locator('body').evaluate(e=>e.scrollWidth>innerWidth+2))throw Error('Horizontal overflow');
             await page.locator('#results button[data-id]').first().click();
