@@ -86,7 +86,8 @@ def community_description(slug, name, city, inactive=False, homes=()):
     if inactive:
         return 'Interested in '+name+' in '+city+', FL? Explore nearby Lennar communities or contact Justin McCoy about future availability.'
     if verified_nextgen_plans(h for h in homes if h.get('community_id')==slug):
-        return 'Explore Lennar homes at '+name+' in '+city+', FL, including Next Gen® floor plans for multigenerational living. Compare current listings.'
+        from city_directory import city_label
+        return 'Explore Lennar homes at '+name+' in '+city_label(city)+', FL, including Next Gen® floor plans for multigenerational living. Compare current listings.'
     return COMMUNITY_DESCRIPTIONS.get(slug, 'Explore Lennar new homes at '+name+' in '+city+', FL. Review floor plans and property details with Justin McCoy.')
 
 # Public buyer context uses verified route identity and current listing names only.
