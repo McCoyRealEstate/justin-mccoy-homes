@@ -67,6 +67,7 @@ for name,city,slug in targets:
     filter_ui='<div class="inventory-controls community-search jm-search-panel"><label class="community-search-query">Search<input id="filter-query" type="search" placeholder="Floor plan, address or homesite"></label><label>Floor Plan<select id="filter-plan"><option value="">All Floor Plans</option></select></label><label>Availability<select id="filter-status"><option value="">All Statuses</option><option value="ready">Move-In Ready</option><option value="upcoming">Under Construction</option></select></label><label>Max Price<select id="filter-price"><option value="">Any Price</option><option value="400000">Up To $400,000</option><option value="450000">Up To $450,000</option><option value="500000">Up To $500,000</option><option value="600000">Up To $600,000</option><option value="750000">Up To $750,000</option><option value="1000000">Up To $1,000,000</option></select></label><button type="button" id="community-view-homes">View Homes</button></div><p class="inventory-count" id="inventory-count" aria-live="polite"></p>'
     home_section='<section class="inventory-section"><h2>Available Homes</h2>'+filter_ui+'<div class="home-grid">'+home_cards+'</div></section>'
     is_sold_out=community_layout(homes)=='still_interested'
+    desc=community_description(slug,name,city,inactive=is_sold_out,homes=homes)
     if is_sold_out:
         title='Still Interested in '+name+'? | Nearby Lennar Communities'
         desc=community_description(slug,name,city,inactive=True)
