@@ -567,11 +567,16 @@ jobs:
               import re
               s=re.sub(r'</head>',lambda m:'<link rel="stylesheet" href="/assets/page-spacing.css?v='+version+'">'+m.group(0),s,count=1,flags=re.I)
               page.write_text(s)
-          nav_version=hashlib.sha256((root/'assets/site-navigation.js').read_bytes()).hexdigest()[:12]
+          # Run the small shared header initializer during parsing, before the
+          # main content can paint. Keep legacy static navigation if JS is off.
+          nav_source=(root/'assets/site-navigation.js').read_text()
+          nav_version=hashlib.sha256(nav_source.encode()).hexdigest()[:12]
+          assert '</script' not in nav_source.lower(), 'Unsafe inline header script'
           for page in pages:
               if not page.is_file(): continue
               s=page.read_text()
-              s=re.sub(r'</body>',lambda m:'<script defer src="/assets/site-navigation.js?v='+nav_version+'"></script>'+m.group(0),s,count=1,flags=re.I)
+              s,n=re.subn(r'</header>',lambda m:m.group(0)+'<script data-jm-initial-nav="'+nav_version+'">'+nav_source+'</script>',s,count=1,flags=re.I)
+              assert n==1, 'Public header missing: '+str(page)
               for script in ['jm-language.js','shared-connect.js']:
                   sv=hashlib.sha256((root/'assets'/script).read_bytes()).hexdigest()[:12]
                   s=re.sub(r'<script\\b[^>]*src=["\\\']/?assets/'+re.escape(script)+r'(?:\\?[^"\\\']*)?["\\\'][^>]*>\\s*</script>','',s,flags=re.I)
