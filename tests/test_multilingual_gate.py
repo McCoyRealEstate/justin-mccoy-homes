@@ -27,7 +27,18 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
 def fixture(page, origin):
     page.route(origin+'/__language_fixture__', lambda route: route.fulfill(
         status=200, content_type='text/html; charset=utf-8', body='<!doctype html><html lang="en"><header></header><main id="fixture"></main><script defer src="/assets/jm-language.js"></script><script defer src="/assets/jm-contact.js"></script></html>'))
+    page.add_init_script("""() => {
+      const nativeWalker=document.createTreeWalker.bind(document);
+      window.initialTranslationScans=0;
+      document.createTreeWalker=function(root,...args){
+        if(root===document.body)window.initialTranslationScans++;
+        return nativeWalker(root,...args);
+      };
+    }""")
     page.goto(origin+'/__language_fixture__')
+    expect(page.locator('#jm-language')).to_have_value('en')
+    assert page.evaluate("window.initialTranslationScans")==0, 'English initial load should skip translation traversal'
+
     page.evaluate("""rows => {
       const host=document.querySelector('#fixture');
       for(const [i,row] of rows.entries()) {
