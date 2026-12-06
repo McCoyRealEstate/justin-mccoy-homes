@@ -68,7 +68,9 @@ jobs:
               assert home.select_one('#'+heading), heading
           assert 'flex-direction:row;flex-wrap:wrap;align-items:baseline' in str(home)
           realtor=BeautifulSoup(Path('realtors/index.html').read_text(),'html.parser')
-          assert realtor.select_one('main .grid .card h3').get_text(strip=True)=='Build a Buyer Collection'
+          assert realtor.select_one('main .grid .card h2.resource-heading').get_text(strip=True)=='Build a Buyer Collection'
+          headings=[int(h.name[1]) for h in realtor.select('h1,h2,h3,h4,h5,h6')]
+          assert headings[0]==1 and all(b<=a+1 for a,b in zip(headings,headings[1:])), headings
           css=Path('assets/search-interface.css').read_text()
           assert 'order:-1;margin-bottom:18px' in css
           assert '.hero.community-photo-hero>.community-location' in css
