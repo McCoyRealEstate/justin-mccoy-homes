@@ -13,3 +13,6 @@ jobs:
       - run: node --check assets/jm-analytics.js && node --check home-finder.js
       - run: node --test tests/analytics-events.cjs
       - run: python3 -m unittest discover -s tests -p test_analytics_install.py
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium webkit
+      - run: node tests/analytics-banner-browser.cjs
