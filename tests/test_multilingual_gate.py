@@ -47,6 +47,30 @@ def fixture(page, origin):
         expect(page.locator('#address')).to_have_text('123 Fixture Lane')
         expect(page.locator('article')).to_have_attribute('data-homesite','0147')
         expect(page.locator('#query')).to_have_attribute('placeholder',ROWS[22][i])
+        # Instrument the incremental path after a full locale switch. Dynamic
+        # inventory, dialogs and filters must not trigger a whole-body scan.
+        page.evaluate("""() => {
+          if(!window.originalTreeWalker){
+            window.originalTreeWalker=document.createTreeWalker.bind(document);
+            document.createTreeWalker=function(root,...args){
+              if(root===document.body)window.fullTranslationScans++;
+              return window.originalTreeWalker(root,...args);
+            };
+          }
+          window.fullTranslationScans=0;
+          document.querySelector('#fixture').insertAdjacentHTML('beforeend','<div id="incremental-test"><p id="changing-label">4 Beds</p><input id="changing-input" placeholder="Community, floor plan, address or homesite"><select id="implicit-filter"><option>Coming Soon</option></select></div>');
+        }""")
+        expect(page.locator('#changing-label')).to_have_text(next(row[i] for row in ROWS if row[0]=='4 Beds'))
+        expect(page.locator('#implicit-filter')).to_have_value('Coming Soon')
+        expect(page.locator('#implicit-filter option')).to_have_text(next(row[i] for row in ROWS if row[0]=='Coming Soon'))
+        page.evaluate("""() => {
+          document.querySelector('#changing-label').firstChild.nodeValue='3 Baths';
+          document.querySelector('#changing-input').setAttribute('placeholder','Select a date first');
+        }""")
+        expect(page.locator('#changing-label')).to_have_text(next(row[i] for row in ROWS if row[0]=='3 Baths'))
+        expect(page.locator('#changing-input')).to_have_attribute('placeholder',next(row[i] for row in ROWS if row[0]=='Select a date first'))
+        assert page.evaluate("window.fullTranslationScans")==0, 'Dynamic updates must not rescan the entire document'
+        page.evaluate("document.querySelector('#incremental-test').remove()")
         # Insert a listing after switching language: observer must translate new inventory.
         page.evaluate("""() => {const old=document.querySelector('#late');if(old)old.remove();const n=document.createElement('p');n.id='late';n.textContent='4 Beds';document.querySelector('#fixture').append(n)}""")
         expect(page.locator('#late')).to_have_text(next(row[i] for row in ROWS if row[0]=='4 Beds'))

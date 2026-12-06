@@ -48,7 +48,7 @@ jobs:
           for f in pathlib.Path('reports').glob('*.json'):
               d=json.loads(f.read_text())
               print(f.name, {k:round(v['score']*100) if v.get('score') is not None else None for k,v in d.get('categories',{}).items()})
-              for key in ('largest-contentful-paint','cumulative-layout-shift','layout-shifts','layout-shift-elements','layout-shift-culprits-insight'):
+              for key in ('first-contentful-paint','largest-contentful-paint','speed-index','total-blocking-time','cumulative-layout-shift','mainthread-work-breakdown','bootup-time','long-tasks','layout-shifts','layout-shift-elements','layout-shift-culprits-insight'):
                   a=d.get('audits',{}).get(key)
                   if a: print(key,a.get('displayValue'),json.dumps(a.get('details',{}))[:12000])
           PY
