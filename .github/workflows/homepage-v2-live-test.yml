@@ -30,6 +30,15 @@ jobs:
             const browser=await engine.launch();
             const page=await browser.newPage({viewport});
             const errors=[];page.on('pageerror',e=>errors.push(e.message));
+            await page.addInitScript(()=>{
+              window.__layoutTrace=[];
+              if(typeof PerformanceObserver==='undefined'||!PerformanceObserver.supportedEntryTypes?.includes('layout-shift'))return;
+              new PerformanceObserver(list=>{
+                for(const entry of list.getEntries())if(!entry.hadRecentInput){
+                  window.__layoutTrace.push({time:entry.startTime,value:entry.value,sources:(entry.sources||[]).map(s=>({tag:s.node?.tagName,id:s.node?.id,className:typeof s.node?.className==='string'?s.node.className:'',previous:{x:s.previousRect.x,y:s.previousRect.y,width:s.previousRect.width,height:s.previousRect.height},current:{x:s.currentRect.x,y:s.currentRect.y,width:s.currentRect.width,height:s.currentRect.height}}))});
+                }
+              }).observe({type:'layout-shift',buffered:true});
+            });
             await page.goto('https://jus3d.com/?verify='+Date.now());
             const feed=await page.request.get('https://jus3d.com/data/verified-homepage.json');
             if(!feed.ok())throw Error('Verified feed unavailable');
@@ -47,6 +56,7 @@ jobs:
             const expected=age>=0&&age<=10800000&&freshness.verification_status==='complete'?'Inventory verified':'Confirm current availability';
             await page.waitForFunction(expected=>/^\d+ homes$/.test(document.querySelector('#count')?.textContent||'')&&document.querySelector('#inventory-checked')?.textContent.includes('Last updated')&&!document.querySelector('#inventory-checked')?.hidden,expected);
             console.log('Inventory freshness display verified: '+expected);
+            console.log('INITIAL LAYOUT TRACE '+engine.name()+' '+viewport.width+' '+JSON.stringify(await page.evaluate(()=>window.__layoutTrace||[])));
             const sort=page.locator('#sort'),fav=page.locator('#favorites-toggle');
             if(!/^Homesite #\d{4}$/.test(await page.locator('#results .homesite-label').first().innerText()))throw Error('Missing four-digit homesite label');
             await sort.scrollIntoViewIfNeeded();
