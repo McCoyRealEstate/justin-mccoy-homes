@@ -3,6 +3,7 @@ import re,sys,json
 from pathlib import Path
 from html import escape
 from city_directory import city_routes, city_slug
+from directory_media import directory_photo
 from seo_copy import city_description, community_buyer_context, community_guide_actions, city_search_title
 p=Path(sys.argv[1])
 base=(p/'index.html').read_text()
@@ -170,7 +171,14 @@ def directory_hub(kind):
             name=escape(c.get('community',ident))
             city=escape(c.get('city',''))
             photo=c.get('monument_photo') or ''
-            art='<div class="community-art photo"><img loading="lazy" src="'+escape(photo,quote=True)+'" alt="'+name+' community"></div>' if photo.startswith(('https://','data:image/')) else '<div class="community-art">'+name+'</div>'
+            # All community links remain in the server-rendered directory.
+            # Prioritize the first photo (potential LCP); defer the rest.
+            if photo.startswith(('https://','data:image/')):
+                photo=directory_photo(p,photo)
+                loading='loading="eager" fetchpriority="high"' if not cards else 'loading="lazy" decoding="async"'
+                art='<div class="community-art photo"><img '+loading+' src="'+escape(photo,quote=True)+'" alt="'+name+' community"></div>'
+            else:
+                art='<div class="community-art">'+name+'</div>'
             cards.append('<article class="community-item">'+art+'<div class="community-info"><h3><a class="community-name-link" href="/communities/'+ident+'.html">'+name+'</a></h3><p class="loc">'+city+', Florida</p><a href="/communities/'+ident+'.html">Explore Community →</a></div></article>')
     else:
         for slug,city in city_routes(feed['communities']).items():
