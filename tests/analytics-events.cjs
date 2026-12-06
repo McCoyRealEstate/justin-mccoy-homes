@@ -3,12 +3,12 @@ const assert=require('node:assert/strict');
 const vm=require('node:vm');
 const fs=require('node:fs');
 const source=fs.readFileSync('assets/jm-analytics.js','utf8');
-function setup(consent,chooser,referrer='',existingTag=true){
+function setup(consent,chooser,referrer='',existingTag=true,href='https://jus3d.com/appointments/?private=secret'){
  const calls=[],listeners={};
  const element=()=>({append(){},addEventListener(){},querySelector(){return null;}});
  const document={referrer,readyState:'complete',head:element(),body:element(),createElement:element,querySelector:()=>null,getElementById:id=>id==='jm-contact-choice'&&chooser?{}:null,addEventListener:(name,fn)=>listeners[name]=fn};
  const window=existingTag?{gtag:(...args)=>calls.push(args)}:{};
- vm.runInNewContext(source,{window,document,URL,location:new URL('https://jus3d.com/appointments/?private=secret'),localStorage:{getItem:()=>consent,setItem(){}}});
+ vm.runInNewContext(source,{window,document,URL,location:new URL(href),localStorage:{getItem:()=>consent,setItem(){}}});
  function click(href,inside=false,selectors=[]){const el={getAttribute:()=>href,matches:s=>s.split(',').some(part=>selectors.includes(part.trim())),closest:()=>inside?{}:null};listeners.click({target:{closest:()=>el}});}
  return {click,calls,window};
 }
@@ -74,4 +74,25 @@ test('buyer cards measure favorite additions and property detail intent across a
  b.click('/?home=PRIVATE123',false,['a[data-jm-property]']);
  b.click('tel:+16893216555');
  assert.equal(b.calls.length,0);
+});
+
+
+test('only approved social campaign labels are configured after consent',()=>{
+ const base='https://jus3d.com/appointments/';
+ const params='utm_source=instagram&utm_medium=social&utm_campaign=inventory_updates';
+ const a=setup('yes',false,'https://instagram.com/private?token=secret',false,base+'?'+params+'&email=secret&fbclid=secret#secret');
+ const config=a.window.dataLayer.find(x=>x[0]==='config')[2];
+ assert.equal(config.campaign_source,'instagram');
+ assert.equal(config.campaign_medium,'social');
+ assert.equal(config.campaign_name,'inventory_updates');
+ assert.equal(config.page_location,base);
+ assert.equal(config.page_referrer,'https://instagram.com/');
+ assert.ok(!JSON.stringify(a.window.dataLayer).includes('secret'));
+ for(const [query,referrer] of [[params+'&utm_source=facebook',''],[params.replace('inventory_updates','private'),''],[params.replace('social','cpc'),''],[params.replace('instagram','unknown'),''],[params,'https://jus3d.com/areas/'],['private=secret','https://google.com/']]){
+  const b=setup('yes',false,referrer,false,base+'?'+query);
+  const c=b.window.dataLayer.find(x=>x[0]==='config')[2];
+  assert.equal(c.campaign_source,undefined);assert.equal(c.campaign_medium,undefined);assert.equal(c.campaign_name,undefined);
+ }
+ const declined=setup('no',false,'',false,base+'?'+params);
+ assert.equal(declined.window.dataLayer,undefined);
 });
