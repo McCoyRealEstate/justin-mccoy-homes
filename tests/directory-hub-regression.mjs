@@ -79,6 +79,14 @@ for (const [engine,options] of [[chromium,{viewport:{width:1440,height:900}}],[w
  await page.reload();
  await page.waitForFunction(()=>document.querySelector('.community-save-home[data-save="300000"]')?.getAttribute('aria-pressed')==='true');
  await page.goto('http://localhost:8765/');
+ await page.waitForFunction(()=>document.querySelector('#results .home'));
+ assert.equal(await page.locator('#communities').isVisible(),false);
+ assert.equal(await page.locator('#community-results a[data-community]').count(),0,'Hidden grid should not eagerly build dynamic cards');
+ await page.locator('#browse-communities').click();
+ await page.locator('#community-results a[data-community]').first().waitFor({state:'visible'});
+ assert.ok(await page.locator('#community-results a[data-community]').count());
+ await page.locator('#browse-homes').click();
+ await page.locator('#results .home').first().waitFor({state:'visible'});
  await page.locator('#favorites-toggle').waitFor();
  await page.waitForFunction(()=>document.querySelector('#favorites-toggle')?.textContent.includes('(1)'));
  await page.locator('#favorites-toggle').click();
