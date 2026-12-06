@@ -71,6 +71,8 @@ def page_fingerprint(url, html, feed):
         if not homes or not communities:
             raise ValueError('Incomplete verified feed')
         if route(url)=='/':
+            # Feed photo references are part of the visible property details.
+            content['photos'] = {k:feed.get(k) for k in ('IMG','PH','PLANPH','HIMG','LU')}
             content['inventory'] = sorted(homes,key=lambda h:str(h['lot']))
             content['directory'] = sorted(communities,key=lambda c:str(c['id']))
         else:
@@ -82,22 +84,31 @@ def page_fingerprint(url, html, feed):
                     row['prices'].append(h['p'])
             content['directory'] = sorted(communities,key=lambda c:str(c['id']))
             content['availability']={k:[v['count'],min(v['prices']) if v['prices'] else None] for k,v in counts.items()}
+    held=feed.get('_held_lots',[])
+    if route(url)=='/':
+        content['held_lots']=held
+        content['verification_status']=feed.get('_verification_status')
+    elif held:
+        content['held_lots']=[lot for lot in held if lot in str(body).lower()]
     return digest(content)
 
-def snapshot(read):
+def snapshot(read, workers=4):
     manifest=json.loads(read('/data/build-version.json'))
     urls=urls_from(read('/sitemap.xml'))
     feed_bytes=read('/data/verified-homepage.json')
     if manifest['files'].get('data/verified-homepage.json')!=hashlib.sha256(feed_bytes).hexdigest():
         raise ValueError('Feed does not match published build')
     feed=json.loads(feed_bytes)
+    freshness=json.loads(read('/data/inventory-freshness.json'))
+    feed['_held_lots']=sorted(str(h['lot']).lower() for h in freshness.get('held_removals',[]))
+    feed['_verification_status']=freshness.get('verification_status')
     def one(url):
         path=route(url)
         raw=read(path)
         if path=='/' and manifest['files'].get('index.html')!=hashlib.sha256(raw).hexdigest():
             raise ValueError('Homepage does not match published build')
         return url,page_fingerprint(url,raw,feed)
-    with ThreadPoolExecutor(max_workers=4) as pool:
+    with ThreadPoolExecutor(max_workers=workers) as pool:
         pages=dict(pool.map(one,urls))
     if json.loads(read('/data/build-version.json'))!=manifest:
         raise ValueError('Published build changed during inspection; retry later')
@@ -115,7 +126,7 @@ def fetch_live(path):
     r=requests.get(ORIGIN+path,headers={'Cache-Control':'no-cache'},timeout=25,allow_redirects=False)
     if r.status_code!=200:
         raise RuntimeError('Live fetch failed: '+path+' HTTP '+str(r.status_code))
-    if re.search(r'\b(noindex|none)\b',r.headers.get('X-Robots-Tag',''),re.I) and path.endswith('.html'):
+    if re.search(r'\b(noindex|none)\b',r.headers.get('X-Robots-Tag',''),re.I) and (path.endswith('.html') or path.endswith('/')):
         raise ValueError('Unexpected indexing header: '+path)
     return r.content
 
@@ -162,7 +173,7 @@ def prior_state():
                 if not rel or rel.endswith('/'):
                     rel+='index.html'
                 return tar.extractfile(members[rel]).read()
-            old=snapshot(read)
+            old=snapshot(read,workers=1)
     if old['commit']!=INITIAL_COMMIT:
         raise ValueError('Unexpected initial deployment identity')
     return old
