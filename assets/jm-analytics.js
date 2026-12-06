@@ -6,10 +6,24 @@ const page=location.origin+location.pathname;
 // Preserve traffic-source attribution without sending referring paths, queries or fragments.
 // Never infer a referrer when the browser withholds it. Analytics remains opt-in.
 const referrer=(()=>{try{const u=new URL(document.referrer);return /^https?:$/.test(u.protocol)&&u.origin!==location.origin?u.origin+'/':'';}catch{return '';}})();
+// Accept only known public campaign labels, never arbitrary URL values.
+// Read after opt-in; keep page_location and referrer sanitization unchanged.
+function approvedCampaign(){
+  try {
+    const q=new URL(location.href).searchParams;
+    const sources=new Set(['instagram','facebook','linkedin']);
+    const campaigns=new Set(['inventory_updates','community_guides','consultant_profile','home_search']);
+    for(const key of ['utm_source','utm_medium','utm_campaign'])if(q.getAll(key).length!==1)return {};
+    const source=q.get('utm_source'),medium=q.get('utm_medium'),name=q.get('utm_campaign');
+    if(!sources.has(source)||medium!=='social'||!campaigns.has(name))return {};
+    if(document.referrer){try{if(new URL(document.referrer).origin===location.origin)return {};}catch{}}
+    return {campaign_source:source,campaign_medium:'social',campaign_name:name};
+  }catch{return {};}
+}
 let enabled=false;
 function track(name){if(enabled&&events.has(name))window.gtag('event',name,{page_location:page,page_referrer:referrer});}
 window.jmAnalytics={track};
-function enable(){if(enabled)return;enabled=true;if(window.gtag){return;}window.dataLayer=window.dataLayer||[];window.gtag=function(){window.dataLayer.push(arguments);};window.gtag('js',new Date());window.gtag('config',id,{send_page_view:false,allow_google_signals:false,allow_ad_personalization_signals:false,page_location:page,page_referrer:referrer});window.gtag('event','page_view',{page_location:page,page_referrer:referrer});const script=document.createElement('script');script.async=true;script.src='https://www.googletagmanager.com/gtag/js?id='+id;document.head.append(script);}
+function enable(){if(enabled)return;enabled=true;if(window.gtag){return;}window.dataLayer=window.dataLayer||[];window.gtag=function(){window.dataLayer.push(arguments);};window.gtag('js',new Date());window.gtag('config',id,{send_page_view:false,allow_google_signals:false,allow_ad_personalization_signals:false,page_location:page,page_referrer:referrer,...approvedCampaign()});window.gtag('event','page_view',{page_location:page,page_referrer:referrer});const script=document.createElement('script');script.async=true;script.src='https://www.googletagmanager.com/gtag/js?id='+id;document.head.append(script);}
 function choice(value){
   try{localStorage.setItem('jm-analytics-consent',value);}catch{}
   window['ga-disable-'+id]=value!=='yes';
