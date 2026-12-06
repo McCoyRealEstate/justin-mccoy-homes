@@ -338,8 +338,11 @@ def validate(root):
         assert '/homes/'+p.name not in routes,p
         assert len(get_meta(head,'description'))==1,p
         shares+=1
-    audit(root)
-    return {'indexable_pages':len(routes),'utility_pages':len(PRIVATE),'property_share_pages':shares,'pages':report,'professional_entity_pages_verified':len(routes),'missing_alt_count':sum(x['missing_alt'] for x in report)}
+    crawl_metrics=audit(root,include_metrics=True)
+    for page in report:
+        if page['indexable']:
+            page.update(crawl_metrics[ORIGIN+page['route']])
+    return {'indexable_pages':len(routes),'utility_pages':len(PRIVATE),'property_share_pages':shares,'pages':report,'professional_entity_pages_verified':len(routes),'missing_alt_count':sum(x['missing_alt'] for x in report),'max_indexable_click_depth':max(x['click_depth'] for x in crawl_metrics.values()),'indexable_pages_over_three_clicks':sum(x['click_depth']>3 for x in crawl_metrics.values())}
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('root')
