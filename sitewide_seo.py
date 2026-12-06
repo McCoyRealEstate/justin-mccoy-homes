@@ -95,6 +95,53 @@ def validate_authority(head,route):
     assert all(all(n.get(k)==v for k,v in WEBSITE.items()) for n in websites),('Inconsistent website entity',route)
     if route=='/about/':
         assert any(n.get('@type')=='ProfilePage' and n.get('mainEntity',{}).get('@id')==PERSON_ID for n in page),route
+CONTENT_MARKER='JUS3D_VISIBLE_CONTENT_GRAPH'
+def visible_content_graph(doc,route,routes):
+    """Describe existing visible content only; never create new listing claims."""
+    if route in ('/areas/','/communities/'):
+        prefix='/areas/' if route=='/areas/' else '/communities/'
+        selector='main nav.city-links a' if route=='/areas/' else '#community-results h3 a.community-name-link'
+        items=[]
+        seen=set()
+        for link in doc.select(selector):
+            href=link.get('href','')
+            name=link.get_text(' ',strip=True).removesuffix('→').strip()
+            assert href.startswith(prefix) and href.endswith('.html') and href in routes and name,(route,href,name)
+            assert href not in seen,('Duplicate directory destination',route,href)
+            seen.add(href)
+            items.append({'@type':'ListItem','position':len(items)+1,'item':{'@type':'WebPage','name':name,'url':ORIGIN+href}})
+        if not items:
+            return None
+        return {'@id':ORIGIN+route+'#webpage','mainEntity':{'@type':'ItemList','itemListElement':items,'numberOfItems':len(items)}}
+    if route.startswith('/communities/') and route.endswith('.html'):
+        if doc.h1 and 'still interested in ' in doc.h1.get_text().lower():
+            return None
+        names={}
+        for span in doc.select('#community-buyer-context [data-seo-plan-examples]'):
+            for name in span.get_text(strip=True).split(', '):
+                name=name.strip()
+                if name:
+                    names.setdefault(name.casefold(),name)
+        if names:
+            return {'@id':ORIGIN+route+'#webpage','mentions':[{'@type':'Thing','name':name} for name in names.values()]}
+    return None
+
+def normalize_visible_content(head,doc,route,routes):
+    old=head.find('script',id=CONTENT_MARKER)
+    if old: old.decompose()
+    graph=visible_content_graph(doc,route,routes)
+    if graph:
+        block=head.new_tag('script',type='application/ld+json',id=CONTENT_MARKER)
+        block.string=json.dumps({'@context':'https://schema.org',**graph},ensure_ascii=True,separators=(',',':')).replace('<',r'\u003c')
+        head.append(block)
+
+def validate_visible_content(head,doc,route,routes):
+    graph=visible_content_graph(doc,route,routes)
+    blocks=head.find_all('script',id=CONTENT_MARKER)
+    assert len(blocks)==int(graph is not None),('Visible content graph missing or stale',route)
+    if graph:
+        assert json.loads(blocks[0].string)=={'@context':'https://schema.org',**graph},('Visible content graph mismatch',route)
+
 def head_parts(html):
     m=re.search(r'<head\b[^>]*>(.*?)</head\s*>',html,re.I|re.S)
     if not m: raise ValueError('Missing head')
@@ -177,6 +224,7 @@ def apply(root):
             meta(head,'twitter:description',description)
         if route in routes:
             normalize_authority(head,route)
+            normalize_visible_content(head,BeautifulSoup(raw,'html.parser'),route,routes)
         path.write_text(raw[:m.start(1)]+str(head)+raw[m.end(1):],encoding='utf-8')
     return validate(root)
 def validate(root):
@@ -218,6 +266,8 @@ def validate(root):
         # Report length and alt-attribute gaps instead of inventing image
         # descriptions or enforcing arbitrary snippet lengths.
         doc=BeautifulSoup(raw,'html.parser')
+        if route in routes:
+            validate_visible_content(head,doc,route,routes)
         if route=='/communities/':
             assert title=='Lennar Communities Near Orlando | Justin McCoy',route
             for card in doc.select('#community-results .community-item'):
