@@ -31,7 +31,7 @@ for (const [engine,options] of [[chromium,{viewport:{width:1440,height:900}}],[w
  assert.equal(await photos.first().getAttribute('fetchpriority'),'high');
  const sources=await photos.evaluateAll(nodes=>nodes.map(n=>({src:n.getAttribute('src'),loading:n.loading,alt:n.alt})));
  assert.ok(sources.every((p,i)=>p.src.startsWith('/assets/directory-media/')&&p.alt&&(i===0?p.loading==='eager':p.loading==='lazy')));
- assert.ok(await page.request.get(sources[0].src).then(r=>r.ok()));
+ assert.ok(await page.request.get(new URL(sources[0].src,page.url()).href).then(r=>r.ok()));
 
  await photos.first().scrollIntoViewIfNeeded();
  await photos.first().evaluate(img=>img.decode());
