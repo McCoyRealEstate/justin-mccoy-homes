@@ -4,7 +4,19 @@ for (const [engine,options] of [[chromium,{viewport:{width:1440,height:900}}],[w
  const browser=await engine.launch();
  try {
  const page=await browser.newPage(options);
- await page.goto('http://localhost:8765/');
+ // Delay the verified feed to reproduce the initial desktop layout shift.
+ let releaseFeed;const gate=new Promise(resolve=>{releaseFeed=resolve});
+ const feedPattern='**/data/verified-homepage.json';
+ await page.route(feedPattern,async route=>{await gate;await route.continue()});
+ try{
+  await page.goto('http://localhost:8765/',{waitUntil:'domcontentloaded'});
+  await page.locator('#results[data-inventory-pending]').waitFor({state:'attached'});
+  assert.equal(await page.locator('#results .home').count(),0,'Do not show unverified placeholder homes');
+  if(engine.name()==='chromium')assert.ok(await page.locator('#about').evaluate(e=>e.getBoundingClientRect().top>=innerHeight),'Advisor must stay below initial desktop viewport while inventory loads');
+ }finally{releaseFeed()}
+ await page.locator('#results .home').first().waitFor({state:'visible'});
+ assert.equal(await page.locator('#results[data-inventory-pending]').count(),0,'Remove initial reservation after load');
+ await page.unroute(feedPattern);
  const background=await page.locator('.hero').evaluate(e=>getComputedStyle(e).backgroundColor);
  for(const [route,heading,link] of [['communities','Explore Our Communities','/communities/villa-mar.html'],['areas','Explore by City','/areas/winter-haven.html']]){
  await page.goto('http://localhost:8765/'+route+'/');
