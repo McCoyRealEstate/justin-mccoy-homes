@@ -160,6 +160,9 @@ def check(browser,root,origin,production,viewport):
                 if verified_nextgen_plans(city_homes):
                     city=city_label(city_homes[0]['city'])
                     description=f'Explore Lennar new homes in {city}, FL, including verified Next Gen® floor plans for multigenerational living. Compare communities with Justin McCoy.'
+                elif any(h.get('availability')=='Move-in ready' for h in city_homes):
+                    city=city_label(city_homes[0]['city'])
+                    description=f'Explore Lennar new construction homes in {city}, FL, including move-in ready homes. Compare current listings and arrange a tour with Justin McCoy.'
             path=root/relative
             assert path.is_file(),path
             meta=Metadata()
