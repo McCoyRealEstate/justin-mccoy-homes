@@ -29,6 +29,7 @@ def fixture(page, origin):
         status=200, content_type='text/html; charset=utf-8', body='<!doctype html><html lang="en"><header></header><main id="fixture"></main><script defer src="/assets/jm-language.js"></script><script defer src="/assets/jm-contact.js"></script></html>'))
     page.goto(origin+'/__language_fixture__')
     expect(page.locator('#jm-language')).to_have_value('en')
+    assert page.evaluate("performance.getEntriesByName('jm:language:dictionary').length")==0, 'English startup must not build the translation dictionary'
     # Observe only the deliberately inserted subtree, not browser/framework walks.
     probe=page.evaluate("""async () => {
       const host=document.querySelector('#fixture'),node=document.createElement('div');
@@ -56,6 +57,8 @@ def fixture(page, origin):
         lang=LANGS[i]
         page.locator('#jm-language').select_option(lang)
         expect(page.locator('html')).to_have_attribute('lang',lang)
+        if i!=0:
+            assert page.evaluate("performance.getEntriesByName('jm:language:dictionary').length")==1, 'Build the dictionary once on demand'
         for n,row in enumerate(ROWS):
             expect(page.locator('#label-'+str(n))).to_have_text(row[i])
         expect(page.locator('#filter')).to_have_value('S')

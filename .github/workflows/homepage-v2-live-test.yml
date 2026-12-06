@@ -57,6 +57,7 @@ jobs:
             await page.waitForFunction(expected=>/^\d+ homes$/.test(document.querySelector('#count')?.textContent||'')&&document.querySelector('#inventory-checked')?.textContent.includes('Last updated')&&!document.querySelector('#inventory-checked')?.hidden,expected);
             console.log('Inventory freshness display verified: '+expected);
             console.log('INITIAL LAYOUT TRACE '+engine.name()+' '+viewport.width+' '+JSON.stringify(await page.evaluate(()=>window.__layoutTrace||[])));
+            console.log('STARTUP TIMINGS '+engine.name()+' '+viewport.width+' '+JSON.stringify(await page.evaluate(()=>performance.getEntriesByType('measure').filter(e=>e.name.startsWith('jm:')).map(e=>({name:e.name,duration:e.duration,start:e.startTime})))));
             const sort=page.locator('#sort'),fav=page.locator('#favorites-toggle');
             if(!/^Homesite #\d{4}$/.test(await page.locator('#results .homesite-label').first().innerText()))throw Error('Missing four-digit homesite label');
             await sort.scrollIntoViewIfNeeded();
