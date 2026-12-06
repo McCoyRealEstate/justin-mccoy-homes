@@ -19,13 +19,18 @@ def optimize(root):
         return
     count=0
     for page in root.rglob('*.html'):
+        if page.name=='inventory-source.html': continue
         html=page.read_text(encoding='utf-8')
         # Only change actual portrait tags, never structured data or social previews.
         import re
         def replace(match):
             nonlocal count
             tag=match.group(0)
-            if not re.search(r'\bclass=["\'][^"\']*\badvisor-portrait\b',tag):
+            # Shared advisor portraits use explicit 108x108 display dimensions.
+            # Keep full-size profile and metadata images intact.
+            legacy=re.search(r'\bclass=["\'][^"\']*\badvisor-portrait\b',tag)
+            small=re.search(r'\bwidth=["\']108["\']',tag) and re.search(r'\bheight=["\']108["\']',tag)
+            if not (legacy or small):
                 return tag
             if not re.search(r'\bsrc=["\']/assets/justin-mccoy-headshot\.webp["\']',tag):
                 return tag

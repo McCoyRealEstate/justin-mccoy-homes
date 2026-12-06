@@ -251,7 +251,6 @@ jobs:
           python enhance_community_schema.py /tmp/site /tmp/jus3d-community-inventory.json
           python enhance_local_schema.py /tmp/site /tmp/jus3d-community-inventory.json
           python -m unittest discover -s tests -p test_crawl_links.py
-          python optimize_portrait_delivery.py /tmp/site
           python audit_crawl_links.py /tmp/site
           python - <<'PY'
           import json,re
@@ -579,11 +578,16 @@ jobs:
               assert n==1, 'Public header missing: '+str(page)
               for script in ['jm-language.js','shared-connect.js']:
                   sv=hashlib.sha256((root/'assets'/script).read_bytes()).hexdigest()[:12]
-                  s=re.sub(r'<script\\b[^>]*src=["\\\']/?assets/'+re.escape(script)+r'(?:\\?[^"\\\']*)?["\\\'][^>]*>\\s*</script>','',s,flags=re.I)
+                  pattern=r"""<script\b[^>]*\bsrc=["']/?assets/"""+re.escape(script)+r"""(?:\?[^"']*)?["'][^>]*>\s*</script>"""
+                  s=re.sub(pattern,'',s,flags=re.I)
                   s=re.sub(r'</body>',lambda m:'<script defer src="/assets/'+script+'?v='+sv+'"></script>'+m.group(0),s,count=1,flags=re.I)
+                  assert len(re.findall(pattern,s,flags=re.I))==1, (str(page),script,'duplicate shared script')
               page.write_text(s)
           print('SHARED PAGE SPACING',version,len(pages))
           PY
+          # Optimize display portraits only after the final shared advisor markup is installed.
+          python -m unittest discover -s tests -p test_portrait_delivery.py
+          python optimize_portrait_delivery.py /tmp/site
           # Load the shared foundation on all public HTML pages; preserve component-specific layouts.
           python - <<'PY'
           from pathlib import Path
