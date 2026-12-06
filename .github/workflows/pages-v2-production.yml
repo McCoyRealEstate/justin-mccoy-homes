@@ -586,6 +586,7 @@ jobs:
           print('SHARED PAGE SPACING',version,len(pages))
           PY
           # Optimize display portraits only after the final shared advisor markup is installed.
+          python -m unittest discover -s tests -p test_portrait_delivery.py
           python optimize_portrait_delivery.py /tmp/site
           # Load the shared foundation on all public HTML pages; preserve component-specific layouts.
           python - <<'PY'
