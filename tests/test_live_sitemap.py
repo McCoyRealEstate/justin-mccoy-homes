@@ -33,6 +33,9 @@ class LiveAuditTest(unittest.TestCase):
         version='0123456789ab'
         routes=frozenset([route,'/areas/st-cloud.html'])
         doc=BeautifulSoup('<html><head><title>Cities</title><meta name="description" content="Cities"><link rel="canonical" href="'+url+'"><link rel="icon" type="image/png" sizes="192x192" href="/favicon.png?v='+version+'"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v='+version+'"></head><body><main><nav class="city-links"><a href="/areas/st-cloud.html">St. Cloud, FL</a></nav></main></body></html>','html.parser')
+        page=doc.new_tag('script',type='application/ld+json')
+        page.string=json.dumps({'@context':'https://schema.org','@type':'CollectionPage','url':url})
+        doc.head.append(page)
         normalize_authority(doc.head,route)
         def issues():
             return inspect(url,str(doc),{},version,require_authority=True,sitemap_routes=routes)
@@ -45,5 +48,7 @@ class LiveAuditTest(unittest.TestCase):
         self.assertTrue(any('Visible content graph validation failed' in i for i in issues()))
         doc.select_one('nav a')['href']='/areas/st-cloud.html'
         doc.select_one('nav a').string='St. Cloud, FL'
-        doc.head.append(BeautifulSoup(str(doc.find('script',id=CONTENT_MARKER)),'html.parser'))
+        duplicate=doc.new_tag('script',type='application/ld+json',id=CONTENT_MARKER)
+        duplicate.string=doc.find('script',id=CONTENT_MARKER).string
+        doc.head.append(duplicate)
         self.assertTrue(any('Visible content graph validation failed' in i for i in issues()))
