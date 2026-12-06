@@ -37,6 +37,19 @@ class CopyTest(unittest.TestCase):
         self.assertIn('data-nextgen-context="true"',community_buyer_context('Waterlin','St. Cloud','st-cloud',[home]))
         self.assertNotIn('data-nextgen-context',community_buyer_context('Waterlin','St. Cloud','st-cloud',[home],inactive=True))
 
+    def test_verified_move_in_ready_city_intent(self):
+        home={'community_id':'fixture','plan':'Example','availability':'Move-in ready'}
+        ready=city_description('haines-city','Haines City',(h for h in [home]))
+        self.assertIn('move-in ready homes',ready)
+        self.assertIn('Haines City, FL',ready)
+        self.assertLessEqual(len(ready),160)
+        for status in ('Coming soon','Under construction','Sold','Unknown',None):
+            self.assertEqual(city_description('haines-city','Haines City',[{**home,'availability':status}]),CITY_DESCRIPTIONS['haines-city'])
+        self.assertEqual(city_description('haines-city','Haines City',[]),CITY_DESCRIPTIONS['haines-city'])
+        nextgen={**home,'community_id':'waterlin','plan':'McCartney'}
+        self.assertIn('Next Gen®',city_description('st-cloud','St. Cloud',[nextgen,home]))
+        self.assertNotIn('move-in ready homes',city_description('st-cloud','St. Cloud',[nextgen,home]))
+
     def test_search_intent_titles(self):
         self.assertEqual(city_search_title('Saint Cloud'),'New Construction Homes in St. Cloud, FL | Lennar')
         self.assertEqual(city_search_title('Haines City'),'New Construction Homes in Haines City, FL | Lennar')
