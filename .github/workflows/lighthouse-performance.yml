@@ -51,6 +51,10 @@ jobs:
               for key in ('first-contentful-paint','largest-contentful-paint','speed-index','total-blocking-time','cumulative-layout-shift','mainthread-work-breakdown','bootup-time','long-tasks','layout-shifts','layout-shift-elements','layout-shift-culprits-insight'):
                   a=d.get('audits',{}).get(key)
                   if a: print(key,a.get('displayValue'),json.dumps(a.get('details',{}))[:12000])
+              for ref in d.get('categories',{}).get('accessibility',{}).get('auditRefs',[]):
+                  audit=d.get('audits',{}).get(ref['id'],{})
+                  if audit.get('score') is not None and audit['score']<1:
+                      print('ACCESSIBILITY',ref['id'],audit.get('title'),json.dumps(audit.get('details',{}))[:10000])
           PY
       - uses: actions/upload-artifact@v4
         if: always()
