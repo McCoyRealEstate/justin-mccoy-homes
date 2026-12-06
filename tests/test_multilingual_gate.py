@@ -31,7 +31,7 @@ def fixture(page, origin):
       const nativeWalker=document.createTreeWalker.bind(document);
       window.initialTranslationScans=0;
       document.createTreeWalker=function(root,...args){
-        if(root===document.body)window.initialTranslationScans++;
+        if(root===document.body&&String(new Error().stack).includes('/assets/jm-language.js'))window.initialTranslationScans++;
         return nativeWalker(root,...args);
       };
     }""")
@@ -50,6 +50,8 @@ def fixture(page, origin):
         lang=LANGS[i]
         page.locator('#jm-language').select_option(lang)
         expect(page.locator('html')).to_have_attribute('lang',lang)
+        if i==1:
+            assert page.evaluate('window.initialTranslationScans')>0, 'Instrumentation must detect full translation on locale change'
         for n,row in enumerate(ROWS):
             expect(page.locator('#label-'+str(n))).to_have_text(row[i])
         expect(page.locator('#filter')).to_have_value('S')
