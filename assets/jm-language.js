@@ -25,17 +25,7 @@ function applyAttrs(e){
   if(v!==b.last)e.setAttribute(k,b.last);
  }
 }
-// English is the source locale. Until a visitor requests another language,
- // avoid walking text and maintaining translation snapshots needlessly.
- let hasLocalized=false;
- function freezeOptions(root){
-  if(!root.isConnected)return;
-  if(root.nodeType===Node.TEXT_NODE){const option=root.parentElement?.closest('option');if(option)freezeOptions(option);return}
-  if(root.nodeType!==Node.ELEMENT_NODE||root.closest(excluded))return;
-  if(root.matches('option')&&!root.hasAttribute('value'))root.value=root.textContent;
-  for(const option of root.querySelectorAll('option:not([value])'))if(!option.closest('#jm-language'))option.value=option.textContent;
- }
- function applyRoot(root){
+function applyRoot(root){
  if(!root.isConnected)return;
  if(root.nodeType===Node.TEXT_NODE){
   const option=root.parentElement?.closest('option');
@@ -53,9 +43,7 @@ function applyAttrs(e){
 }
 function apply(){
  if(document.documentElement.lang!==lang)document.documentElement.lang=lang;
- if(lang!=='en')hasLocalized=true;
- if(hasLocalized)applyRoot(document.body);
- else freezeOptions(document.body);
+ applyRoot(document.body);
 }
 function applyMutations(records){
  const roots=new Set();
@@ -63,7 +51,7 @@ function applyMutations(records){
   if(record.type==='characterData'){
    roots.add(record.target);
   }else if(record.type==='attributes'){
-   if(hasLocalized&&record.target.matches(attributeTargets))applyAttrs(record.target);
+   if(record.target.matches(attributeTargets))applyAttrs(record.target);
   }else{
    for(const node of record.addedNodes)roots.add(node);
   }
@@ -72,7 +60,7 @@ function applyMutations(records){
   if(!root.isConnected)continue;
   let covered=false;
   for(let parent=root.parentNode;parent;parent=parent.parentNode){if(roots.has(parent)){covered=true;break}}
-  if(!covered){if(hasLocalized)applyRoot(root);else freezeOptions(root)}
+  if(!covered)applyRoot(root);
  }
 }
 function init(){const host=document.querySelector('header .navin')||document.querySelector('header > .wrap')||document.querySelector('header');if(!host)return;let sel=document.getElementById('jm-language');if(sel?.dataset.jmLanguageReady==='true')return;if(!sel){sel=document.createElement('select');sel.id='jm-language';sel.setAttribute('aria-label','Website language');for(const [v,t] of [['en','English'],['pt-BR','Português (Brasil)'],['es','Español'],['zh-CN','简体中文']])sel.add(new Option(t,v));host.append(sel)}sel.dataset.jmLanguageReady='true';sel.value=lang;sel.addEventListener('change',()=>{lang=sel.value;try{localStorage.setItem('jm-language',lang)}catch(e){}apply()});document.addEventListener('click',e=>{const a=e.target.closest('a[href^="sms:"]');if(!a||a.closest('#jm-contact-choice'))return;const h=a.getAttribute('href');const m=h.match(/([?&]body=)([^&]*)/);if(!m)return;try{const body=decodeURIComponent(m[2]).replace(/\s+Preferred language: (?:English|Spanish|Brazilian Portuguese|Mandarin Chinese)\.?\s*$/i,'');const preferred={'en':'English','pt-BR':'Brazilian Portuguese',es:'Spanish','zh-CN':'Mandarin Chinese'}[lang];a.setAttribute('href',h.slice(0,m.index)+m[1]+encodeURIComponent(body+' Preferred language: '+preferred+'.')+h.slice(m.index+m[0].length));}catch(err){}},true);apply();new MutationObserver(applyMutations).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['placeholder','aria-label']});}document.readyState==='loading'?document.addEventListener('DOMContentLoaded',init):init()})();
