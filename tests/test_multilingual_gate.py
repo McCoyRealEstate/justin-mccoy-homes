@@ -27,14 +27,18 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
 def fixture(page, origin):
     page.route(origin+'/__language_fixture__', lambda route: route.fulfill(
         status=200, content_type='text/html; charset=utf-8', body='<!doctype html><html lang="en"><header></header><main id="fixture"></main><script defer src="/assets/jm-language.js"></script><script defer src="/assets/jm-contact.js"></script></html>'))
-    page.add_init_script("""() => {
-      const nativeWalker=document.createTreeWalker.bind(document);
-      window.initialTranslationScans=0;
-      document.createTreeWalker=function(root,...args){
-        if(root===document.body&&String(new Error().stack).includes('/assets/jm-language.js'))window.initialTranslationScans++;
-        return nativeWalker(root,...args);
-      };
-    }""")
+    # Instrument the actual served translation entry point, not browser/test
+    # framework calls to createTreeWalker. The positive control below proves
+    # that the probe detects the locale-switch traversal.
+    def instrument_translation(route):
+        response=route.fetch()
+        assert response.ok
+        source=response.text()
+        marker='function applyRoot(root){'
+        assert source.count(marker)==1
+        source='window.initialTranslationScans=0;\\n'+source.replace(marker,marker+'if(root===document.body)window.initialTranslationScans++;',1)
+        route.fulfill(response=response,body=source)
+    page.route(origin+'/assets/jm-language.js',instrument_translation)
     page.goto(origin+'/__language_fixture__')
     expect(page.locator('#jm-language')).to_have_value('en')
     assert page.evaluate("window.initialTranslationScans")==0, 'English initial load should skip translation traversal'
@@ -100,6 +104,7 @@ def fixture(page, origin):
     page.reload()
     expect(page.locator('#jm-language')).to_have_value('zh-CN')
     expect(page.locator('html')).to_have_attribute('lang','zh-CN')
+    page.unroute(origin+'/assets/jm-language.js',instrument_translation)
     page.unroute(origin+'/__language_fixture__')
 
 def routes(root, mode):
