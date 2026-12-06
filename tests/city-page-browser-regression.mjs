@@ -19,7 +19,7 @@ try {
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));
       await page.goto(origin + '/areas/' + slug + '.html', {waitUntil: 'domcontentloaded'});
-      await page.waitForFunction(() => /^\d+ communities$/.test(document.querySelector('#community-count')?.textContent||''), {timeout:30000});
+      await page.waitForFunction(() => /^\d+ homes?$/.test(document.querySelector('#count')?.textContent||''), undefined, {timeout:30000});
       assert.match(await page.locator('h1').first().innerText(), new RegExp(city.replace('.', '\.'), 'i'));
       assert.equal(await page.locator('link[rel=canonical]').getAttribute('href'), 'https://jus3d.com/areas/' + slug + '.html');
       assert.equal(await page.locator('#city').inputValue(),city);
@@ -32,6 +32,10 @@ try {
       assert.equal(await page.locator('nav[aria-label="New homes by city"] a[href="/areas/"]').innerText(),'All Cities →');
       assert.equal(await page.locator('nav[aria-label="New homes by city"] a[href="/communities/"]').innerText(),'All Communities →');
 
+      assert.equal(await page.locator('#communities').isVisible(),false);
+      await page.locator('#browse-communities').click();
+      await page.waitForFunction(() => /^\d+ communities$/.test(document.querySelector('#community-count')?.textContent||''));
+      assert.equal(await page.locator('#communities').isVisible(),true);
       assert.equal(await page.locator('#community-city').inputValue(),city);
       assert.equal(await page.locator('#city').isDisabled(),true);
       assert.equal(await page.locator('#community-city').isDisabled(),true);
@@ -51,6 +55,8 @@ try {
 
     const page=await browser.newPage({viewport});
     await page.goto(origin + '/', {waitUntil:'domcontentloaded'});
+    await page.waitForFunction(()=>/^\d+ homes?$/.test(document.querySelector('#count')?.textContent||''));
+    await page.locator('#browse-communities').click();
     await page.waitForFunction(()=>/^\d+ communities$/.test(document.querySelector('#community-count')?.textContent||''));
     assert.equal(await page.locator('#community-count').innerText(),'6 communities');
     const cityLinks=await page.locator('nav[aria-label="New homes by city"] a[href^="/areas/"]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('href')));
@@ -64,6 +70,8 @@ try {
     await page.locator('nav[aria-label="New homes by city"] a[href="/areas/winter-haven.html"]').click();
     assert.equal(await page.locator('.hero').evaluate(el=>getComputedStyle(el).backgroundColor),styles);
     await page.goto(origin+'/');
+    await page.waitForFunction(()=>/^\d+ homes?$/.test(document.querySelector('#count')?.textContent||''));
+    await page.locator('#browse-communities').click();
     await page.waitForFunction(()=>/^\d+ communities$/.test(document.querySelector('#community-count')?.textContent||''));
     assert.equal(await page.locator('#community-results a[href="/communities/villa-mar.html"]').count(),1);
     assert.equal(await page.request.get(origin+'/communities/villa-mar.html').then(r=>r.ok()),true);
