@@ -11,11 +11,11 @@ from urllib.parse import urlsplit
 from xml.etree import ElementTree as ET
 import requests
 from bs4 import BeautifulSoup
-from sitewide_seo import validate_authority
+from sitewide_seo import validate_authority, validate_visible_content
 
 ORIGIN = 'https://jus3d.com'
 
-def inspect(url, html, headers, version, require_authority=False):
+def inspect(url, html, headers, version, require_authority=False, sitemap_routes=None):
     soup = BeautifulSoup(html, 'html.parser')
     issues = []
     head = soup.head
@@ -50,14 +50,19 @@ def inspect(url, html, headers, version, require_authority=False):
             validate_authority(head,urlsplit(url).path)
         except (AssertionError, ValueError, TypeError, AttributeError) as exc:
             issues.append('Professional entity validation failed: '+str(exc))
+    if sitemap_routes is not None:
+        try:
+            validate_visible_content(head,soup,urlsplit(url).path,sitemap_routes)
+        except (AssertionError, ValueError, TypeError, AttributeError, KeyError) as exc:
+            issues.append('Visible content graph validation failed: '+str(exc))
     return issues
 
-def check(url,version):
+def check(url,version,sitemap_routes=None):
     try:
         response = requests.get(url,timeout=25,allow_redirects=False)
         issues = [] if response.status_code == 200 else ['HTTP '+str(response.status_code)]
         if not issues:
-            issues.extend(inspect(url,response.text,response.headers,version,require_authority=True))
+            issues.extend(inspect(url,response.text,response.headers,version,require_authority=True,sitemap_routes=sitemap_routes))
         return {'url':url,'status':response.status_code,'issues':issues}
     except requests.RequestException as exc:
         return {'url':url,'issues':[str(exc)]}
@@ -101,8 +106,9 @@ def main(output):
         image.verify()
     with Image.open(BytesIO(ico.content)) as image:
         assert image.format=='ICO' and image.ico.sizes()=={(16,16),(32,32),(48,48)}, 'ICO dimensions'
+    routes = frozenset(urlsplit(url).path for url in urls)
     with ThreadPoolExecutor(max_workers=4) as pool:
-        pages = list(pool.map(lambda url: check(url,version),urls))
+        pages = list(pool.map(lambda url: check(url,version,routes),urls))
     report = {'headshot_favicon_assets_verified':True,'favicon_version':version,'pages_audited':len(pages),'pages_with_issues':sum(bool(p['issues']) for p in pages),'pages':pages}
     Path(output).write_text(json.dumps(report,indent=2),encoding='utf-8')
     print(json.dumps(report,indent=2))
