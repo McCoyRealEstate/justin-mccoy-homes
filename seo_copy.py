@@ -78,8 +78,12 @@ def verified_nextgen_plans(homes):
     return sorted({NEXT_GEN_NAMES[plan] for community,plan in keys if (community,plan) in NEXT_GEN_SOURCES})
 
 def city_description(slug, city, homes=()):
+    # Callers provide only homes in this city. Materialize once because callers may pass a generator.
+    homes=tuple(homes)
     if verified_nextgen_plans(homes):
         return 'Explore Lennar new homes in '+city+', FL, including verified Next Gen® floor plans for multigenerational living. Compare communities with Justin McCoy.'
+    if any(h.get('availability')=='Move-in ready' for h in homes):
+        return 'Explore Lennar new construction homes in '+city+', FL, including move-in ready homes. Compare current listings and arrange a tour with Justin McCoy.'
     return CITY_DESCRIPTIONS.get(slug, 'Explore Lennar new homes in '+city+', FL. Compare communities, floor plans and listings with Justin McCoy.')
 
 def community_description(slug, name, city, inactive=False, homes=()):
