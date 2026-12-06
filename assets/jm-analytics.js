@@ -40,15 +40,50 @@ function preferences(trigger){
     b.addEventListener('click',()=>{choice(value);panel.remove();if(trigger)trigger.focus();});actions.append(b);
   }
   panel.append(heading,note,actions);document.body.append(panel);
-  let frame=0;
-  const position=()=>{const viewport=window.visualViewport;const height=viewport?viewport.height+viewport.offsetTop:window.innerHeight;const controls=[document.getElementById('connect-toggle'),document.getElementById('connect-options')].filter(e=>e&&e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden');const top=Math.min(height,...controls.map(e=>e.getBoundingClientRect().top));const bottom=Math.max(16,window.innerHeight-top+12);panel.style.bottom=bottom+'px';panel.style.maxHeight=Math.max(0,window.innerHeight-bottom-16)+'px';};
-  const schedule=()=>{if(!frame)frame=requestAnimationFrame(()=>{frame=0;if(panel.isConnected)position();});};
-  const observer=new MutationObserver(records=>{if(records.some(r=>!panel.contains(r.target)))schedule();});
-  observer.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class','style','hidden','aria-expanded']});
-  const resize=new ResizeObserver(schedule);resize.observe(document.body);resize.observe(panel);
-  window.addEventListener('resize',schedule);window.addEventListener('scroll',schedule,true);window.visualViewport?.addEventListener('resize',schedule);window.visualViewport?.addEventListener('scroll',schedule);
-  position();schedule();
-  panel.addEventListener('click',()=>{if(!panel.isConnected){observer.disconnect();resize.disconnect();cancelAnimationFrame(frame);window.removeEventListener('resize',schedule);window.removeEventListener('scroll',schedule,true);window.visualViewport?.removeEventListener('resize',schedule);window.visualViewport?.removeEventListener('scroll',schedule);}});
+  let frame=0,closed=false,controls=[];
+  const position=()=>{
+    const viewport=window.visualViewport;
+    const height=viewport?viewport.height+viewport.offsetTop:window.innerHeight;
+    const visible=controls.filter(e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden');
+    const top=Math.min(height,...visible.map(e=>e.getBoundingClientRect().top));
+    const bottom=Math.max(16,window.innerHeight-top+12);
+    const maxHeight=Math.max(0,window.innerHeight-bottom-16);
+    // Avoid writing identical styles (and avoid resize feedback).
+    if(panel.style.bottom!==bottom+'px')panel.style.bottom=bottom+'px';
+    if(panel.style.maxHeight!==maxHeight+'px')panel.style.maxHeight=maxHeight+'px';
+  };
+  const schedule=()=>{if(!closed&&!frame)frame=requestAnimationFrame(()=>{frame=0;if(panel.isConnected)position();});};
+  // Inventory updates change hundreds of unrelated DOM nodes. Observe only
+  // the fixed contact controls whose geometry can affect the fixed banner.
+  const controlObserver=new MutationObserver(schedule);
+  const resize=new ResizeObserver(schedule);
+  resize.observe(panel);
+  const bindControls=()=>{
+    const next=[document.getElementById('connect-toggle'),document.getElementById('connect-options')].filter(Boolean);
+    if(next.length===controls.length&&next.every((e,i)=>e===controls[i]))return;
+    controlObserver.disconnect();
+    for(const e of controls)resize.unobserve(e);
+    controls=next;
+    const parents=new Set(controls.map(e=>e.parentElement).filter(Boolean));
+    for(const parent of parents)controlObserver.observe(parent,{subtree:true,childList:true,attributes:true,attributeFilter:['class','style','hidden','aria-expanded']});
+    for(const e of controls)resize.observe(e);
+    schedule();
+  };
+  // The shared contact widget is inserted/replaced as a direct body child.
+  // Never watch arbitrary inventory descendants or body-wide attributes.
+  const bodyObserver=new MutationObserver(()=>{if(!panel.isConnected)cleanup();else bindControls();});
+  bodyObserver.observe(document.body,{childList:true});
+  function cleanup(){
+    if(closed)return;closed=true;
+    bodyObserver.disconnect();controlObserver.disconnect();resize.disconnect();
+    cancelAnimationFrame(frame);
+    window.removeEventListener('resize',schedule);window.removeEventListener('scroll',schedule,true);
+    window.visualViewport?.removeEventListener('resize',schedule);window.visualViewport?.removeEventListener('scroll',schedule);
+  }
+  window.addEventListener('resize',schedule);window.addEventListener('scroll',schedule,true);
+  window.visualViewport?.addEventListener('resize',schedule);window.visualViewport?.addEventListener('scroll',schedule);
+  bindControls();position();
+  panel.addEventListener('click',()=>{if(!panel.isConnected)cleanup();});
   if(trigger)actions.firstElementChild.focus();
 }
 function init(){
@@ -58,7 +93,7 @@ function init(){
   let saved=null;try{saved=localStorage.getItem('jm-analytics-consent');}catch{}
   if(saved==='yes')choice('yes');else if(saved==='no')choice('no');else preferences();
 }
-document.addEventListener('click',e=>{const el=e.target.closest?.('a,button');if(!el)return;const href=el.getAttribute('href')||'';let url;try{url=new URL(href,location.origin);}catch{return;}let event;
+document.addEventListener('click',e=>{if(!enabled)return;const el=e.target.closest?.('a,button');if(!el)return;const href=el.getAttribute('href')||'';let url;try{url=new URL(href,location.origin);}catch{return;}let event;
 // Capture buyer intent consistently across homepage, city, community and buyer-tool cards.
 if(el.matches('[data-save][aria-pressed="false"],button.save-home[aria-pressed="false"]'))event='add_favorite';
 else if(el.matches('button.property-details-cta[data-id],.home-card > a,a[data-jm-property]'))event='view_property';
