@@ -148,13 +148,25 @@ def check(browser,root,origin,production,viewport):
                     if key in ('description','og:description','twitter:description'):
                         self.tags.setdefault(key,[]).append(a.get('content',''))
         expected={'index.html':"Explore Lennar new homes in Orlando and Central Florida with Justin McCoy, New Home Consultant. Compare communities, floor plans and arrange a tour.",'about/index.html':'Meet Justin McCoy, a Lennar New Home Consultant in Orlando. Get help comparing Central Florida new homes, floor plans and arranging private tours.',"areas/groveland.html":"Explore Lennar new construction homes in Groveland, FL. Compare Lake County communities, floor plans and current listings with Justin McCoy.","areas/minneola.html":"Browse Lennar new homes in Minneola, FL. Compare Lake County communities and floor plans, and arrange a private tour with Justin McCoy.","areas/haines-city.html":"Explore Lennar new construction homes in Haines City, FL. Compare Polk County communities, home designs and available listings with Justin McCoy.","areas/davenport.html":"Find Lennar new homes in Davenport, FL. Compare community locations, floor plans and property details with New Home Consultant Justin McCoy.","areas/st-cloud.html":"Explore Lennar new construction homes in St. Cloud, FL. Compare Osceola County communities, floor plans and listings with Justin McCoy.","areas/winter-haven.html":"Browse Lennar new homes in Winter Haven, FL. Compare Polk County communities and current listings, and arrange a tour with Justin McCoy."}
+        import sys
+        sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+        from seo_copy import verified_nextgen_plans
+        from city_directory import city_slug, city_label
+        verified_homes=json.loads((root/'home-finder/inventory.json').read_text())
         for relative,description in expected.items():
+            if relative.startswith('areas/'):
+                slug=Path(relative).stem
+                city_homes=[h for h in verified_homes if city_slug(h.get('city',''))==slug]
+                if verified_nextgen_plans(city_homes):
+                    city=city_label(city_homes[0]['city'])
+                    description=f'Explore Lennar new homes in {city}, FL, including verified Next Gen® floor plans for multigenerational living. Compare communities with Justin McCoy.'
             path=root/relative
             assert path.is_file(),path
             meta=Metadata()
             meta.feed(path.read_text())
             assert meta.tags.get('description')==[description],(path,meta.tags)
             assert meta.tags.get('og:description')==[description],(path,meta.tags)
+            assert meta.tags.get('twitter:description')==[description],(path,meta.tags)
         # Sold-out communities must retain their truthful alternative-home metadata.
         for slug in ('waterlin','meadow-pointe'):
             path=root/'communities'/(slug+'.html')
@@ -164,7 +176,15 @@ def check(browser,root,origin,production,viewport):
             assert len(meta.tags.get('description',[]))==1,path
             assert meta.tags.get('description')==meta.tags.get('og:description'),path
             if 'Still interested in ' not in path.read_text():
-                assert ('Waterlin by Lennar' if slug=='waterlin' else 'Meadow Pointe by Lennar') in meta.tags['description'][0],path
+                community_homes=[h for h in verified_homes if h.get('community_id')==slug]
+                name='Waterlin' if slug=='waterlin' else 'Meadow Pointe'
+                if verified_nextgen_plans(community_homes):
+                    city=city_label(community_homes[0]['city'])
+                    assert meta.tags['description']==[f'Explore Lennar homes at {name} in {city}, FL, including Next Gen® floor plans for multigenerational living. Compare current listings.'],path
+                else:
+                    assert name+' by Lennar' in meta.tags['description'][0],path
+            else:
+                assert 'Next Gen®' not in meta.tags['description'][0],path
         # Verify every generated city section, not just the example screenshot.
         import re
         from html import unescape
