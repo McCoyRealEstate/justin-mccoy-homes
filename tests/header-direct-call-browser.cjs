@@ -20,12 +20,16 @@ const utility='<header><div class="wrap"><a class="brand" href="/">Justin McCoy<
  const name=path.split('/').pop();
  if(assets.includes(name))return route.fulfill({contentType:'application/javascript; charset=utf-8',body:read('assets/'+name)});
  if(path==='/favicon.ico')return route.fulfill({status:204});
- return route.fulfill({contentType:'text/html; charset=utf-8',body:'<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>*{box-sizing:border-box}body{margin:0} .wrap{margin:auto;width:calc(100% - 44px)}'+(path.startsWith('/communities/')?legacyCommunityCss:'')+css+'</style></head><body>'+(path==='/compare/'?utility:path.startsWith('/communities/')?community:header)+'<main></main><footer></footer>'+assets.map(a=>'<script defer src="/assets/'+a+'"></script>').join('')+'</body></html>'});
+ return route.fulfill({contentType:'text/html; charset=utf-8',body:'<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>*{box-sizing:border-box}body{margin:0} .wrap{margin:auto;width:calc(100% - 44px)}'+(path.startsWith('/communities/')?legacyCommunityCss:'')+css+'</style></head><body>'+(path==='/compare/'?utility:path.startsWith('/communities/')?community:header)+'<script data-jm-initial-nav="fixture">'+read('assets/site-navigation.js')+'</script><main><p>Page content</p></main><script>window.initialHeader={height:document.querySelector("header").getBoundingClientRect().height,mainTop:document.querySelector("main").getBoundingClientRect().top,select:document.querySelector("#jm-language"),languageCount:document.querySelectorAll("#jm-language").length,integrated:document.querySelector("header").classList.contains("jm-integrated-header")};</script><footer></footer>'+assets.filter(a=>a!=='site-navigation.js').map(a=>'<script defer src="/assets/'+a+'"></script>').join('')+'</body></html>'});
  });
  let baselineMenu;
  for(const path of ['/','/compare/','/communities/meadow-pointe.html']){
  await page.goto('https://jus3d.com'+path);
  const call=page.locator('#jm-header-call');await call.waitFor({state:'visible'});
+ await page.waitForFunction(()=>document.querySelector('#jm-language')?.dataset.jmLanguageReady==='true');
+ const stable=await page.evaluate(()=>{const initial=window.initialHeader;return {integrated:initial.integrated,sameControl:initial.select===document.querySelector('#jm-language'),initialCount:initial.languageCount,finalCount:document.querySelectorAll('#jm-language').length,heightDelta:Math.abs(initial.height-document.querySelector('header').getBoundingClientRect().height),mainTopDelta:Math.abs(initial.mainTop-document.querySelector('main').getBoundingClientRect().top)}});
+ assert.ok(stable.integrated&&stable.sameControl&&stable.initialCount===1&&stable.finalCount===1&&stable.heightDelta<1&&stable.mainTopDelta<1,JSON.stringify({path,width,engine:engine.name(),stable}));
+
  assert.equal(await call.count(),1);
  assert.equal(await call.getAttribute('href'),'tel:+16893216555');
  const bounds=await call.boundingBox();assert.ok(bounds.width>=44&&bounds.height>=44);
