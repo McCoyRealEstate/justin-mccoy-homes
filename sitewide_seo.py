@@ -40,7 +40,7 @@ PERSON={
     'worksFor':{'@type':'Organization','name':'Lennar','url':'https://www.lennar.com/'},
     'sameAs':list(SOCIAL_PROFILES),
     'description':'New Home Consultant with Lennar in the Orlando Division, helping buyers explore new construction homes across Central Florida.',
-    'knowsAbout':['New construction homes','Lennar Orlando communities','New home floor plans'],
+    'knowsAbout':['New construction homes','Lennar Orlando communities','New home floor plans','Next Gen® floor plans for multigenerational living','Construction status','Estimated homeownership costs'],
 }
 WEBSITE={'@type':'WebSite','@id':WEBSITE_ID,'name':'Justin McCoy | New Home Consultant','url':ORIGIN+'/', 'publisher':{'@id':PERSON_ID}}
 AUTHORITY_MARKER='JUS3D_PROFESSIONAL_ENTITY'
