@@ -3,8 +3,6 @@ on:
   workflow_dispatch:
   schedule:
     - cron: '13 13 * * 1'
-  # Audit performance-related releases after successful production deployment,
-  # not on every hourly inventory publication.
   workflow_run:
     workflows: ["Publish standalone Homepage V2"]
     types: [completed]
@@ -37,7 +35,15 @@ jobs:
         run: |
           if [ "$EVENT_NAME" != workflow_run ]; then
             echo "audit=true" >> "$GITHUB_OUTPUT"
-          elif git diff-tree --no-commit-id --name-only -r HEAD | grep -Eq '^(optimize_community_media\.py|directory_media\.py|optimize_portrait_delivery\.py|homepage-v2-preview\.html|generate_city_experience\.py|generate_community_pages\.py|assets/jm-(language|analytics)\.js|\.github/workflows/(lighthouse-performance|sitewide-lighthouse)\.yml)
+          elif git diff-tree --no-commit-id --name-only -r HEAD | grep -Eq '^(optimize_community_media\.py|directory_media\.py|optimize_portrait_delivery\.py|homepage-v2-preview\.html|generate_city_experience\.py|generate_community_pages\.py|assets/jm-(language|analytics)\.js|\.github/workflows/(lighthouse-performance|sitewide-lighthouse)\.yml)$'; then
+            echo "audit=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "audit=false" >> "$GITHUB_OUTPUT"
+            echo "No performance-sensitive source change in triggering push"
+          fi
+      - id: routes
+        if: steps.select.outputs.audit == 'true'
+        run: |
           python - <<'PY'
           import json, os, urllib.request, xml.etree.ElementTree as ET
           from urllib.parse import urlsplit
@@ -108,102 +114,6 @@ jobs:
                   subprocess.run(cmd,check=True,timeout=180)
                   data=json.loads(out.read_text())
                   row['benchmark_index']=data.get('environment',{}).get('benchmarkIndex')
-                  row['scores']={k:round(v['score']*100) if v.get('score') is not None else None for k,v in data['categories'].items()}
-                  row['metrics']={k:data['audits'][k].get('numericValue') for k in ('largest-contentful-paint','cumulative-layout-shift','total-blocking-time')}
-                  row['accessibility_issues']=[r['id'] for r in data['categories']['accessibility']['auditRefs'] if data['audits'][r['id']].get('score') is not None and data['audits'][r['id']]['score']<1]
-              except Exception as exc:
-                  row['error']=str(exc)
-                  failed=True
-              row['build_after']=build()
-              row['same_build']=bool(before and before==row['build_after'])
-              rows.append(row)
-              print(json.dumps(row),flush=True)
-          pathlib.Path('reports/summary.json').write_text(json.dumps(rows,indent=2))
-          if failed:raise SystemExit(1)
-          PY
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: sitewide-${{ matrix.device }}-${{ matrix.shard }}
-          path: reports/
-          if-no-files-found: error
-; then
-            echo "audit=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "audit=false" >> "$GITHUB_OUTPUT"
-            echo "No performance-sensitive source change in triggering push"
-          fi
-      - id: routes
-        if: steps.select.outputs.audit == 'true'
-        run: |
-          python - <<'PY'
-          import json, os, urllib.request, xml.etree.ElementTree as ET
-          from urllib.parse import urlsplit
-          def fetch(path):
-              req=urllib.request.Request('https://jus3d.com'+path,headers={'Cache-Control':'no-cache','User-Agent':'Jus3D performance audit'})
-              with urllib.request.urlopen(req,timeout=30) as r:
-                  return r.read()
-          start=json.loads(fetch('/data/build-version.json'))
-          urls=[e.text.strip() for e in ET.fromstring(fetch('/sitemap.xml')).findall('.//{*}loc')]
-          assert urls and len(urls)==len(set(urls)), 'Empty or duplicate sitemap routes'
-          for url in urls:
-              p=urlsplit(url)
-              assert p.scheme=='https' and p.netloc=='jus3d.com' and not p.query and not p.fragment, url
-          end=json.loads(fetch('/data/build-version.json'))
-          assert start==end, 'Deployment changed while planning audit; rerun'
-          chunks=[urls[i:i+8] for i in range(0,len(urls),8)]
-          matrix={'include':[{'device':d,'shard':i+1,'urls':chunk} for d in ('mobile','desktop') for i,chunk in enumerate(chunks)]}
-          with open(os.environ['GITHUB_OUTPUT'],'a') as f:
-              print('matrix='+json.dumps(matrix,separators=(',',':')),file=f)
-              print('build='+start['commit'],file=f)
-          print('Planned',len(urls),'canonical pages on both devices; initial build',start['commit'])
-          PY
-  measure:
-    needs: plan
-    runs-on: ubuntu-latest
-    timeout-minutes: 35
-    strategy:
-      fail-fast: false
-      max-parallel: 4
-      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
-    env:
-      URLS: ${{ toJSON(matrix.urls) }}
-      DEVICE: ${{ matrix.device }}
-      INITIAL_BUILD: ${{ needs.plan.outputs.build }}
-    steps:
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - run: npm install --global lighthouse@12.8.2
-      - name: Audit every assigned sitemap URL
-        run: |
-          mkdir -p reports
-          python - <<'PY'
-          import json, os, pathlib, shutil, subprocess, urllib.request
-          from urllib.parse import urlsplit
-          def build():
-              try:
-                  req=urllib.request.Request('https://jus3d.com/data/build-version.json',headers={'Cache-Control':'no-cache'})
-                  with urllib.request.urlopen(req,timeout=30) as r:
-                      return json.load(r)['commit']
-              except Exception as exc:
-                  print('Build identity unavailable:',exc)
-                  return None
-          chrome=shutil.which('google-chrome') or shutil.which('chromium')
-          assert chrome,'Chrome unavailable'
-          os.environ['CHROME_PATH']=chrome
-          device=os.environ['DEVICE']
-          rows=[]
-          failed=False
-          for i,url in enumerate(json.loads(os.environ['URLS'])):
-              before=build()
-              out=pathlib.Path('reports')/f'{i}.json'
-              cmd=['lighthouse',url,'--only-categories=performance,accessibility,best-practices,seo','--chrome-flags=--headless --no-sandbox --disable-dev-shm-usage','--output=json','--output-path='+str(out),'--quiet']
-              if device=='desktop':cmd.append('--preset=desktop')
-              row={'url':url,'device':device,'build_before':before}
-              try:
-                  subprocess.run(cmd,check=True,timeout=180)
-                  data=json.loads(out.read_text())
                   row['scores']={k:round(v['score']*100) if v.get('score') is not None else None for k,v in data['categories'].items()}
                   row['metrics']={k:data['audits'][k].get('numericValue') for k in ('largest-contentful-paint','cumulative-layout-shift','total-blocking-time')}
                   row['accessibility_issues']=[r['id'] for r in data['categories']['accessibility']['auditRefs'] if data['audits'][r['id']].get('score') is not None and data['audits'][r['id']]['score']<1]
