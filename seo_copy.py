@@ -156,5 +156,5 @@ def regional_city_guide(cities,valid_routes):
         if links:
             groups.append('<details class="county-choice"><summary>'+escape(county)+'</summary><div class="city-links">'+''.join(links)+'</div></details>')
     if not groups:return ''
-    return ('<section class="section local-search" id="regional-city-guide"><div class="wrap">'
-            '<h2>Central Florida Counties</h2><div class="county-grid">'+''.join(groups)+'</div></div></section>')
+    return ('<section class="section" id="regional-city-guide"><div class="wrap">'
+            '<div class="section-head"><div><div class="kicker">CENTRAL FLORIDA</div><h2>Counties</h2></div></div><div class="city-links county-grid">'+''.join(groups)+'</div></div></section>')

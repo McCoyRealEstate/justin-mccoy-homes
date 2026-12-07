@@ -33,8 +33,12 @@
 .jm-nextgen-card>summary::marker{color:#805d29}
 .jm-nextgen-card>p{margin:0!important;padding:0 12px 12px!important;font:400 13px/1.55 system-ui,sans-serif!important;color:#405367}
 .jm-nextgen-card>summary:focus-visible,.county-choice>summary:focus-visible{outline:3px solid #b49352;outline-offset:2px}
-#regional-city-guide .county-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:24px;align-items:start}
-#regional-city-guide .county-choice>summary{box-sizing:border-box;min-height:44px;padding:15px;border:1px solid #ded8cb;background:#fff;border-radius:8px;color:#102d49;font:650 14px/1.4 system-ui,sans-serif;cursor:pointer}
-#regional-city-guide .county-choice>summary::marker{color:#805d29}
+/* Use the city directory's shared heading, grid and button rules. */
+#regional-city-guide{border-top:1px solid #e3e0da}
+#regional-city-guide .county-grid{align-items:start}
+#regional-city-guide .county-choice{min-width:0}
+#regional-city-guide .county-choice>summary{display:block;box-sizing:border-box;cursor:pointer;list-style:none;overflow-wrap:anywhere}
+#regional-city-guide .county-choice>summary::-webkit-details-marker{display:none}
+#regional-city-guide .county-choice>summary::after{content:"→";display:inline-block;margin-inline-start:.25em}
+#regional-city-guide .county-choice[open]>summary::after{transform:rotate(90deg)}
 #regional-city-guide .county-choice .city-links{grid-template-columns:minmax(0,1fr)!important;margin-top:8px!important}
-@media(max-width:620px){#regional-city-guide .county-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#regional-city-guide .county-choice>summary{padding:12px}}
