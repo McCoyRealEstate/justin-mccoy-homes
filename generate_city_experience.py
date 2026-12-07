@@ -4,9 +4,13 @@ from pathlib import Path
 from html import escape
 from city_directory import city_routes, city_slug
 from directory_media import directory_photo
-from seo_copy import city_description, community_buyer_context, community_guide_actions, city_search_title, city_inventory_answer, regional_city_guide
+from seo_copy import city_description, community_buyer_context, community_guide_actions, city_search_title, regional_city_guide
+from nextgen_cards import install_script
 p=Path(sys.argv[1])
-base=(p/'index.html').read_text()
+base=install_script((p/'index.html').read_text())
+collection_page=p/'collections'/'index.html'
+if collection_page.is_file():
+    collection_page.write_text(install_script(collection_page.read_text()),encoding='utf-8')
 snapshot=Path(sys.argv[2]) if len(sys.argv)>2 else p/'data/inventory.json'
 feed=json.loads(snapshot.read_text())
 from xml.etree import ElementTree as ET
@@ -120,9 +124,6 @@ for slug,city in cities.items():
         # Keep a consistent buyer-focused introduction on every generated city route.
         intro='Discover new construction communities in '+city+', Florida. View each community below to compare homes, estimated payments and locations that suit your budget and lifestyle.'
         section=section.replace('</h2>','</h2><p class="sub city-community-intro">'+escape(intro)+'</p>',1)
-        answer=city_inventory_answer(city,feed['homes'],links)
-        if answer:
-            section+='<section class="section local-search" id="city-inventory-context"><div class="wrap">'+answer+'</div></section>'
 
         marker='<footer class="footer">'
         assert s.count(marker)==1, 'Missing or ambiguous city footer insertion point'
@@ -290,7 +291,7 @@ fragment=(Path(__file__).resolve().parent/'assets/advisor-section.html').read_te
 # Reuse the original signature and contact actions, without repeating the portrait.
 fragment=re.sub(r'<a\b[^>]*class="jm-advisor-portrait-link"[^>]*>\s*<img\b[^>]*>\s*</a>','',fragment,count=1)
 fragment=re.sub(r'<div class="jm-advisor-role">.*?</div>','',fragment,count=1,flags=re.S)
-body='<main id="main-content"><article class="about-profile"><section class="hero about-hero"><img class="about-portrait" src="/assets/justin-mccoy-headshot.webp" alt="Justin McCoy" width="144" height="144"><h1>About Justin McCoy</h1><p class="about-role">New Home Consultant | Lennar Homes – Orlando Division</p></section><section class="about-bio"><h2>Guiding You Home</h2><p>Buying a home is a big decision, but the process doesn’t have to be complicated.</p><p>With over 18 years of experience in sales, hospitality and customer relationships, I’ve built my career around understanding people, earning their trust and helping them make confident decisions.</p><p>Today, as a New Home Consultant with Lennar, I help families find the right home throughout Central Florida. My approach is simple: provide accurate information, communicate openly and make the experience as seamless as possible.</p><p>Whether you’re purchasing your first home, relocating to Florida or looking for more space for your family, I’m here to help.</p><p>I help buyers compare Lennar communities, including Next Gen® floor plans for multigenerational living, construction status and estimated ownership costs. I can also help confirm homesite details and arrange a private tour or digital sales presentation.</p></section><div class="about-contact">'+fragment+'<nav class="city-links" id="about-browse-links" aria-label="Explore new homes"><a href="/areas/">Explore New Homes by City</a><a href="/communities/">Browse Lennar Communities</a></nav></div></article></main>'
+body='<main id="main-content"><article class="about-profile"><section class="hero about-hero"><img class="about-portrait" src="/assets/justin-mccoy-headshot.webp" alt="Justin McCoy" width="144" height="144"><h1>About Justin McCoy</h1><p class="about-role">New Home Consultant | Lennar Homes – Orlando Division</p></section><section class="about-bio"><h2>Guiding You Home</h2><p>Buying a home is a big decision, but the process doesn’t have to be complicated.</p><p>With over 18 years of experience in sales, hospitality and customer relationships, I’ve built my career around understanding people, earning their trust and helping them make confident decisions.</p><p>Today, as a New Home Consultant with Lennar, I help families find the right home throughout Central Florida. My approach is simple: provide accurate information, communicate openly and make the experience as seamless as possible.</p><p>Whether you’re purchasing your first home, relocating to Florida or looking for more space for your family, I’m here to help.</p><p>I can help you compare Lennar communities, floor plans, estimated ownership costs and move-in timing, then arrange a private tour or digital sales presentation.</p></section><div class="about-contact">'+fragment+'<nav class="city-links" id="about-browse-links" aria-label="Explore new homes"><a href="/areas/">Explore New Homes by City</a><a href="/communities/">Browse Lennar Communities</a></nav></div></article></main>'
 (about/'index.html').write_text(head+'<body>'+header+body+footer+'</body></html>',encoding='utf-8')
 if sitemap.exists():
     tree=ET.parse(sitemap)

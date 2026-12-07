@@ -66,21 +66,6 @@ class CopyTest(unittest.TestCase):
         self.assertIn('data-nextgen-context="true"',community_buyer_context('Waterlin','St. Cloud','st-cloud',[home]))
         self.assertNotIn('data-nextgen-context',community_buyer_context('Waterlin','St. Cloud','st-cloud',[home],inactive=True))
 
-    def test_source_grounded_mccartney_answer(self):
-        from seo_copy import MCCARTNEY_GUIDE_COMMUNITIES, NEXT_GEN_SOURCES
-        for community in MCCARTNEY_GUIDE_COMMUNITIES:
-            home={'community_id':community,'plan':'McCartney','availability':'Move-in ready'}
-            doc=BeautifulSoup(community_buyer_context('Example','Groveland','groveland',[home]),'html.parser')
-            answer=doc.select_one('[data-nextgen-buyer-answer]')
-            self.assertIsNotNone(answer,community)
-            self.assertIn('private suite',answer.get_text())
-            self.assertEqual(answer.select_one('a')['href'],NEXT_GEN_SOURCES[(community,'mccartney')])
-            self.assertTrue(answer.select_one('a')['href'].endswith('/mccartney'))
-            self.assertNotIn('data-nextgen-buyer-answer',community_buyer_context('Example','Groveland','groveland',[home],inactive=True))
-            self.assertNotIn('data-nextgen-buyer-answer',community_buyer_context('Example','Groveland','groveland',[{**home,'availability':'Sold'}]))
-            self.assertNotIn('data-nextgen-buyer-answer',community_buyer_context('Example','Groveland','groveland',[{**home,'plan':'McCartney II'}]))
-            self.assertNotIn('data-nextgen-buyer-answer',community_buyer_context('Example','Groveland','groveland',[{**home,'community_id':'unknown'}]))
-
     def test_verified_move_in_ready_city_intent(self):
         home={'community_id':'fixture','plan':'Example','availability':'Move-in ready'}
         ready=city_description('haines-city','Haines City',(h for h in [home]))
@@ -101,26 +86,6 @@ class CopyTest(unittest.TestCase):
         self.assertEqual(community_search_title('Lennar at Esplanade','Kissimmee'),'Lennar at Esplanade | New Homes in Kissimmee, FL')
         self.assertEqual(community_search_title('Future Community','Future City'),'Future Community | Lennar New Homes in Future City, FL')
 
-    def test_city_inventory_answer_matches_published_scope(self):
-        from seo_copy import city_inventory_answer
-        links=[('waterlin','Waterlin')]
-        ready={'lot':'A1','city':'Saint Cloud','community_id':'waterlin','plan':'McCartney','availability':'Move-in ready'}
-        soon={**ready,'lot':'A2','availability':'Coming soon'}
-        unknown={**ready,'lot':'A3','availability':'Confirm availability','plan':'Unknown'}
-        other={**ready,'lot':'A4','city':'Davenport'}
-        unlinked={**ready,'lot':'A5','community_id':'unknown'}
-        rows=[ready,soon,unknown,other,unlinked,ready]
-        html=city_inventory_answer('St. Cloud',rows,links)
-        doc=BeautifulSoup(html,'html.parser')
-        self.assertEqual([x.get_text() for x in doc.select('strong')],['3','1','1','1'])
-        self.assertIn('McCartney',doc.get_text())
-        self.assertIn('Confirm availability:',doc.get_text())
-        self.assertNotIn('Under construction:',doc.get_text())
-        self.assertIn('Availability and construction status can change.',doc.get_text())
-        self.assertEqual(city_inventory_answer('St. Cloud',[other,unlinked],links),'')
-        self.assertEqual(city_inventory_answer('St. Cloud',[ready,{**ready,'availability':'Coming soon'}],links),'')
-        self.assertNotIn('Next Gen®',city_inventory_answer('St. Cloud',[unknown],links))
-
     def test_regional_city_guide_only_links_verified_routes(self):
         from seo_copy import regional_city_guide
         cities={'groveland':'Groveland','clermont':'Clermont','st-cloud':'St. Cloud','future-city':'Future City'}
@@ -132,9 +97,34 @@ class CopyTest(unittest.TestCase):
         self.assertNotIn('Polk County',doc.get_text())
         self.assertNotIn('Clermont',doc.get_text())
         self.assertNotIn('Future City',doc.get_text())
-        self.assertIn('not the legal county of each property',doc.get_text())
-        self.assertEqual(len(doc.select('a[href^="https://"]')),2)
+        self.assertEqual(doc.h2.get_text(),'Central Florida Counties')
+        self.assertEqual(len(doc.select('details:not([open])')),2)
+        self.assertFalse(doc.select('a[href^="https://"]'))
+        self.assertFalse(doc.select('p'))
         self.assertEqual(regional_city_guide(cities,set()),'')
+
+    def test_nextgen_card_disclosure_and_clean_overview(self):
+        from nextgen_cards import COPY,card_markup,install_script
+        for plan in ('McCartney','Steely','Jeter','Freedom','Riviera','Discovery','Independence'):
+            doc=BeautifulSoup(card_markup(plan),'html.parser')
+            self.assertEqual(doc.summary.get_text(),'What makes the '+plan+' NextGen® design different?')
+            self.assertFalse(doc.details.has_attr('open'))
+            self.assertEqual(doc.p.get_text(),COPY[plan.lower()]['description'])
+            self.assertEqual(card_markup(plan),card_markup(plan.upper()+' Next Gen®'))
+        self.assertIn('two-story',card_markup('Steely'))
+        self.assertNotIn('laundry',card_markup('Riviera'))
+        for plan in ('McCartney II','Not McCartney','Hendrix','__proto__',''):
+            self.assertEqual(card_markup(plan),'')
+        home={'community_id':'meadow-pointe','plan':'McCartney','availability':'Move-in ready'}
+        self.assertNotIn('What makes',community_buyer_context('Meadow Pointe','Groveland','groveland',[home]))
+        html=install_script('<html><head></head><body></body></html>')
+        self.assertEqual(html,install_script(html))
+        self.assertIn('jmNextGenCard',html)
+        from pathlib import Path
+        root=Path(__file__).resolve().parents[1]
+        generator=(root/'generate_city_experience.py').read_text()
+        self.assertNotIn('city-inventory-context',generator)
+        self.assertNotIn('I help buyers compare Lennar communities, including Next Gen',generator)
 
     def test_reviewed_copy(self):
         self.assertEqual(len(CITY_DESCRIPTIONS),13)
