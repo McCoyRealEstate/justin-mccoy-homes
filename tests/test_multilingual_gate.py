@@ -32,7 +32,7 @@ ROWS += [["What makes the McCartney NextGen® design different?","O que diferenc
 
 def fixture(page, origin):
     page.route(origin+'/__language_fixture__', lambda route: route.fulfill(
-        status=200, content_type='text/html; charset=utf-8', body='<!doctype html><html lang="en"><header></header><main id="fixture"></main><script defer src="/assets/jm-language.js"></script><script defer src="/assets/jm-contact.js"></script></html>'))
+        status=200, content_type='text/html; charset=utf-8', body='<!doctype html><html lang="en"><header></header><main id="fixture"></main><script src="/assets/nextgen-cards.js"></script><script defer src="/assets/jm-language.js"></script><script defer src="/assets/jm-contact.js"></script></html>'))
     page.goto(origin+'/__language_fixture__')
     expect(page.locator('#jm-language')).to_have_value('en')
     assert page.evaluate("performance.getEntriesByName('jm:language:dictionary').length")==0, 'English startup must not build the translation dictionary'
@@ -74,6 +74,23 @@ def fixture(page, origin):
       }finally{Element.prototype.querySelectorAll=native;region.remove()}
     }""")
     assert batch=={'body':1,'initial':1,'subtree':0,'value':'Coming Soon'},batch
+    page.evaluate("""() => {
+      const wrapper=document.createElement('div');wrapper.id='nextgen-fixture';
+      wrapper.innerHTML=['McCartney','Steely','Jeter','Freedom','Riviera','Discovery','Independence','Hendrix','McCartney II'].map(window.jmNextGenCard).join('');
+      document.querySelector('#fixture').append(wrapper)
+    }""")
+    disclosures=page.locator('#nextgen-fixture details')
+    expect(disclosures).to_have_count(7)
+    expect(disclosures.first.locator('p')).not_to_be_visible()
+    disclosures.first.locator('summary').click()
+    expect(disclosures.first.locator('p')).to_be_visible()
+    disclosures.first.locator('summary').click()
+    expect(disclosures.first.locator('p')).not_to_be_visible()
+    page.locator('#jm-language').select_option('es')
+    expect(disclosures.first.locator('summary')).to_have_text('¿Qué distingue al diseño McCartney NextGen®?')
+    page.locator('#jm-language').select_option('en')
+    expect(disclosures.first.locator('summary')).to_have_text('What makes the McCartney NextGen® design different?')
+    page.locator('#nextgen-fixture').evaluate('el=>el.remove()')
     page.evaluate("""rows => {
       const host=document.querySelector('#fixture');
       for(const [i,row] of rows.entries()) {
