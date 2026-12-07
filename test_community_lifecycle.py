@@ -12,6 +12,9 @@ with tempfile.TemporaryDirectory() as tmp:
     shutil.copy(pathlib.Path(__file__).with_name('community_lifecycle.py'),root)
     shutil.copy(pathlib.Path(__file__).with_name('city_directory.py'),root)
     shutil.copy(pathlib.Path(__file__).with_name('seo_copy.py'),root)
+    shutil.copy(pathlib.Path(__file__).with_name('nextgen_cards.py'),root)
+    (root/'assets').mkdir()
+    shutil.copy(pathlib.Path(__file__).resolve().parent/'assets/nextgen-cards.js',root/'assets')
     (root/'data').mkdir()
     (root/'sitemap.xml').write_text('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"/>')
     bridge={'id':'bridgewalk','community':'Bridgewalk','city':'St. Cloud'}
@@ -48,4 +51,9 @@ with tempfile.TemporaryDirectory() as tmp:
     assert 'id="filter-query"' in restored and 'id="community-view-homes"' in restored
     for page in (active,empty,removed,restored):
         assert '<h2>Buyer Services</h2>' not in page, 'Redundant buyer services section returned'
-    print('Community lifecycle fixture passed: active, empty, removed, restored')
+    nextgen=render([bridge,nearby],[{**home(bridge,'4'),'plan':'Freedom'},home(bridge,'5'),home(nearby,'2')])
+    assert nextgen.count('<details class="jm-nextgen-card">')==1
+    assert '<summary>NextGen® Suite - A Home within a Home</summary>' in nextgen
+    assert '<details class="jm-nextgen-card" open' not in nextgen
+    assert 'data-nextgen-buyer-answer' not in nextgen
+    print('Community lifecycle fixture passed: active, empty, removed, restored, NextGen cards')

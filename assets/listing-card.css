@@ -26,3 +26,15 @@
 .community-more-homes{display:block;margin:18px auto;padding:13px 20px;min-height:44px;background:#d8b372!important;color:#061526!important;border:0;border-radius:3px;font:800 15px/1.4 system-ui,-apple-system,sans-serif;cursor:pointer}
 .community-more-homes[hidden]{display:none!important}
 .community-more-homes:focus-visible{outline:3px solid #10263e;outline-offset:3px}
+
+/* User-approved compact disclosures, closed by default and styled like the existing cards. */
+.jm-nextgen-card{box-sizing:border-box;max-width:100%;min-width:0;margin:8px 0;border:1px solid #ded8cb;border-radius:6px;background:#fff;color:#102d49;text-align:left}
+.jm-nextgen-card>summary{box-sizing:border-box;min-height:44px;padding:10px 12px;font:650 12px/1.4 system-ui,sans-serif;cursor:pointer;overflow-wrap:anywhere}
+.jm-nextgen-card>summary::marker{color:#805d29}
+.jm-nextgen-card>p{margin:0!important;padding:0 12px 12px!important;font:400 13px/1.55 system-ui,sans-serif!important;color:#405367}
+.jm-nextgen-card>summary:focus-visible,.county-choice>summary:focus-visible{outline:3px solid #b49352;outline-offset:2px}
+#regional-city-guide .county-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:24px;align-items:start}
+#regional-city-guide .county-choice>summary{box-sizing:border-box;min-height:44px;padding:15px;border:1px solid #ded8cb;background:#fff;border-radius:8px;color:#102d49;font:650 14px/1.4 system-ui,sans-serif;cursor:pointer}
+#regional-city-guide .county-choice>summary::marker{color:#805d29}
+#regional-city-guide .county-choice .city-links{grid-template-columns:minmax(0,1fr)!important;margin-top:8px!important}
+@media(max-width:620px){#regional-city-guide .county-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#regional-city-guide .county-choice>summary{padding:12px}}

@@ -96,23 +96,6 @@ def community_description(slug, name, city, inactive=False, homes=()):
 
 # Public buyer context uses verified route identity and current listing names only.
 # Never infer amenities, completion dates, prices or availability from floor plans.
-# Stable official plan pages checked for the exact McCartney suite configuration.
-# No dimensions, appliances, price or availability are inferred from the plan.
-MCCARTNEY_GUIDE_COMMUNITIES=frozenset(('meadow-pointe','sugarloaf-ridge','waterlin','providence','reedy-isle','westview'))
-def mccartney_buyer_answer(homes):
-    from html import escape
-    from community_lifecycle import ACTIVE_AVAILABILITY
-    keys={str(h.get('community_id','')) for h in homes if h.get('availability') in ACTIVE_AVAILABILITY and str(h.get('plan','')).strip().casefold()=='mccartney'}
-    if len(keys)!=1:return ''
-    community=next(iter(keys))
-    if community not in MCCARTNEY_GUIDE_COMMUNITIES:return ''
-    source=NEXT_GEN_SOURCES[(community,'mccartney')]
-    return ('<div data-nextgen-buyer-answer="true">'
-            '<p class="sub"><strong>'+"What makes the McCartney Next Gen® design different?"+'</strong></p>'
-            '<p class="sub">'+"The McCartney is a single-story home with a private suite for multigenerational living. The suite has its own entrance, living space, kitchenette, bedroom, bathroom and laundry area."+'</p>'
-            '<p class="sub">'+"When comparing homes, check how the suite connects to the main living area, the space needed for daily activities and the features included with the specific homesite. Confirm current pricing and availability with Justin McCoy."+'</p>'
-            '<p class="sub"><a href="'+escape(source,quote=True)+'" target="_blank" rel="noopener noreferrer">'+"View the official Lennar McCartney floor plan"+'</a></p></div>')
-
 def community_buyer_context(name, city, city_route, homes=(), inactive=False):
     from html import escape
     from community_lifecycle import ACTIVE_AVAILABILITY
@@ -138,8 +121,6 @@ def community_buyer_context(name, city, city_route, homes=(), inactive=False):
     nextgen=verified_nextgen_plans(homes) if not inactive else []
     if nextgen:
         examples+='<p class="sub" data-nextgen-context="true"><span>Next Gen® floor plans for multigenerational living:</span> <span data-seo-plan-examples="true">'+e(', '.join(nextgen))+'</span></p>'
-    if not inactive:
-        examples+=mccartney_buyer_answer(homes)
     return ('<section class="content local-search" id="community-buyer-context">'
             '<p class="sub">'+e(intro)+'</p><p class="sub">'+e(advice)+'</p>'+examples+'</section>')
 
@@ -156,54 +137,24 @@ def community_guide_actions(city, city_route):
             '<a href="/about/">Meet your New Home Consultant</a></nav></section>')
 
 
-def city_inventory_answer(city, homes, community_links):
-    """Summarize the same published snapshot as the city listings, without new claims."""
-    from html import escape
-    from city_directory import city_slug
-    from collections import Counter
-    ids={ident for ident,_ in community_links}
-    listings={}
-    for home in homes:
-        if city_slug(home.get('city',''))!=city_slug(city) or home.get('community_id') not in ids:
-            continue
-        lot=str(home.get('lot') or '').strip()
-        if not lot:continue
-        # Never silently aggregate contradictory duplicates.
-        if lot in listings and listings[lot]!=home:return ''
-        listings[lot]=home
-    if not listings:return ''
-    groups=('Move-in ready','Under construction','Coming soon','Confirm availability')
-    counts=Counter(h.get('availability') if h.get('availability') in groups else 'Confirm availability' for h in listings.values())
-    fragments=['<span>Listings in the published inventory:</span> <strong>'+str(len(listings))+'</strong>']
-    fragments.extend('<span>'+label+':</span> <strong>'+str(counts[label])+'</strong>' for label in groups if counts[label])
-    result='<div data-city-inventory-answer="true"><p class="sub">'+' · '.join(fragments)+'</p>'
-    nextgen=verified_nextgen_plans(listings.values())
-    if nextgen:
-        result+='<p class="sub"><span>Next Gen® floor plans for multigenerational living:</span> <span data-seo-plan-examples="true">'+escape(', '.join(nextgen))+'</span></p>'
-    return result+'<p class="sub">Availability and construction status can change. Confirm the specific home before making plans.</p></div>'
-
-
-# Verified municipal groupings, not parcel-level jurisdiction. New unknown city
-# routes remain in the primary directory until their geography is reviewed.
-COUNTY_CITY_GUIDES = (
-    ('Lake County', ('groveland','clermont','minneola','eustis'), 'https://www.lakecountyfl.gov/296/Purchasing-Bids'),
-    ('Polk County', ('davenport','haines-city','dundee','eagle-lake','lake-wales','winter-haven'), 'https://gis.polk-county.net/hosting/rest/services/All-In-One_Viewer/Roads_Map/MapServer/42'),
-    ('Osceola County', ('kissimmee','st-cloud'), 'https://www.osceola.org/Community/About-Osceola-County/Cities-and-Communities'),
-    ('Volusia County', ('edgewater',), 'https://www.volusia.org/services/emergency-services/emergency-management/pin/city-information.stml'),
+# Reviewed city-area groupings. No parcel-level county claims or new routes.
+COUNTY_CITY_GUIDES=(
+    ('Lake County',('groveland','clermont','minneola','eustis')),
+    ('Polk County',('davenport','haines-city','dundee','eagle-lake','lake-wales','winter-haven')),
+    ('Osceola County',('kissimmee','st-cloud')),
+    ('Volusia County',('edgewater',)),
 )
-
-def regional_city_guide(cities, valid_routes):
+def regional_city_guide(cities,valid_routes):
     from html import escape
     groups=[]
-    for county, slugs, source in COUNTY_CITY_GUIDES:
+    for county,slugs in COUNTY_CITY_GUIDES:
         links=[]
         for slug in slugs:
             route='/areas/'+slug+'.html'
             if slug in cities and route in valid_routes:
-                links.append('<a href="'+route+'">'+escape(cities[slug])+'</a>')
+                links.append('<a href="'+route+'">'+escape(cities[slug])+' →</a>')
         if links:
-            groups.append('<p class="sub"><strong>'+escape(county)+'</strong>: '+', '.join(links)+' · <a href="'+escape(source,quote=True)+'" target="_blank" rel="noopener noreferrer">County information</a></p>')
+            groups.append('<details class="county-choice"><summary>'+escape(county)+'</summary><div class="city-links">'+''.join(links)+'</div></details>')
     if not groups:return ''
     return ('<section class="section local-search" id="regional-city-guide"><div class="wrap">'
-            '<h2>Explore Central Florida new homes by county area</h2>'
-            '<p class="sub">'+"Compare city guides and current Lennar home listings across Central Florida. These groups describe city areas, not the legal county of each property. Confirm the location and ownership costs of the specific homesite with Justin McCoy."+'</p>'+''.join(groups)+'</div></section>')
+            '<h2>Central Florida Counties</h2><div class="county-grid">'+''.join(groups)+'</div></div></section>')
