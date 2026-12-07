@@ -9,6 +9,8 @@ on:
       - 'tests/test_community_media.py'
       - 'tests/test_directory_media.py'
       - 'seo_copy.py'
+      - 'nextgen_cards.py'
+      - 'assets/nextgen-cards.js'
       - 'tests/directory-hub-regression.mjs'
       - 'generate_community_pages.py'
       - 'assets/community-favorites.js'
@@ -27,6 +29,8 @@ on:
       - 'tests/test_community_media.py'
       - 'tests/test_directory_media.py'
       - 'seo_copy.py'
+      - 'nextgen_cards.py'
+      - 'assets/nextgen-cards.js'
       - 'tests/directory-hub-regression.mjs'
       - 'city_directory.py'
       - 'generate_community_pages.py'
@@ -104,7 +108,7 @@ jobs:
           (root/'sitemap.xml').write_text('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"/>')
           PY
           # Community generator resolves its output relative to its own script.
-          cp city_directory.py seo_copy.py /tmp/jus3d-city-test/
+          cp city_directory.py seo_copy.py nextgen_cards.py /tmp/jus3d-city-test/
           cp generate_community_pages.py /tmp/jus3d-city-test/generate_community_pages.py
           cp community_lifecycle.py /tmp/jus3d-city-test/community_lifecycle.py
           (cd /tmp/jus3d-city-test && python generate_community_pages.py data/inventory.json)
