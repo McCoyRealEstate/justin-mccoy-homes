@@ -121,9 +121,6 @@ for slug,city in cities.items():
         s=re.sub(r'<script type="application/ld\+json">.*?</script>',lambda _: '<script type="application/ld+json">'+json.dumps(schema)+'</script>',s,count=1,flags=re.S)
         # Use the existing footer area and native link styling; no new hero or controls.
         section='<section class="section local-search" id="city-community-seo" aria-label="Lennar communities in '+escape(city)+'"><div class="wrap"><h2>Communities in '+escape(city)+'</h2><nav class="city-links" aria-label="Community guides">'+''.join('<a href="/communities/'+ident+'.html">'+escape(name)+' →</a>' for ident,name in links)+'</nav></div></section>'
-        # Keep a consistent buyer-focused introduction on every generated city route.
-        intro='Discover new construction communities in '+city+', Florida. View each community below to compare homes, estimated payments and locations that suit your budget and lifestyle.'
-        section=section.replace('</h2>','</h2><p class="sub city-community-intro">'+escape(intro)+'</p>',1)
 
         marker='<footer class="footer">'
         assert s.count(marker)==1, 'Missing or ambiguous city footer insertion point'
@@ -155,7 +152,7 @@ def directory_hub(kind):
     folder.mkdir(exist_ok=True)
     target=folder/'index.html'
     canonical='https://jus3d.com/'+kind+'/'
-    heading='Explore Our Communities' if community_mode else 'Explore Central Florida'
+    heading='Explore Our Communities' if community_mode else 'Explore by City'
     description='Explore Lennar communities across Central Florida, compare community locations and browse new homes with Orlando New Home Consultant Justin McCoy.' if community_mode else 'Browse Lennar new construction homes by Central Florida city, compare local communities and floor plans, and arrange a tour with Justin McCoy.'
     title=('Lennar Communities Near Orlando | Justin McCoy' if community_mode else 'New Homes by City Near Orlando | Justin McCoy')
     head=base.split('<body>',1)[0]
