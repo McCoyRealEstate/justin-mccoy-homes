@@ -26,17 +26,14 @@ function applyAttrs(e){
  }
 }
 // Only localized sessions need source-text snapshots and reverse translation.
-let translationActive=false;
-function freezeOptionValues(root){
- if(!root.isConnected)return;
- if(root.nodeType===Node.TEXT_NODE){
-  const option=root.parentElement?.closest('option');
-  if(option)freezeOptionValues(option);
-  return;
- }
- if(root.nodeType!==Node.ELEMENT_NODE||root.closest(excluded))return;
- if(root.matches('option:not([value])'))root.value=root.textContent;
- for(const option of root.querySelectorAll('option:not([value])'))if(!option.closest('#jm-language'))option.value=option.textContent;
+let translationActive=false,observer;
+function freezeOptionValues(){
+ // English needs only stable option identities, not text/attribute snapshots.
+ // One selector for the whole batch replaces thousands of subtree inspections.
+ for(const option of document.body.querySelectorAll('option:not([value])'))if(!option.closest(excluded))option.value=option.textContent;
+}
+function observeLanguage(){
+ observer.observe(document.body,translationActive?{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['placeholder','aria-label']}:{subtree:true,childList:true});
 }
 function applyRoot(root){
  if(!root.isConnected)return;
@@ -56,11 +53,19 @@ function applyRoot(root){
 }
 function apply(){
  if(document.documentElement.lang!==lang)document.documentElement.lang=lang;
- if(lang!=='en')translationActive=true;
+ if(lang!=='en'&&!translationActive){
+  translationActive=true;
+  if(observer){observer.disconnect();observeLanguage()}
+ }
  if(translationActive)applyRoot(document.body);
- else freezeOptionValues(document.body);
+ else freezeOptionValues();
 }
 function applyMutations(records){
+ if(!translationActive){
+  // Removal-only and text/attribute-only changes cannot introduce new options.
+  if(records.some(record=>record.addedNodes.length))freezeOptionValues();
+  return;
+ }
  const roots=new Set();
  for(const record of records){
   if(record.type==='characterData'){
@@ -75,7 +80,7 @@ function applyMutations(records){
   if(!root.isConnected)continue;
   let covered=false;
   for(let parent=root.parentNode;parent;parent=parent.parentNode){if(roots.has(parent)){covered=true;break}}
-  if(!covered){if(translationActive)applyRoot(root);else freezeOptionValues(root)}
+  if(!covered)applyRoot(root)
  }
 }
-function init(){const start=performance.now();const host=document.querySelector('header .navin')||document.querySelector('header > .wrap')||document.querySelector('header');if(!host)return;let sel=document.getElementById('jm-language');if(sel?.dataset.jmLanguageReady==='true')return;if(!sel){sel=document.createElement('select');sel.id='jm-language';sel.setAttribute('aria-label','Website language');for(const [v,t] of [['en','English'],['pt-BR','Português (Brasil)'],['es','Español'],['zh-CN','简体中文']])sel.add(new Option(t,v));host.append(sel)}sel.dataset.jmLanguageReady='true';sel.value=lang;sel.addEventListener('change',()=>{lang=sel.value;try{localStorage.setItem('jm-language',lang)}catch(e){}apply()});document.addEventListener('click',e=>{const a=e.target.closest('a[href^="sms:"]');if(!a||a.closest('#jm-contact-choice'))return;const h=a.getAttribute('href');const m=h.match(/([?&]body=)([^&]*)/);if(!m)return;try{const body=decodeURIComponent(m[2]).replace(/\s+Preferred language: (?:English|Spanish|Brazilian Portuguese|Mandarin Chinese)\.?\s*$/i,'');const preferred={'en':'English','pt-BR':'Brazilian Portuguese',es:'Spanish','zh-CN':'Mandarin Chinese'}[lang];a.setAttribute('href',h.slice(0,m.index)+m[1]+encodeURIComponent(body+' Preferred language: '+preferred+'.')+h.slice(m.index+m[0].length));}catch(err){}},true);apply();new MutationObserver(applyMutations).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['placeholder','aria-label']});performance.measure('jm:language:init',{start,end:performance.now()});}document.readyState==='loading'?document.addEventListener('DOMContentLoaded',init):init()})();
+function init(){const start=performance.now();const host=document.querySelector('header .navin')||document.querySelector('header > .wrap')||document.querySelector('header');if(!host)return;let sel=document.getElementById('jm-language');if(sel?.dataset.jmLanguageReady==='true')return;if(!sel){sel=document.createElement('select');sel.id='jm-language';sel.setAttribute('aria-label','Website language');for(const [v,t] of [['en','English'],['pt-BR','Português (Brasil)'],['es','Español'],['zh-CN','简体中文']])sel.add(new Option(t,v));host.append(sel)}sel.dataset.jmLanguageReady='true';sel.value=lang;sel.addEventListener('change',()=>{lang=sel.value;try{localStorage.setItem('jm-language',lang)}catch(e){}apply()});document.addEventListener('click',e=>{const a=e.target.closest('a[href^="sms:"]');if(!a||a.closest('#jm-contact-choice'))return;const h=a.getAttribute('href');const m=h.match(/([?&]body=)([^&]*)/);if(!m)return;try{const body=decodeURIComponent(m[2]).replace(/\s+Preferred language: (?:English|Spanish|Brazilian Portuguese|Mandarin Chinese)\.?\s*$/i,'');const preferred={'en':'English','pt-BR':'Brazilian Portuguese',es:'Spanish','zh-CN':'Mandarin Chinese'}[lang];a.setAttribute('href',h.slice(0,m.index)+m[1]+encodeURIComponent(body+' Preferred language: '+preferred+'.')+h.slice(m.index+m[0].length));}catch(err){}},true);apply();observer=new MutationObserver(applyMutations);observeLanguage();performance.measure('jm:language:init',{start,end:performance.now()});}document.readyState==='loading'?document.addEventListener('DOMContentLoaded',init):init()})();
