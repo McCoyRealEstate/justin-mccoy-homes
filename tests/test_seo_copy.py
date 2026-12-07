@@ -66,6 +66,21 @@ class CopyTest(unittest.TestCase):
         self.assertIn('data-nextgen-context="true"',community_buyer_context('Waterlin','St. Cloud','st-cloud',[home]))
         self.assertNotIn('data-nextgen-context',community_buyer_context('Waterlin','St. Cloud','st-cloud',[home],inactive=True))
 
+    def test_source_grounded_mccartney_answer(self):
+        from seo_copy import MCCARTNEY_GUIDE_COMMUNITIES, NEXT_GEN_SOURCES
+        for community in MCCARTNEY_GUIDE_COMMUNITIES:
+            home={'community_id':community,'plan':'McCartney','availability':'Move-in ready'}
+            doc=BeautifulSoup(community_buyer_context('Example','Groveland','groveland',[home]),'html.parser')
+            answer=doc.select_one('[data-nextgen-buyer-answer]')
+            self.assertIsNotNone(answer,community)
+            self.assertIn('private suite',answer.get_text())
+            self.assertEqual(answer.select_one('a')['href'],NEXT_GEN_SOURCES[(community,'mccartney')])
+            self.assertTrue(answer.select_one('a')['href'].endswith('/mccartney'))
+            self.assertNotIn('data-nextgen-buyer-answer',community_buyer_context('Example','Groveland','groveland',[home],inactive=True))
+            self.assertNotIn('data-nextgen-buyer-answer',community_buyer_context('Example','Groveland','groveland',[{**home,'availability':'Sold'}]))
+            self.assertNotIn('data-nextgen-buyer-answer',community_buyer_context('Example','Groveland','groveland',[{**home,'plan':'McCartney II'}]))
+            self.assertNotIn('data-nextgen-buyer-answer',community_buyer_context('Example','Groveland','groveland',[{**home,'community_id':'unknown'}]))
+
     def test_verified_move_in_ready_city_intent(self):
         home={'community_id':'fixture','plan':'Example','availability':'Move-in ready'}
         ready=city_description('haines-city','Haines City',(h for h in [home]))

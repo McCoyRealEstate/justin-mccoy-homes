@@ -57,7 +57,7 @@ def community_search_title(name, city):
 # Reviewed official Lennar plan pages. Match community ID AND exact plan name;
 # never infer a suite from bedroom count or advertise a sold-out floor plan.
 NEXT_GEN_SOURCES = {
-    ('meadow-pointe','mccartney'): 'https://www.lennar.com/new-homes/florida/orlando/groveland/meadow-pointe/classic-collection/mccartney/2636072m116',
+    ('meadow-pointe','mccartney'): 'https://www.lennar.com/new-homes/florida/orlando/groveland/meadow-pointe/classic-collection/mccartney',
     ('hidden-ridge','mccartney'): 'https://www.lennar.com/new-homes/florida/orlando/groveland/hidden-ridge/estate-collection/mccartney',
     ('hidden-ridge','discovery'): 'https://www.lennar.com/new-homes/florida/orlando/groveland/hidden-ridge/estate-collection/discovery',
     ('meadow-pointe','independence'): 'https://www.lennar.com/new-homes/florida/orlando/groveland/meadow-pointe/legacy-collection/independence',
@@ -67,7 +67,7 @@ NEXT_GEN_SOURCES = {
     ('reedy-isle','mccartney'): 'https://www.lennar.com/new-homes/florida/orlando/davenport/reedy-isle/classic-collection/mccartney',
     ('ranches-at-lake-mcleod','mccartney'): 'https://www.lennar.com/new-homes/florida/orlando/eagle-lake/ranches-at-lake-mcleod/classic-collection/mccartney/26370721137',
     ('sanctuary-at-wellness-ridge2','mccartney'): 'https://www.lennar.com/new-homes/florida/orlando/clermont/sanctuary-at-wellness-ridge2/classic-collection/mccartney',
-    ('westview','mccartney'): 'https://www.lennar.com/new-homes/florida/orlando/kissimmee/westview/classic-collection/mccartney/11196730463',
+    ('westview','mccartney'): 'https://www.lennar.com/new-homes/florida/orlando/kissimmee/westview/classic-collection/mccartney',
     ('the-glades-at-crossprairie','mccartney'): 'https://www.lennar.com/new-homes/florida/orlando/saint-cloud/the-glades-at-crossprairie/classic-collection/mccartney',
 }
 NEXT_GEN_NAMES={'mccartney':'McCartney','discovery':'Discovery','independence':'Independence'}
@@ -96,11 +96,29 @@ def community_description(slug, name, city, inactive=False, homes=()):
 
 # Public buyer context uses verified route identity and current listing names only.
 # Never infer amenities, completion dates, prices or availability from floor plans.
+# Stable official plan pages checked for the exact McCartney suite configuration.
+# No dimensions, appliances, price or availability are inferred from the plan.
+MCCARTNEY_GUIDE_COMMUNITIES=frozenset(('meadow-pointe','sugarloaf-ridge','waterlin','providence','reedy-isle','westview'))
+def mccartney_buyer_answer(homes):
+    from html import escape
+    from community_lifecycle import ACTIVE_AVAILABILITY
+    keys={str(h.get('community_id','')) for h in homes if h.get('availability') in ACTIVE_AVAILABILITY and str(h.get('plan','')).strip().casefold()=='mccartney'}
+    if len(keys)!=1:return ''
+    community=next(iter(keys))
+    if community not in MCCARTNEY_GUIDE_COMMUNITIES:return ''
+    source=NEXT_GEN_SOURCES[(community,'mccartney')]
+    return ('<div data-nextgen-buyer-answer="true">'
+            '<p class="sub"><strong>'+"What makes the McCartney Next Gen® design different?"+'</strong></p>'
+            '<p class="sub">'+"The McCartney is a single-story home with a private suite for multigenerational living. The suite has its own entrance, living space, kitchenette, bedroom, bathroom and laundry area."+'</p>'
+            '<p class="sub">'+"When comparing homes, check how the suite connects to the main living area, the space needed for daily activities and the features included with the specific homesite. Confirm current pricing and availability with Justin McCoy."+'</p>'
+            '<p class="sub"><a href="'+escape(source,quote=True)+'" target="_blank" rel="noopener noreferrer">'+"View the official Lennar McCartney floor plan"+'</a></p></div>')
+
 def community_buyer_context(name, city, city_route, homes=(), inactive=False):
     from html import escape
     from community_lifecycle import ACTIVE_AVAILABILITY
     from city_directory import city_label
     import re
+    homes=tuple(homes)
     name=str(name).strip()
     city=city_label(city)
     e=lambda v:escape(str(v),quote=True)
@@ -120,6 +138,8 @@ def community_buyer_context(name, city, city_route, homes=(), inactive=False):
     nextgen=verified_nextgen_plans(homes) if not inactive else []
     if nextgen:
         examples+='<p class="sub" data-nextgen-context="true"><span>Next Gen® floor plans for multigenerational living:</span> <span data-seo-plan-examples="true">'+e(', '.join(nextgen))+'</span></p>'
+    if not inactive:
+        examples+=mccartney_buyer_answer(homes)
     return ('<section class="content local-search" id="community-buyer-context">'
             '<p class="sub">'+e(intro)+'</p><p class="sub">'+e(advice)+'</p>'+examples+'</section>')
 
