@@ -17,7 +17,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: indexnow-${{ github.event_name == 'pull_request' && github.ref || 'production' }}
+  group: indexnow-${{ github.event_name == 'workflow_run' && (github.event.workflow_run.conclusion != 'success' || github.event.workflow_run.head_branch != 'main') && github.run_id || github.event_name == 'pull_request' && github.ref || 'production' }}
   cancel-in-progress: false
 
 jobs:

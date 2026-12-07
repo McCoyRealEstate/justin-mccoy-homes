@@ -7,7 +7,7 @@ on:
     workflows: ["Publish standalone Homepage V2"]
     types: [completed]
 concurrency:
-  group: page-spacing-regression-${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_branch || github.run_id }}
+  group: page-spacing-regression-${{ github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch || github.run_id }}
   cancel-in-progress: true
 jobs:
   spacing:

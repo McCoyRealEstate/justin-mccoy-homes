@@ -21,7 +21,7 @@ permissions:
   pages: write
   id-token: write
 concurrency:
-  group: pages-v2-production
+  group: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.conclusion != 'success' && format('pages-v2-skipped-{0}', github.run_id) || 'pages-v2-production' }}
   cancel-in-progress: false
 jobs:
   publish:
