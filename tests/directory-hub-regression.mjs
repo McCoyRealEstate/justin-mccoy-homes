@@ -18,7 +18,7 @@ for (const [engine,options] of [[chromium,{viewport:{width:1440,height:900}}],[w
  assert.equal(await page.locator('#results[data-inventory-pending]').count(),0,'Remove initial reservation after load');
  await page.unroute(feedPattern);
  const background=await page.locator('.hero').evaluate(e=>getComputedStyle(e).backgroundColor);
- for(const [route,heading,link] of [['communities','Explore Our Communities','/communities/villa-mar.html'],['areas','Explore by City','/areas/winter-haven.html']]){
+ for(const [route,heading,link] of [['communities','Explore Our Communities','/communities/villa-mar.html'],['areas','Explore Central Florida','/areas/winter-haven.html']]){
  await page.goto('http://localhost:8765/'+route+'/');
  assert.equal(await page.locator('h1').innerText(),heading);
  assert.equal(await page.title(),route==='communities'?'Lennar Communities Near Orlando | Justin McCoy':'New Homes by City Near Orlando | Justin McCoy');
@@ -29,7 +29,7 @@ for (const [engine,options] of [[chromium,{viewport:{width:1440,height:900}}],[w
  // Exercise the shared timestamp guard even if a cached build still loads the script.
  await page.addScriptTag({url:'http://localhost:8765/assets/inventory-freshness.js'});
  if(route==='communities')await page.locator('main [role=status]').filter({hasText:/Last (?:updated|checked)/}).waitFor();
- else assert.equal(await page.locator('main [role=status]').count(),0,'Explore by City must not display a timestamp');
+ else assert.equal(await page.locator('main [role=status]').count(),0,'Explore Central Florida must not display a timestamp');
 
  if(route==='communities'){
  const cards=page.locator('#community-results .community-item');

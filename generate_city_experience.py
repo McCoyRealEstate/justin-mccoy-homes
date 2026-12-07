@@ -155,7 +155,7 @@ def directory_hub(kind):
     folder.mkdir(exist_ok=True)
     target=folder/'index.html'
     canonical='https://jus3d.com/'+kind+'/'
-    heading='Explore Our Communities' if community_mode else 'Explore by City'
+    heading='Explore Our Communities' if community_mode else 'Explore Central Florida'
     description='Explore Lennar communities across Central Florida, compare community locations and browse new homes with Orlando New Home Consultant Justin McCoy.' if community_mode else 'Browse Lennar new construction homes by Central Florida city, compare local communities and floor plans, and arrange a tour with Justin McCoy.'
     title=('Lennar Communities Near Orlando | Justin McCoy' if community_mode else 'New Homes by City Near Orlando | Justin McCoy')
     head=base.split('<body>',1)[0]

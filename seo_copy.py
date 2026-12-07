@@ -118,9 +118,6 @@ def community_buyer_context(name, city, city_route, homes=(), inactive=False):
     examples=''
     if not inactive and plans:
         examples='<p class="sub"><span>Floor plan examples:</span> <span data-seo-plan-examples="true">'+e(', '.join(plans[:4]))+'</span></p>'
-    nextgen=verified_nextgen_plans(homes) if not inactive else []
-    if nextgen:
-        examples+='<p class="sub" data-nextgen-context="true"><span>Next Gen® floor plans for multigenerational living:</span> <span data-seo-plan-examples="true">'+e(', '.join(nextgen))+'</span></p>'
     return ('<section class="content local-search" id="community-buyer-context">'
             '<p class="sub">'+e(intro)+'</p><p class="sub">'+e(advice)+'</p>'+examples+'</section>')
 
@@ -156,5 +153,5 @@ def regional_city_guide(cities,valid_routes):
         if links:
             groups.append('<details class="county-choice"><summary>'+escape(county)+'</summary><div class="city-links">'+''.join(links)+'</div></details>')
     if not groups:return ''
-    return ('<section class="section local-search" id="regional-city-guide"><div class="wrap">'
-            '<h2>Central Florida Counties</h2><div class="county-grid">'+''.join(groups)+'</div></div></section>')
+    return ('<section class="section" id="regional-city-guide"><div class="wrap">'
+            '<div class="section-head"><div><div class="kicker">CENTRAL FLORIDA</div><h2>Counties</h2></div></div><div class="city-links county-grid">'+''.join(groups)+'</div></div></section>')

@@ -63,7 +63,7 @@ class CopyTest(unittest.TestCase):
         self.assertEqual(community_description('waterlin','Waterlin','Saint Cloud',homes=[home]),community_description('waterlin','Waterlin','St. Cloud',homes=[home]))
         self.assertNotIn('Next Gen®',community_description('waterlin','Waterlin','St. Cloud',inactive=True,homes=[home]))
         self.assertNotIn('Next Gen®',community_description('westview','Westview','Kissimmee',homes=[home]))
-        self.assertIn('data-nextgen-context="true"',community_buyer_context('Waterlin','St. Cloud','st-cloud',[home]))
+        self.assertNotIn('data-nextgen-context',community_buyer_context('Waterlin','St. Cloud','st-cloud',[home]))
         self.assertNotIn('data-nextgen-context',community_buyer_context('Waterlin','St. Cloud','st-cloud',[home],inactive=True))
 
     def test_verified_move_in_ready_city_intent(self):
@@ -97,7 +97,9 @@ class CopyTest(unittest.TestCase):
         self.assertNotIn('Polk County',doc.get_text())
         self.assertNotIn('Clermont',doc.get_text())
         self.assertNotIn('Future City',doc.get_text())
-        self.assertEqual(doc.h2.get_text(),'Central Florida Counties')
+        self.assertEqual(doc.h2.get_text(),'Counties')
+        self.assertEqual(doc.select_one('.section-head .kicker').get_text(),'CENTRAL FLORIDA')
+        self.assertIsNotNone(doc.select_one('.city-links.county-grid'))
         self.assertEqual(len(doc.select('details:not([open])')),2)
         self.assertFalse(doc.select('a[href^="https://"]'))
         self.assertFalse(doc.select('p'))
