@@ -46,6 +46,28 @@ def fixture(page, origin):
       }finally{document.createTreeWalker=native;node.remove()}
     }""")
     assert probe=={'scans':0,'value':'Coming Soon','label':'4 Beds'},probe
+    # A large card render should batch option freezing into one body query,
+    # with no per-card selectors or scans for attribute/character-data churn.
+    batch=page.evaluate("""async () => {
+      const host=document.querySelector('#fixture'),native=Element.prototype.querySelectorAll;
+      let body=0,subtree=0;
+      Element.prototype.querySelectorAll=function(selector){
+        if(selector==='option:not([value])'){if(this===document.body)body++;else subtree++}
+        return native.call(this,selector);
+      };
+      const region=document.createElement('div');
+      try{
+        host.append(region);
+        for(let i=0;i<250;i++){const card=document.createElement('article');card.innerHTML='<p>4 Beds</p><button aria-label="Save to favorites">♡</button>';region.append(card)}
+        region.insertAdjacentHTML('beforeend','<select><option>Coming Soon</option></select>');
+        await new Promise(r=>setTimeout(r,0));
+        const value=region.querySelector('option').getAttribute('value'),initial=body;
+        for(const card of region.querySelectorAll('article')){card.querySelector('p').firstChild.data='3 Beds';card.querySelector('button').setAttribute('aria-label','Saved')}
+        await new Promise(r=>setTimeout(r,0));
+        return {body,initial,subtree,value};
+      }finally{Element.prototype.querySelectorAll=native;region.remove()}
+    }""")
+    assert batch=={'body':1,'initial':1,'subtree':0,'value':'Coming Soon'},batch
     page.evaluate("""rows => {
       const host=document.querySelector('#fixture');
       for(const [i,row] of rows.entries()) {

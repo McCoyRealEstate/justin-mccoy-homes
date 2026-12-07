@@ -37,14 +37,19 @@ jobs:
           # Record exact published build around each measurement. A deploy
           # during an audit invalidates comparison, not the underlying site.
           build() { curl -fsS --max-time 15 "https://jus3d.com/data/build-version.json?audit=$(date +%s%N)" || printf '{}'; }
-          paths=(/ / / /communities/ /areas/groveland.html /communities/meadow-pointe.html /communities/wellness-ridge.html /communities/woodland-ranch-estates.html /communities/lennar-at-esplanade.html)
+          paths=(/ / / /areas/kissimmee.html /areas/kissimmee.html /areas/kissimmee.html /communities/ /areas/groveland.html /communities/meadow-pointe.html /communities/wellness-ridge.html /communities/woodland-ranch-estates.html /communities/lennar-at-esplanade.html)
           home_run=0
+          kissimmee_run=0
           for path in "${paths[@]}"; do
             slug="$(echo "$path" | tr '/' '-' | sed 's/^-//;s/-$//')"
             slug="${slug:-homepage}"
             if [ "$slug" = homepage ]; then
               home_run=$((home_run+1))
               if [ "$home_run" -gt 1 ]; then slug="homepage-$home_run"; fi
+            fi
+            if [ "$slug" = areas-kissimmee.html ]; then
+              kissimmee_run=$((kissimmee_run+1))
+              if [ "$kissimmee_run" -gt 1 ]; then slug="areas-kissimmee-$kissimmee_run.html"; fi
             fi
             build > "reports/$slug.before.build"
             lighthouse "https://jus3d.com$path" "${preset[@]}" --only-categories=performance,accessibility,best-practices,seo --chrome-flags="--headless --no-sandbox --disable-dev-shm-usage" --output=json --output-path="reports/$slug.json" --quiet || failed=1
@@ -57,6 +62,7 @@ jobs:
           python - <<'PY'
           import json, pathlib, statistics
           home=[]
+          kissimmee=[]
           def build(f,side):
               try:return json.loads(f.with_suffix('.'+side+'.build').read_text()).get('commit')
               except (ValueError,OSError,AttributeError):return None
@@ -66,6 +72,7 @@ jobs:
               sample={'file':f.name,'build':before,'same_build':bool(before and before==after),'benchmark_index':d.get('environment',{}).get('benchmarkIndex'),'score':round(d['categories']['performance']['score']*100),'tbt_ms':d['audits']['total-blocking-time']['numericValue'],'lcp_ms':d['audits']['largest-contentful-paint']['numericValue'],'cls':d['audits']['cumulative-layout-shift']['numericValue']}
               print('AUDIT SAMPLE',json.dumps(sample))
               if f.stem.startswith('homepage'):home.append(sample)
+              if f.stem.startswith('areas-kissimmee'):kissimmee.append(sample)
               print(f.name, {k:round(v['score']*100) if v.get('score') is not None else None for k,v in d.get('categories',{}).items()})
               for key in ('first-contentful-paint','largest-contentful-paint','speed-index','total-blocking-time','cumulative-layout-shift','mainthread-work-breakdown','bootup-time','long-tasks','layout-shifts','layout-shift-elements','layout-shift-culprits-insight','largest-contentful-paint-element','lcp-breakdown-insight','lcp-discovery-insight','image-delivery-insight','network-requests'):
                   a=d.get('audits',{}).get(key)
@@ -74,12 +81,13 @@ jobs:
                   audit=d.get('audits',{}).get(ref['id'],{})
                   if audit.get('score') is not None and audit['score']<1:
                       print('ACCESSIBILITY',ref['id'],audit.get('title'),json.dumps(audit.get('details',{}))[:10000])
-          comparable=len(home)==3 and all(x['same_build'] for x in home) and len({x['build'] for x in home})==1
-          summary={'comparable':comparable,'samples':home}
-          if comparable:
-              summary.update(median_score=statistics.median(x['score'] for x in home),min_score=min(x['score'] for x in home),max_score=max(x['score'] for x in home),median_tbt_ms=statistics.median(x['tbt_ms'] for x in home),all_at_least_90=all(x['score']>=90 for x in home))
-          print('HOMEPAGE REPEATABILITY',json.dumps(summary))
-          pathlib.Path('reports/homepage-repeatability.summary').write_text(json.dumps(summary,indent=2))
+          for label,samples in [('HOMEPAGE',home),('KISSIMMEE',kissimmee)]:
+              comparable=len(samples)==3 and all(x['same_build'] for x in samples) and len({x['build'] for x in samples})==1
+              summary={'comparable':comparable,'samples':samples}
+              if comparable:
+                  summary.update(median_score=statistics.median(x['score'] for x in samples),min_score=min(x['score'] for x in samples),max_score=max(x['score'] for x in samples),median_tbt_ms=statistics.median(x['tbt_ms'] for x in samples),all_at_least_90=all(x['score']>=90 for x in samples))
+              print(label+' REPEATABILITY',json.dumps(summary))
+              pathlib.Path('reports/'+label.lower()+'-repeatability.summary').write_text(json.dumps(summary,indent=2))
           PY
       - uses: actions/upload-artifact@v4
         if: always()
