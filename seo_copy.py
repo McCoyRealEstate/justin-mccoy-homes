@@ -154,3 +154,30 @@ def community_guide_actions(city, city_route):
     return ('<section class="content local-search" id="community-guide-actions">'
             '<nav class="city-links" aria-label="Community guides"><a href="'+e(href)+'">'+e(link)+'</a>'
             '<a href="/about/">Meet your New Home Consultant</a></nav></section>')
+
+
+def city_inventory_answer(city, homes, community_links):
+    """Summarize the same published snapshot as the city listings, without new claims."""
+    from html import escape
+    from city_directory import city_slug
+    from collections import Counter
+    ids={ident for ident,_ in community_links}
+    listings={}
+    for home in homes:
+        if city_slug(home.get('city',''))!=city_slug(city) or home.get('community_id') not in ids:
+            continue
+        lot=str(home.get('lot') or '').strip()
+        if not lot:continue
+        # Never silently aggregate contradictory duplicates.
+        if lot in listings and listings[lot]!=home:return ''
+        listings[lot]=home
+    if not listings:return ''
+    groups=('Move-in ready','Under construction','Coming soon','Confirm availability')
+    counts=Counter(h.get('availability') if h.get('availability') in groups else 'Confirm availability' for h in listings.values())
+    fragments=['<span>Listings in the published inventory:</span> <strong>'+str(len(listings))+'</strong>']
+    fragments.extend('<span>'+label+':</span> <strong>'+str(counts[label])+'</strong>' for label in groups if counts[label])
+    result='<div data-city-inventory-answer="true"><p class="sub">'+' · '.join(fragments)+'</p>'
+    nextgen=verified_nextgen_plans(listings.values())
+    if nextgen:
+        result+='<p class="sub"><span>Next Gen® floor plans for multigenerational living:</span> <span data-seo-plan-examples="true">'+escape(', '.join(nextgen))+'</span></p>'
+    return result+'<p class="sub">Availability and construction status can change. Confirm the specific home before making plans.</p></div>'
