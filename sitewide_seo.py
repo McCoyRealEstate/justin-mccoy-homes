@@ -277,7 +277,7 @@ def validate(root):
                 assert name_link.get('href')==cta.get('href') and name_link.get('href') in routes,route
         if route=='/areas/':
             assert title=='New Homes by City Near Orlando | Justin McCoy',route
-            assert doc.select_one('.hero h1').get_text(strip=True)=='Explore Central Florida',route
+            assert doc.select_one('.hero h1').get_text(strip=True)=='Explore by City',route
         if route.startswith('/areas/') and route.endswith('.html'):
             city_heading=doc.select_one('.hero h1')
             assert city_heading,route
@@ -322,10 +322,8 @@ def validate(root):
             section=doc.select_one('#city-community-seo')
             heading=section.select_one('h2').get_text(strip=True)
             assert heading.startswith('Communities in '),route
-            city=heading.removeprefix('Communities in ')
-            paragraphs=section.select('p')
-            assert len(paragraphs)==1 and 'city-community-intro' in paragraphs[0].get('class',[]),route
-            assert paragraphs[0].get_text(strip=True)==f'Discover new construction communities in {city}, Florida. View each community below to compare homes, estimated payments and locations that suit your budget and lifestyle.',route
+            assert not section.select('p'),('Unwanted city community introduction',route)
+            assert section.select('nav.city-links a'),route
         if route=='/about/':
             assert {a.get('href') for a in doc.select('#about-browse-links a')}=={'/areas/','/communities/'},route
         imgs=doc.find_all('img')
