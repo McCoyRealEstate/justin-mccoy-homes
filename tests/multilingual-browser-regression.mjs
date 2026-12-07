@@ -31,13 +31,15 @@ try {
       assert.equal(await page.locator('#jm-language').inputValue(),language);
       await page.waitForFunction(expected=>document.querySelector('#homes-heading h2')?.textContent.trim()===expected,heading);
 
-      const localizedIntro={
-        en:'Discover new construction communities in Groveland, Florida. View each community below to compare homes, estimated payments and locations that suit your budget and lifestyle.',
-        'pt-BR':'Descubra comunidades de imóveis novos em Groveland, Flórida. Conheça cada comunidade abaixo para comparar imóveis, parcelas estimadas e localizações que atendam ao seu orçamento e estilo de vida.',
-        es:'Descubra comunidades de viviendas nuevas en Groveland, Florida. Explore cada comunidad a continuación para comparar viviendas, pagos estimados y ubicaciones que se adapten a su presupuesto y estilo de vida.',
-        'zh-CN':'探索佛罗里达州 Groveland 的新建住宅社区。浏览下方各个社区，比较符合您预算和生活方式的住宅、预计付款金额和地理位置。'
+      const localizedCityHeading={
+        en:'Communities in Groveland',
+        'pt-BR':'Comunidades em Groveland',
+        es:'Comunidades en Groveland',
+        'zh-CN':'Groveland 的社区'
       }[language];
-      await page.waitForFunction(expected=>document.querySelector('#city-community-seo .city-community-intro')?.textContent.trim()===expected,localizedIntro);
+      await page.waitForFunction(expected=>document.querySelector('#city-community-seo h2')?.textContent.trim()===expected,localizedCityHeading);
+      assert.equal(await page.locator('#city-community-seo p').count(),0);
+      assert.ok(await page.locator('#city-community-seo nav.city-links a').count());
       await page.goto(origin+'/communities/villa-mar.html');
       await page.locator('#jm-language').waitFor();
       await page.waitForFunction(l=>document.documentElement.lang===l,language);
