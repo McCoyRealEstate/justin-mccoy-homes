@@ -107,7 +107,7 @@ class CopyTest(unittest.TestCase):
         from nextgen_cards import COPY,card_markup,install_script
         for plan in ('McCartney','Steely','Jeter','Freedom','Riviera','Discovery','Independence'):
             doc=BeautifulSoup(card_markup(plan),'html.parser')
-            self.assertEqual(doc.summary.get_text(),'What makes the '+plan+' NextGen® design different?')
+            self.assertEqual(doc.summary.get_text(),"NextGen® Suite - A Home within a Home")
             self.assertFalse(doc.details.has_attr('open'))
             self.assertEqual(doc.p.get_text(),COPY[plan.lower()]['description'])
             self.assertEqual(card_markup(plan),card_markup(plan.upper()+' Next Gen®'))
@@ -116,7 +116,7 @@ class CopyTest(unittest.TestCase):
         for plan in ('McCartney II','Not McCartney','Hendrix','__proto__',''):
             self.assertEqual(card_markup(plan),'')
         home={'community_id':'meadow-pointe','plan':'McCartney','availability':'Move-in ready'}
-        self.assertNotIn('What makes',community_buyer_context('Meadow Pointe','Groveland','groveland',[home]))
+        self.assertNotIn('NextGen® Suite - A Home within a Home',community_buyer_context('Meadow Pointe','Groveland','groveland',[home]))
         html=install_script('<html><head></head><body></body></html>')
         self.assertEqual(html,install_script(html))
         self.assertIn('jmNextGenCard',html)

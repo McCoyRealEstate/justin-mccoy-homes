@@ -53,7 +53,7 @@ with tempfile.TemporaryDirectory() as tmp:
         assert '<h2>Buyer Services</h2>' not in page, 'Redundant buyer services section returned'
     nextgen=render([bridge,nearby],[{**home(bridge,'4'),'plan':'Freedom'},home(bridge,'5'),home(nearby,'2')])
     assert nextgen.count('<details class="jm-nextgen-card">')==1
-    assert '<summary>What makes the Freedom NextGen® design different?</summary>' in nextgen
+    assert '<summary>NextGen® Suite - A Home within a Home</summary>' in nextgen
     assert '<details class="jm-nextgen-card" open' not in nextgen
     assert 'data-nextgen-buyer-answer' not in nextgen
     print('Community lifecycle fixture passed: active, empty, removed, restored, NextGen cards')
