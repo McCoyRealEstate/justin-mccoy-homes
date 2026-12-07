@@ -277,6 +277,7 @@ def validate(root):
                 assert name_link.get('href')==cta.get('href') and name_link.get('href') in routes,route
         if route=='/areas/':
             assert title=='New Homes by City Near Orlando | Justin McCoy',route
+            assert doc.select_one('.hero h1').get_text(strip=True)=='Explore Central Florida',route
         if route.startswith('/areas/') and route.endswith('.html'):
             city_heading=doc.select_one('.hero h1')
             assert city_heading,route
@@ -286,6 +287,7 @@ def validate(root):
             context=doc.select('#community-buyer-context')
             assert len(context)==1,('Missing community buyer context',route)
             assert not context[0].select('h2'),('Unwanted community context heading',route)
+            assert not context[0].select('[data-nextgen-context]'),('Unwanted NextGen overview',route)
             assert len(context[0].select('p.sub'))>=2,route
             assert not context[0].select('nav a'),route
             actions=doc.select('#community-guide-actions')
