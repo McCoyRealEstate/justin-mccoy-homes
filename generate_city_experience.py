@@ -122,7 +122,7 @@ for slug,city in cities.items():
         section=section.replace('</h2>','</h2><p class="sub city-community-intro">'+escape(intro)+'</p>',1)
         answer=city_inventory_answer(city,feed['homes'],links)
         if answer:
-            section=section.replace('<nav class="city-links" aria-label="Community guides">',answer+'<nav class="city-links" aria-label="Community guides">',1)
+            section+='<section class="section local-search" id="city-inventory-context"><div class="wrap">'+answer+'</div></section>'
 
         marker='<footer class="footer">'
         assert s.count(marker)==1, 'Missing or ambiguous city footer insertion point'
