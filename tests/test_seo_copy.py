@@ -121,6 +121,21 @@ class CopyTest(unittest.TestCase):
         self.assertEqual(city_inventory_answer('St. Cloud',[ready,{**ready,'availability':'Coming soon'}],links),'')
         self.assertNotIn('Next Gen®',city_inventory_answer('St. Cloud',[unknown],links))
 
+    def test_regional_city_guide_only_links_verified_routes(self):
+        from seo_copy import regional_city_guide
+        cities={'groveland':'Groveland','clermont':'Clermont','st-cloud':'St. Cloud','future-city':'Future City'}
+        html=regional_city_guide(cities,{'/areas/groveland.html','/areas/st-cloud.html','/areas/future-city.html'})
+        doc=BeautifulSoup(html,'html.parser')
+        self.assertEqual({a['href'] for a in doc.select('a[href^="/areas/"]')},{'/areas/groveland.html','/areas/st-cloud.html'})
+        self.assertIn('Lake County',doc.get_text())
+        self.assertIn('Osceola County',doc.get_text())
+        self.assertNotIn('Polk County',doc.get_text())
+        self.assertNotIn('Clermont',doc.get_text())
+        self.assertNotIn('Future City',doc.get_text())
+        self.assertIn('not the legal county of each property',doc.get_text())
+        self.assertEqual(len(doc.select('a[href^="https://"]')),2)
+        self.assertEqual(regional_city_guide(cities,set()),'')
+
     def test_reviewed_copy(self):
         self.assertEqual(len(CITY_DESCRIPTIONS),13)
         self.assertEqual(len(COMMUNITY_DESCRIPTIONS),26)

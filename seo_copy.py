@@ -181,3 +181,29 @@ def city_inventory_answer(city, homes, community_links):
     if nextgen:
         result+='<p class="sub"><span>Next Gen® floor plans for multigenerational living:</span> <span data-seo-plan-examples="true">'+escape(', '.join(nextgen))+'</span></p>'
     return result+'<p class="sub">Availability and construction status can change. Confirm the specific home before making plans.</p></div>'
+
+
+# Verified municipal groupings, not parcel-level jurisdiction. New unknown city
+# routes remain in the primary directory until their geography is reviewed.
+COUNTY_CITY_GUIDES = (
+    ('Lake County', ('groveland','clermont','minneola','eustis'), 'https://www.lakecountyfl.gov/296/Purchasing-Bids'),
+    ('Polk County', ('davenport','haines-city','dundee','eagle-lake','lake-wales','winter-haven'), 'https://gis.polk-county.net/hosting/rest/services/All-In-One_Viewer/Roads_Map/MapServer/42'),
+    ('Osceola County', ('kissimmee','st-cloud'), 'https://www.osceola.org/Community/About-Osceola-County/Cities-and-Communities'),
+    ('Volusia County', ('edgewater',), 'https://www.volusia.org/services/emergency-services/emergency-management/pin/city-information.stml'),
+)
+
+def regional_city_guide(cities, valid_routes):
+    from html import escape
+    groups=[]
+    for county, slugs, source in COUNTY_CITY_GUIDES:
+        links=[]
+        for slug in slugs:
+            route='/areas/'+slug+'.html'
+            if slug in cities and route in valid_routes:
+                links.append('<a href="'+route+'">'+escape(cities[slug])+'</a>')
+        if links:
+            groups.append('<p class="sub"><strong>'+escape(county)+'</strong>: '+', '.join(links)+' · <a href="'+escape(source,quote=True)+'" target="_blank" rel="noopener noreferrer">County information</a></p>')
+    if not groups:return ''
+    return ('<section class="section local-search" id="regional-city-guide"><div class="wrap">'
+            '<h2>Explore Central Florida new homes by county area</h2>'
+            '<p class="sub">'+"Compare city guides and current Lennar home listings across Central Florida. These groups describe city areas, not the legal county of each property. Confirm the location and ownership costs of the specific homesite with Justin McCoy."+'</p>'+''.join(groups)+'</div></section>')

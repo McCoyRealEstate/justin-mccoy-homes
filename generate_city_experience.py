@@ -4,7 +4,7 @@ from pathlib import Path
 from html import escape
 from city_directory import city_routes, city_slug
 from directory_media import directory_photo
-from seo_copy import city_description, community_buyer_context, community_guide_actions, city_search_title, city_inventory_answer
+from seo_copy import city_description, community_buyer_context, community_guide_actions, city_search_title, city_inventory_answer, regional_city_guide
 p=Path(sys.argv[1])
 base=(p/'index.html').read_text()
 snapshot=Path(sys.argv[2]) if len(sys.argv)>2 else p/'data/inventory.json'
@@ -193,6 +193,10 @@ def directory_hub(kind):
     label='Browse by City' if community_mode else 'All Communities'
     hero='<section class="hero"><div class="wrap hero-in"><div class="eyebrow">Lennar Orlando</div><h1>'+heading+'</h1><p>'+description+'</p></div></section>'
     content='<main class="section"><div class="wrap"><div class="section-head"><div><div class="kicker">CENTRAL FLORIDA</div><h2>'+('Communities' if community_mode else 'Cities')+'</h2></div></div><nav'+grid_id+' class="'+grid+'" aria-label="'+heading+'">'+''.join(cards)+'</nav><div class="city-links"><a href="'+other+'">'+label+' →</a><a href="/#homes">Search All Homes →</a></div></div></main>'
+    if not community_mode:
+        active_cities=city_routes(feed['communities'])
+        valid_routes={'/areas/'+slug+'.html' for slug in active_cities if (p/'areas'/f'{slug}.html').is_file()}
+        content+=regional_city_guide(active_cities,valid_routes)
     scripts=''.join('<script defer src="/assets/'+name+'"></script>' for name in ('jm-language.js','jm-contact.js') if '/assets/'+name not in head)
     if community_mode:
         head=head.replace('</head>','<style>#community-results .community-info h3>a.community-name-link{display:inline!important;font:inherit!important;color:inherit!important;text-align:inherit!important;background:transparent!important;border:0!important;border-radius:0!important;min-height:0!important;padding:0!important;margin:0!important;text-decoration:none!important}#community-results .community-info h3>a.community-name-link:focus-visible{outline:2px solid #b49352;outline-offset:3px}</style></head>',1)
