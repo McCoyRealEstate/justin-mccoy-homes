@@ -43,19 +43,25 @@ def optimize(root):
             if url!=src:
                 img['src']=url
                 changed+=1
+        hero_changed=False
         hero=doc.select_one('img.community-hero-image, img.retired-monument')
         if hero and hero.get('src','').startswith('/assets/inventory/'):
             src=hero['src']
             assert (root/src.lstrip('/')).is_file(),src
-            hero['loading']='eager'
-            hero['fetchpriority']='high'
+            for key,value in (('loading','eager'),('fetchpriority','high')):
+                if hero.get(key)!=value:
+                    hero[key]=value
+                    hero_changed=True
             matches=[link for link in doc.head.select('link[rel="preload"][as="image"]') if link.get('href')==src]
-            for duplicate in matches[1:]:duplicate.decompose()
+            for duplicate in matches[1:]:
+                duplicate.decompose()
+                hero_changed=True
             if not matches:
                 # Start fetching the same verified hero before the body is parsed.
                 preload=doc.new_tag('link',attrs={'rel':'preload','as':'image','href':src,'fetchpriority':'high'})
                 doc.head.insert(0,preload)
-        if changed or (hero and hero.get('src','').startswith('/assets/inventory/')):
+                hero_changed=True
+        if changed or hero_changed:
             updated=str(doc)
             page.write_text(updated,encoding='utf-8')
             results.append((page.name,changed,len(original.encode()),len(updated.encode())))
