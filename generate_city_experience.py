@@ -4,7 +4,7 @@ from pathlib import Path
 from html import escape
 from city_directory import city_routes, city_slug
 from directory_media import directory_photo
-from seo_copy import city_description, community_buyer_context, community_guide_actions, city_search_title
+from seo_copy import city_description, community_buyer_context, community_guide_actions, city_search_title, city_inventory_answer
 p=Path(sys.argv[1])
 base=(p/'index.html').read_text()
 snapshot=Path(sys.argv[2]) if len(sys.argv)>2 else p/'data/inventory.json'
@@ -120,6 +120,10 @@ for slug,city in cities.items():
         # Keep a consistent buyer-focused introduction on every generated city route.
         intro='Discover new construction communities in '+city+', Florida. View each community below to compare homes, estimated payments and locations that suit your budget and lifestyle.'
         section=section.replace('</h2>','</h2><p class="sub city-community-intro">'+escape(intro)+'</p>',1)
+        answer=city_inventory_answer(city,feed['homes'],links)
+        if answer:
+            section+='<section class="section local-search" id="city-inventory-context"><div class="wrap">'+answer+'</div></section>'
+
         marker='<footer class="footer">'
         assert s.count(marker)==1, 'Missing or ambiguous city footer insertion point'
         s=s.replace('</main>'+marker,section+'</main>'+marker,1) if '</main>'+marker in s else s.replace(marker,section+marker,1)

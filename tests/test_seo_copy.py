@@ -101,6 +101,26 @@ class CopyTest(unittest.TestCase):
         self.assertEqual(community_search_title('Lennar at Esplanade','Kissimmee'),'Lennar at Esplanade | New Homes in Kissimmee, FL')
         self.assertEqual(community_search_title('Future Community','Future City'),'Future Community | Lennar New Homes in Future City, FL')
 
+    def test_city_inventory_answer_matches_published_scope(self):
+        from seo_copy import city_inventory_answer
+        links=[('waterlin','Waterlin')]
+        ready={'lot':'A1','city':'Saint Cloud','community_id':'waterlin','plan':'McCartney','availability':'Move-in ready'}
+        soon={**ready,'lot':'A2','availability':'Coming soon'}
+        unknown={**ready,'lot':'A3','availability':'Confirm availability','plan':'Unknown'}
+        other={**ready,'lot':'A4','city':'Davenport'}
+        unlinked={**ready,'lot':'A5','community_id':'unknown'}
+        rows=[ready,soon,unknown,other,unlinked,ready]
+        html=city_inventory_answer('St. Cloud',rows,links)
+        doc=BeautifulSoup(html,'html.parser')
+        self.assertEqual([x.get_text() for x in doc.select('strong')],['3','1','1','1'])
+        self.assertIn('McCartney',doc.get_text())
+        self.assertIn('Confirm availability:',doc.get_text())
+        self.assertNotIn('Under construction:',doc.get_text())
+        self.assertIn('Availability and construction status can change.',doc.get_text())
+        self.assertEqual(city_inventory_answer('St. Cloud',[other,unlinked],links),'')
+        self.assertEqual(city_inventory_answer('St. Cloud',[ready,{**ready,'availability':'Coming soon'}],links),'')
+        self.assertNotIn('Next Gen®',city_inventory_answer('St. Cloud',[unknown],links))
+
     def test_reviewed_copy(self):
         self.assertEqual(len(CITY_DESCRIPTIONS),13)
         self.assertEqual(len(COMMUNITY_DESCRIPTIONS),26)
