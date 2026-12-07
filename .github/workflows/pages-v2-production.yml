@@ -287,11 +287,9 @@ jobs:
               expected={'/communities/'+c['id']+'.html' for c in directory if key(c['city'])==key(slug)}
               soup=BeautifulSoup(page.read_text(),'html.parser')
               actual={a['href'] for a in soup.select('#city-community-seo a[href]')}
-              intro=soup.select_one('#city-community-seo .city-community-intro')
               heading=soup.select_one('#city-community-seo h2').get_text(strip=True)
-              city=heading.removeprefix('Communities in ')
-              assert intro and intro.get_text(strip=True)==f'Discover new construction communities in {city}, Florida. View each community below to compare homes, estimated payments and locations that suit your budget and lifestyle.',slug
-              assert len(soup.select('#city-community-seo p'))==1,slug
+              assert heading.startswith('Communities in ') and heading.removeprefix('Communities in ').strip(),slug
+              assert not soup.select('#city-community-seo p'),('Unwanted city community introduction',slug)
               assert actual==expected, (slug,expected,actual)
               for href in actual:
                   assert (root/href.lstrip('/')).is_file(), href
