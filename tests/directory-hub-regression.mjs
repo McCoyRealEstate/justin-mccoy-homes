@@ -18,7 +18,7 @@ for (const [engine,options] of [[chromium,{viewport:{width:1440,height:900}}],[w
  assert.equal(await page.locator('#results[data-inventory-pending]').count(),0,'Remove initial reservation after load');
  await page.unroute(feedPattern);
  const background=await page.locator('.hero').evaluate(e=>getComputedStyle(e).backgroundColor);
- for(const [route,heading,link] of [['communities','Explore Our Communities','/communities/villa-mar.html'],['areas','Explore by City','/areas/winter-haven.html']]){
+ for(const [route,heading,link] of [['communities','Explore Our Communities','/communities/villa-mar.html'],['areas','Explore Central Florida','/areas/winter-haven.html']]){
  await page.goto('http://localhost:8765/'+route+'/');
  assert.equal(await page.locator('h1').innerText(),heading);
  assert.equal(await page.title(),route==='communities'?'Lennar Communities Near Orlando | Justin McCoy':'New Homes by City Near Orlando | Justin McCoy');
@@ -29,8 +29,38 @@ for (const [engine,options] of [[chromium,{viewport:{width:1440,height:900}}],[w
  // Exercise the shared timestamp guard even if a cached build still loads the script.
  await page.addScriptTag({url:'http://localhost:8765/assets/inventory-freshness.js'});
  if(route==='communities')await page.locator('main [role=status]').filter({hasText:/Last (?:updated|checked)/}).waitFor();
- else assert.equal(await page.locator('main [role=status]').count(),0,'Explore by City must not display a timestamp');
+ else assert.equal(await page.locator('main [role=status]').count(),0,'Areas directory must not display a timestamp');
 
+ if(route==='areas'){
+ const county=page.locator('#regional-city-guide');
+ assert.equal(await county.locator('.section-head .kicker').innerText(),'CENTRAL FLORIDA');
+ assert.equal(await county.locator('.section-head h2').innerText(),'Counties');
+ const styles=await page.evaluate(()=>{
+  const read=(selector,props)=>{const el=document.querySelector(selector),cs=getComputedStyle(el);return Object.fromEntries(props.map(p=>[p,cs[p]]))};
+  const heading=['fontFamily','fontSize','fontWeight','color','lineHeight','marginTop','marginBottom'];
+  const button=['fontFamily','fontSize','fontWeight','lineHeight','color','backgroundColor','borderTopColor','borderTopWidth','borderTopLeftRadius','paddingTop','paddingLeft'];
+  const grid=['gridTemplateColumns','columnGap','rowGap','marginTop'];
+  return {headings:[read('main .section-head h2',heading),read('#regional-city-guide .section-head h2',heading)],buttons:[read('main nav.city-links > a',button),read('#regional-city-guide .county-choice > summary',button)],grids:[read('main nav.city-links',grid),read('#regional-city-guide .county-grid',grid)]}
+ });
+ assert.deepEqual(styles.headings[0],styles.headings[1],'County heading must match city heading');
+ assert.deepEqual(styles.buttons[0],styles.buttons[1],'County button must match city button');
+ assert.equal(styles.grids[0].columnGap,styles.grids[1].columnGap);
+ assert.equal(styles.grids[0].rowGap,styles.grids[1].rowGap);
+ assert.equal(styles.grids[0].marginTop,styles.grids[1].marginTop);
+ if(engine.name()==='webkit')assert.equal(styles.grids[0].gridTemplateColumns,styles.grids[1].gridTemplateColumns);
+ const lake=county.locator('details').filter({has:page.locator('summary',{hasText:'Lake County'})});
+ assert.equal(await lake.count(),1);
+ assert.equal(await lake.getAttribute('open'),null);
+ assert.equal(await lake.locator('a[href="/areas/groveland.html"]').isVisible(),false);
+ await lake.locator('summary').click();
+ assert.equal(await lake.locator('a[href="/areas/groveland.html"]').isVisible(),true);
+ await lake.locator('summary').click();
+ assert.equal(await lake.getAttribute('open'),null);
+ for(const [locale,heading] of [['pt-BR','Explore a Flórida Central'],['es','Explore Florida Central'],['zh-CN','探索佛罗里达州中部'],['en','Explore Central Florida']]){
+  await page.locator('#jm-language').selectOption(locale);
+  await page.waitForFunction(h=>document.querySelector('h1')?.textContent.trim()===h,heading);
+ }
+ }
  if(route==='communities'){
  const cards=page.locator('#community-results .community-item');
  assert.ok(await cards.count());
