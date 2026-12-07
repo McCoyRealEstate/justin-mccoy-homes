@@ -28,6 +28,10 @@ jobs:
           cp homepage-v2-preview.html /tmp/sitewide-build/index.html
           sed -i 's@<meta name="robots" content="noindex">@<link rel="canonical" href="https://jus3d.com/">@' /tmp/sitewide-build/index.html
           python generate_city_experience.py /tmp/sitewide-build /tmp/sitewide-snapshot.json
+          python optimize_community_media.py /tmp/sitewide-build
+          python enhance_search_schema.py /tmp/sitewide-build
+          python enhance_community_schema.py /tmp/sitewide-build /tmp/sitewide-snapshot.json
+          python enhance_local_schema.py /tmp/sitewide-build /tmp/sitewide-snapshot.json
           python sitewide_seo.py /tmp/sitewide-build --report /tmp/sitewide-report.json
           python sitewide_seo.py /tmp/sitewide-build --check --report /tmp/sitewide-report.json
           python install_headshot_favicon.py /tmp/sitewide-build

@@ -17,4 +17,32 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+      - run: python3 -m pip install pyyaml
       - run: python3 -m unittest discover -s tests -p test_deployment_coordination.py -v
+      - name: Validate full-site audit workflow syntax
+        run: |
+          python3 - <<'PY'
+          import yaml,subprocess,re
+          from pathlib import Path
+          class UniqueLoader(yaml.BaseLoader):
+              pass
+          def mapping(loader,node):
+              result={}
+              for key,value in node.value:
+                  k=loader.construct_object(key)
+                  assert k not in result, 'Duplicate YAML key: '+str(k)
+                  result[k]=loader.construct_object(value)
+              return result
+          UniqueLoader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG,mapping)
+          d=yaml.load(Path('.github/workflows/sitewide-lighthouse.yml').read_text(),Loader=UniqueLoader)
+          assert set(d['jobs'])=={'plan','measure'}
+          assert 'workflow_run' in d['on']
+          plan=d['jobs']['plan']['steps']
+          assert [step.get('id') for step in plan if 'id' in step]==['select','routes']
+          for job in d['jobs'].values():
+              for step in job['steps']:
+                  if 'run' not in step:continue
+                  script=re.sub(r'\$\{\{.*?\}\}', 'fixture', step['run'],flags=re.S)
+                  subprocess.run(['bash','-n'],input=script,text=True,check=True)
+          print('Sitewide audit YAML keys and shell syntax verified')
+          PY

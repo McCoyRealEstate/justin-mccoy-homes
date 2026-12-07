@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 from bs4 import BeautifulSoup
 from optimize_community_media import optimize, externalize
+from enhance_search_schema import enhance, MARKER
 
 class CommunityMediaTests(unittest.TestCase):
     def test_exact_bytes_dedup_and_preload(self):
@@ -30,10 +31,14 @@ class CommunityMediaTests(unittest.TestCase):
             self.assertEqual(doc.find_all('img')[3]['src'],'data:image/png;base64,invalid!')
             self.assertEqual(doc.select_one('p').get_text(),'Verified listing $429,990')
             self.assertEqual(doc.title.get_text(),'Wellness Ridge')
+            self.assertIn('<link rel="canonical" href="https://jus3d.com/communities/wellness-ridge.html">',page.read_text())
             first=page.read_bytes()
             optimize(root)
             self.assertEqual(page.read_bytes(),first)
             self.assertEqual(len(BeautifulSoup(page.read_text(),'html.parser').select('link[rel="preload"]')),1)
+            (root/'sitemap.xml').write_text('<urlset><url><loc>https://jus3d.com/communities/wellness-ridge.html</loc></url></urlset>')
+            self.assertEqual(enhance(root),1)
+            self.assertIn(MARKER,page.read_text())
     def test_unmodified_sources(self):
         with tempfile.TemporaryDirectory() as temp:
             for src in ('https://cdn.lennar.com/home.jpg','/assets/inventory/existing.webp','data:image/svg+xml,foo','data:image/jpeg;base64,',''):
