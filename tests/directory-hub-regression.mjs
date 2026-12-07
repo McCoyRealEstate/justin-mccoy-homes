@@ -74,6 +74,18 @@ for (const [engine,options] of [[chromium,{viewport:{width:1440,height:900}}],[w
  assert.equal(await page.title(),'Meadow Pointe | Lennar New Homes in Groveland, FL');
  const hero=page.locator('.hero.community-photo-hero');
  assert.equal(await hero.count(),1);
+ const heroImage=hero.locator('img.community-hero-image');
+ const heroSrc=await heroImage.getAttribute('src');
+ assert.ok(heroSrc.startsWith('/assets/inventory/'));
+ assert.equal(await heroImage.getAttribute('loading'),'eager');
+ assert.equal(await heroImage.getAttribute('fetchpriority'),'high');
+ assert.equal(await page.locator('head link[rel="preload"][as="image"][href="'+heroSrc+'"]').count(),1);
+ assert.ok((await page.request.get(new URL(heroSrc,page.url()).href)).ok());
+ await heroImage.evaluate(img=>img.decode());
+ assert.ok(await heroImage.evaluate(img=>img.naturalWidth>0));
+ const embeddedPhoto=page.locator('.home-card[data-homesite="300000"] .listing-photo img');
+ assert.equal(await embeddedPhoto.getAttribute('src'),heroSrc,'Identical verified bytes should reuse a single asset');
+ assert.equal(await embeddedPhoto.getAttribute('loading'),'lazy');
  const heroSizes=await hero.evaluate(e=>({title:parseFloat(getComputedStyle(e.querySelector('h1')).fontSize),eyebrow:parseFloat(getComputedStyle(e.querySelector('.eyebrow')).fontSize),city:parseFloat(getComputedStyle(e.querySelector('.community-location')).fontSize),expected:Math.max(30,Math.min(innerWidth*.045,48)),fits:e.querySelector('h1').scrollWidth<=e.clientWidth}));
  assert.ok(Math.abs(heroSizes.title-heroSizes.expected)<0.1,JSON.stringify(heroSizes));
  assert.equal(heroSizes.eyebrow,10);

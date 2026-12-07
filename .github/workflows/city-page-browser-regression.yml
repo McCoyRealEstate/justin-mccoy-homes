@@ -5,6 +5,8 @@ on:
     paths:
       - 'generate_city_experience.py'
       - 'directory_media.py'
+      - 'optimize_community_media.py'
+      - 'tests/test_community_media.py'
       - 'tests/test_directory_media.py'
       - 'seo_copy.py'
       - 'tests/directory-hub-regression.mjs'
@@ -21,6 +23,8 @@ on:
       - 'homepage-v2-preview.html'
       - 'generate_city_experience.py'
       - 'directory_media.py'
+      - 'optimize_community_media.py'
+      - 'tests/test_community_media.py'
       - 'tests/test_directory_media.py'
       - 'seo_copy.py'
       - 'tests/directory-hub-regression.mjs'
@@ -46,8 +50,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: python -m pip install pillow
+      - run: python -m pip install pillow beautifulsoup4
       - run: python -m unittest discover -s tests -p test_directory_media.py
+      - run: python -m unittest discover -s tests -p test_community_media.py
       - run: npm install --no-save playwright
       - run: npx playwright install --with-deps chromium webkit
       - name: Build isolated local city-page fixture
@@ -104,6 +109,7 @@ jobs:
           cp community_lifecycle.py /tmp/jus3d-city-test/community_lifecycle.py
           (cd /tmp/jus3d-city-test && python generate_community_pages.py data/inventory.json)
           python generate_city_experience.py /tmp/jus3d-city-test
+          python optimize_community_media.py /tmp/jus3d-city-test
       - name: Browser-test desktop and mobile city pages
         run: |
           python -m http.server 8765 --directory /tmp/jus3d-city-test >/tmp/jus3d-city-http.log 2>&1 &
