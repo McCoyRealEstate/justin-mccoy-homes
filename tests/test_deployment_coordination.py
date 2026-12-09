@@ -17,6 +17,32 @@ class DeploymentCoordination(unittest.TestCase):
         self.assertIn("cancel-in-progress: false",s)
         self.assertIn("if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'",s)
         self.assertIn("ref: main",s)
+    def test_backend_only_push_defers_to_refresh_but_frontend_does_not(self):
+        # Both workflows must agree on the backend-only refresh triggers.
+        import fnmatch,re
+        def patterns(workflow,key):
+            text=self.read(workflow)
+            match=re.search(r"(?m)^    "+key+r":\n((?:      (?:#.*|- .*)\n)+)",text)
+            self.assertIsNotNone(match)
+            return re.findall(r"(?m)^      - '([^']+)'",match.group(1))
+        ignored=patterns('pages-v2-production','paths-ignore')
+        refresh=patterns('lennar-phase8-auto-refresh','paths')
+        backend=['community_lifecycle.py','build_lennar_preview.py',
+                 'build_inventory_with_recheck.py','verify_lennar_preview.py',
+                 'lennar_phase6_dry_run.py','audit_orlando_public_pagination.py',
+                 'orlando_inventory_authority.py','apply_orlando_inventory_authority.py',
+                 'tests/test_orlando_inventory_authority.py','tests/test_community_lifecycle.py']
+        def publish(paths):
+            return any(not any(fnmatch.fnmatchcase(path,p) for p in ignored) for path in paths)
+        for path in backend:
+            self.assertIn(path,refresh)
+            self.assertFalse(publish([path]))
+        for path in ['index.html','homepage-v2-preview.html','assets/jm-language.js',
+                     'assets/site-navigation.js','generate_community_pages.py',
+                     'prepare_city_inventory.py','communities/rivington.html',
+                     '.github/workflows/pages-v2-production.yml']:
+            self.assertTrue(publish([path]))
+            self.assertTrue(publish([backend[0],path]))
     def test_post_publish_queues(self):
         for name in POST_DEPLOY:
             with self.subTest(name=name):
