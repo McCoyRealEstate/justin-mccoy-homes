@@ -10,6 +10,26 @@ on:
     # Refresh-only edits publish through the successful refresh workflow, not twice.
     paths-ignore:
       - '.github/workflows/lennar-phase8-auto-refresh.yml'
+      # Backend-only refresh code triggers Phase 8; its successful completion
+      # publishes the verified inventory. Mixed frontend changes still publish.
+      - 'community_lifecycle.py'
+      - 'build_lennar_preview.py'
+      - 'build_inventory_with_recheck.py'
+      - 'verify_lennar_preview.py'
+      - 'lennar_phase6_dry_run.py'
+      - 'data/inventory-restoration-20261203.json'
+      - 'targeted_coming_soon_prices.py'
+      - 'tests/test_targeted_coming_soon_prices.py'
+      - 'tests/test_community_lifecycle.py'
+      - 'test_inventory_lifecycle.py'
+      - 'audit_orlando_public_pagination.py'
+      - 'orlando_inventory_authority.py'
+      - 'apply_orlando_inventory_authority.py'
+      - 'tests/test_orlando_inventory_authority.py'
+      - '.github/workflows/inventory-refresh-readonly.yml'
+      - '.github/workflows/inventory-refresh-failure-alert.yml'
+      - '.github/workflows/deployment-coordination.yml'
+      - 'tests/test_deployment_coordination.py'
       - 'AGENTS.md'
       - 'README.md'
       - 'docs/**'
