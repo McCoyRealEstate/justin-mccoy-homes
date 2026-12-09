@@ -130,11 +130,16 @@ def main(page_size=None):
                 raise RuntimeError("No matching unfiltered first-page browser request; observed "+str([o.get("variables") for o in observations])[:1200])
             req,first=base
             context=req["variables"]["context"]
-            size=context["first"] if page_size is None else min(context["first"],page_size)
             total=first["totalHomesiteResults"]
             source_total=total
-            if size<=0 or size>100 or total<1 or total>2000 or first.get("isFallback") is True:
+            if type(total) is not int or not 1<=total<=1000 or first.get("isFallback") is True:
                 raise RuntimeError("Unexpected public search metadata")
+            # A single request avoids unstable ordering between separate pages.
+            # If the server limits page size, the exact slot checks below reject
+            # the incomplete response and the next attempt uses normal paging.
+            size=total if page_size=="all" else (context["first"] if page_size is None else min(context["first"],page_size))
+            if type(size) is not int or not 1<=size<=1000:
+                raise RuntimeError("Unexpected public search page size")
             for offset in range(0,total,size):
                 if offset==0 and size==context["first"]:
                     data=first
@@ -167,7 +172,7 @@ def main(page_size=None):
                     if row["market"]!="orlando":raise RuntimeError("Unexpected non-Orlando market in strict query: "+row["market"])
                     if row["lot"] in authoritative:raise RuntimeError("Duplicate across pages: "+row["lot"])
                     authoritative[row["lot"]]=row
-                if offset:
+                if offset or size!=context["first"]:
                     observations.append({"context":{**context,"after":offset,"first":size},"variables":{**req["variables"],"context":{**context,"after":offset,"first":size}},"operation":req.get("operationName"),"total":total,"isFallback":data.get("isFallback"),"rows":batch,"map_count":len(data.get("homesiteMapResults") or []),"query":req.get("query")})
                 print("PUBLIC PAGE "+json.dumps({"offset":offset,"rows":len(batch),"markets":dict(Counter(h["market"] for h in batch))}))
             if raw_slots!=total or len(authoritative)+len(unusual_entries)!=total:raise RuntimeError("Public total mismatch")
@@ -212,13 +217,13 @@ def main(page_size=None):
 if __name__=="__main__":
     # A shifting sort order can duplicate a lot across pages. Never silently
     # deduplicate: that could hide a missing lot. Restart the entire snapshot
-    # in a fresh browser, using a smaller page size on the second attempt.
+    # in a fresh browser. Prefer one atomic response, then normal and smaller pages.
     Path("orlando-authority-snapshot.json").unlink(missing_ok=True)
-    for attempt,size in enumerate((None,25),1):
+    for attempt,size in enumerate(("all",None,25),1):
         try:
             main(size)
             break
         except Exception as exc:
             print("FULL SNAPSHOT RETRY "+json.dumps({"attempt":attempt,"page_size":size,"error":str(exc)[:500]}),flush=True)
             Path("orlando-authority-snapshot.json").unlink(missing_ok=True)
-            if attempt==2:raise
+            if attempt==3:raise
