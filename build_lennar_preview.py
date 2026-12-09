@@ -252,10 +252,37 @@ try:
         found={lot(h) for h,_,_ in entries}
         for k in sorted(set(authority)-found):
             row=authority[k]
-            state=read(urljoin(BASE,row["url"]))
-            matches=[h for h in objects(state,"HomesiteType") if lot(h)==k and canon(h.get("url"))==canon(row["url"])]
-            if len(matches)!=1:fail("Cannot retrieve exact public homesite metadata: "+k)
-            entries.append((matches[0],state,cmid(row["url"])))
+            cid=cmid(row["url"])
+            def exact(state):
+                matches=[h for h in objects(state,"HomesiteType") if lot(h)==k and canon(h.get("url"))==canon(row["url"])]
+                return matches[0] if len(matches)==1 else None
+            # Only the complete regional snapshot authorizes membership, price
+            # and status. A stale/missing detail page triggers a fresh snapshot.
+            from orlando_inventory_authority import metadata_is_active
+            try:
+                state=read(urljoin(BASE,row["url"]))
+                match=exact(state)
+            except Exception as exc:
+                state={}
+                match=None
+                report.setdefault("metadata_fetch_errors",[]).append({"lot":k,"reason":str(exc)[:200]})
+            if match is not None and not metadata_is_active(match):
+                report["retryable_inventory_transition"]={"lot":k,"reason":"Direct detail status conflicts with regional availability"}
+                fail("Regional inventory transition: "+k)
+            if match is None:
+                # Re-use an exact active homesite object from a verified
+                # community or directory only after a full regional recheck.
+                if __import__("os").environ.get("LENNAR_METADATA_RECHECK")=="1":
+                    for candidate in (page_states.get(cid,{}),directory,promo_directory,st):
+                        item=exact(candidate)
+                        if item is not None and metadata_is_active(item):
+                            state,match=candidate,item
+                            report.setdefault("secondary_metadata_recovery",[]).append(k)
+                            break
+            if match is None:
+                report["retryable_inventory_transition"]={"lot":k,"reason":"Exact direct homesite metadata unavailable"}
+                fail("Cannot retrieve exact public homesite metadata: "+k)
+            entries.append((match,state,cid))
         report["public_authority_metadata_coverage"]=len({lot(h) for h,_,_ in entries})
     for src,state,declared_cid in entries:
         k=lot(src); source_lots.add(k)
