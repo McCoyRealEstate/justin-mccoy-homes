@@ -78,6 +78,32 @@ def listing_url(h,full):
     prefix=canon(BASE)+"/"
     if not path.startswith(prefix) or path.split("/")[-1]!=full: fail("Unverified listing URL for "+full)
     return path[len(prefix):]
+def verified_community_page(url):
+    """Metadata fallback only on the exact official community route."""
+    response=s.get(url,timeout=50)
+    response.raise_for_status()
+    if urlparse(response.url).hostname not in ("www.lennar.com","lennar.com") or canon(response.url)!=canon(url):
+        fail("Community source redirected: "+url)
+    state=parse_source_state(response.text)
+    soup=BeautifulSoup(response.text,"html.parser")
+    return state,soup
+
+def community_metadata(url,state,soup):
+    matches=[o for o in objects(state,"CommunityType") if canon(o.get("url"))==canon(url)]
+    if len(matches)==1:
+        obj=matches[0]
+        name=obj.get("name")
+        hero=obj.get("heroImage") or {}
+        image=hero.get("url","")
+        if name and safephoto(image) and "monument" in (image+" "+str(hero.get("alt",""))).lower():
+            return name,image
+    # Masterplan pages may expose collections instead of a root CommunityType.
+    # Require the exact official page heading and an explicitly labeled monument.
+    from community_lifecycle import verified_masterplan_metadata
+    result=verified_masterplan_metadata(url,soup)
+    if result is None:fail("Unverified new community metadata: "+url)
+    return result
+
 def safe_num(x,default=None):
     if x is None:return default
     try:
@@ -111,17 +137,13 @@ try:
     if len(discovered)<max(10,len(D["c"])//2):fail("Community discovery appears truncated")
     known = {cmid(c["url"]) for c in D["c"]}
     report["community_additions"]=[]
+    verified_new_pages={}
     for url in sorted(discovered):
         cid=cmid(url)
         if cid in known: continue
-        state=read(url)
-        matches=[o for o in objects(state,"CommunityType") if canon(o.get("url"))==canon(url)]
-        if len(matches)!=1: fail("Unverified new community: "+url)
-        obj=matches[0]
-        name=obj.get("name")
-        hero=obj.get("heroImage") or {}
-        image=hero.get("url","")
-        if not name or not safephoto(image) or "monument" not in (image+" "+str(hero.get("alt",""))).lower(): fail("New community metadata incomplete: "+url)
+        state,soup=verified_community_page(url)
+        name,image=community_metadata(url,state,soup)
+        verified_new_pages[cid]=state
         D["c"].append({"id":cid,"n":name,"url":url,"city":url.rstrip("/").split("/")[-2].replace("-"," ").title()})
         IMG[cid]=image_data(image)
         known.add(cid)
@@ -162,13 +184,13 @@ try:
         # directories omit it AND the promo feed has no active homes there.
         absent=c["id"] in report["community_source_absent"]
         try:
-            state=read(c["url"])
+            state=verified_new_pages[c["id"]] if c["id"] in verified_new_pages else read(c["url"])
         except Exception as exc:
             if not absent:raise
             report["community_source_unavailable"].append({"community":c["id"],"reason":str(exc)[:150]})
             continue
         ch=objects(state,"HomesiteType")
-        if not ch and not any(canon(o.get("url"))==canon(c["url"]) for o in objects(state,"CommunityType")):
+        if not ch and c["id"] not in verified_new_pages and not any(cmid(o.get("url"))==c["id"] for o in objects(state,"CommunityType")):
             if not absent:fail("Community page unverified: "+c["id"])
             report["community_source_unavailable"].append({"community":c["id"],"reason":"No matching official community or homesite object"})
             continue
@@ -230,10 +252,37 @@ try:
         found={lot(h) for h,_,_ in entries}
         for k in sorted(set(authority)-found):
             row=authority[k]
-            state=read(urljoin(BASE,row["url"]))
-            matches=[h for h in objects(state,"HomesiteType") if lot(h)==k and canon(h.get("url"))==canon(row["url"])]
-            if len(matches)!=1:fail("Cannot retrieve exact public homesite metadata: "+k)
-            entries.append((matches[0],state,cmid(row["url"])))
+            cid=cmid(row["url"])
+            def exact(state):
+                matches=[h for h in objects(state,"HomesiteType") if lot(h)==k and canon(h.get("url"))==canon(row["url"])]
+                return matches[0] if len(matches)==1 else None
+            # Only the complete regional snapshot authorizes membership, price
+            # and status. A stale/missing detail page triggers a fresh snapshot.
+            from orlando_inventory_authority import metadata_is_active
+            try:
+                state=read(urljoin(BASE,row["url"]))
+                match=exact(state)
+            except Exception as exc:
+                state={}
+                match=None
+                report.setdefault("metadata_fetch_errors",[]).append({"lot":k,"reason":str(exc)[:200]})
+            if match is not None and not metadata_is_active(match):
+                report["retryable_inventory_transition"]={"lot":k,"reason":"Direct detail status conflicts with regional availability"}
+                fail("Regional inventory transition: "+k)
+            if match is None:
+                # Re-use an exact active homesite object from a verified
+                # community or directory only after a full regional recheck.
+                if __import__("os").environ.get("LENNAR_METADATA_RECHECK")=="1":
+                    for candidate in (page_states.get(cid,{}),directory,promo_directory,st):
+                        item=exact(candidate)
+                        if item is not None and metadata_is_active(item):
+                            state,match=candidate,item
+                            report.setdefault("secondary_metadata_recovery",[]).append(k)
+                            break
+            if match is None:
+                report["retryable_inventory_transition"]={"lot":k,"reason":"Exact direct homesite metadata unavailable"}
+                fail("Cannot retrieve exact public homesite metadata: "+k)
+            entries.append((match,state,cid))
         report["public_authority_metadata_coverage"]=len({lot(h) for h,_,_ in entries})
     for src,state,declared_cid in entries:
         k=lot(src); source_lots.add(k)

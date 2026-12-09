@@ -9,6 +9,10 @@ from urllib.parse import urlsplit
 STATUSES={"MOVE_IN_READY":"M","UNDER_CONSTRUCTION":"U","COMING_SOON":"S"}
 PREFIX="/new-homes/florida/orlando/"
 
+def metadata_is_active(row):
+    """Secondary metadata never authorizes availability on its own."""
+    return isinstance(row,dict) and row.get("status") in STATUSES
+
 def public_price(row):
     price=row.get("price")
     formatted=row.get("formattedPrice")

@@ -2,7 +2,7 @@
 import unittest
 
 from community_lifecycle import (
-    community_layout, community_source_absent, verified_removed_listing,
+    community_layout, community_source_absent, verified_removed_listing, verified_masterplan_metadata,
 )
 
 
@@ -81,6 +81,26 @@ class CommunityLifecycleTests(unittest.TestCase):
         self.assertTrue(verified_removed_listing(item,"hidden-ridge",{}))
         self.assertFalse(verified_removed_listing({**item,"http_status":503},
                                                  "hidden-ridge",{}))
+
+
+    def test_masterplan_metadata_with_sold_out_heading_and_real_monument(self):
+        # Keep the existing standard-library-only community CI compatible.
+        from unittest.mock import Mock
+        url="https://www.lennar.com/new-homes/florida/orlando/debary/rivington"
+        def page(name="Rivington", image="https://cdn.lennar.com/rivington-monument.jpg",
+                 alt="Rivington monument"):
+            heading=Mock()
+            heading.get_text.return_value=name
+            soup=Mock()
+            soup.find_all.side_effect=lambda tag: [heading] if tag=="h1" else [{"src":image,"alt":alt}] if tag=="img" else []
+            return soup
+        self.assertEqual(verified_masterplan_metadata(url,page()),
+                         ("Rivington","https://cdn.lennar.com/rivington-monument.jpg"))
+        for bad in (page(name="Other Community"),
+                    page(image="https://evil.example/rivington-monument.jpg"),
+                    page(image="https://cdn.lennar.com/rivington-pool.jpg",alt="Rivington pool")):
+            self.assertIsNone(verified_masterplan_metadata(url,bad))
+        self.assertIsNone(verified_masterplan_metadata(url+"/estate-collection",page()))
 
 
 if __name__ == "__main__":
