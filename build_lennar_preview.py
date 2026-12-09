@@ -78,6 +78,32 @@ def listing_url(h,full):
     prefix=canon(BASE)+"/"
     if not path.startswith(prefix) or path.split("/")[-1]!=full: fail("Unverified listing URL for "+full)
     return path[len(prefix):]
+def verified_community_page(url):
+    """Metadata fallback only on the exact official community route."""
+    response=s.get(url,timeout=50)
+    response.raise_for_status()
+    if urlparse(response.url).hostname not in ("www.lennar.com","lennar.com") or canon(response.url)!=canon(url):
+        fail("Community source redirected: "+url)
+    state=parse_source_state(response.text)
+    soup=BeautifulSoup(response.text,"html.parser")
+    return state,soup
+
+def community_metadata(url,state,soup):
+    matches=[o for o in objects(state,"CommunityType") if canon(o.get("url"))==canon(url)]
+    if len(matches)==1:
+        obj=matches[0]
+        name=obj.get("name")
+        hero=obj.get("heroImage") or {}
+        image=hero.get("url","")
+        if name and safephoto(image) and "monument" in (image+" "+str(hero.get("alt",""))).lower():
+            return name,image
+    # Masterplan pages may expose collections instead of a root CommunityType.
+    # Require the exact official page heading and an explicitly labeled monument.
+    from community_lifecycle import verified_masterplan_metadata
+    result=verified_masterplan_metadata(url,soup)
+    if result is None:fail("Unverified new community metadata: "+url)
+    return result
+
 def safe_num(x,default=None):
     if x is None:return default
     try:
@@ -111,17 +137,13 @@ try:
     if len(discovered)<max(10,len(D["c"])//2):fail("Community discovery appears truncated")
     known = {cmid(c["url"]) for c in D["c"]}
     report["community_additions"]=[]
+    verified_new_pages={}
     for url in sorted(discovered):
         cid=cmid(url)
         if cid in known: continue
-        state=read(url)
-        matches=[o for o in objects(state,"CommunityType") if canon(o.get("url"))==canon(url)]
-        if len(matches)!=1: fail("Unverified new community: "+url)
-        obj=matches[0]
-        name=obj.get("name")
-        hero=obj.get("heroImage") or {}
-        image=hero.get("url","")
-        if not name or not safephoto(image) or "monument" not in (image+" "+str(hero.get("alt",""))).lower(): fail("New community metadata incomplete: "+url)
+        state,soup=verified_community_page(url)
+        name,image=community_metadata(url,state,soup)
+        verified_new_pages[cid]=state
         D["c"].append({"id":cid,"n":name,"url":url,"city":url.rstrip("/").split("/")[-2].replace("-"," ").title()})
         IMG[cid]=image_data(image)
         known.add(cid)
@@ -162,13 +184,13 @@ try:
         # directories omit it AND the promo feed has no active homes there.
         absent=c["id"] in report["community_source_absent"]
         try:
-            state=read(c["url"])
+            state=verified_new_pages[c["id"]] if c["id"] in verified_new_pages else read(c["url"])
         except Exception as exc:
             if not absent:raise
             report["community_source_unavailable"].append({"community":c["id"],"reason":str(exc)[:150]})
             continue
         ch=objects(state,"HomesiteType")
-        if not ch and not any(canon(o.get("url"))==canon(c["url"]) for o in objects(state,"CommunityType")):
+        if not ch and c["id"] not in verified_new_pages and not any(cmid(o.get("url"))==c["id"] for o in objects(state,"CommunityType")):
             if not absent:fail("Community page unverified: "+c["id"])
             report["community_source_unavailable"].append({"community":c["id"],"reason":"No matching official community or homesite object"})
             continue
