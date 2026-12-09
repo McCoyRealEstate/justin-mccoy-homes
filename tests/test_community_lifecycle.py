@@ -2,7 +2,7 @@
 import unittest
 
 from community_lifecycle import (
-    community_layout, community_source_absent, verified_removed_listing,
+    community_layout, community_source_absent, verified_removed_listing, verified_masterplan_metadata,
 )
 
 
@@ -81,6 +81,19 @@ class CommunityLifecycleTests(unittest.TestCase):
         self.assertTrue(verified_removed_listing(item,"hidden-ridge",{}))
         self.assertFalse(verified_removed_listing({**item,"http_status":503},
                                                  "hidden-ridge",{}))
+
+
+    def test_masterplan_metadata_with_sold_out_heading_and_real_monument(self):
+        from bs4 import BeautifulSoup
+        url="https://www.lennar.com/new-homes/florida/orlando/debary/rivington"
+        html='<h1>Rivington</h1><p>Temporarily sold out</p><img alt="Rivington monument" src="https://cdn.lennar.com/rivington-monument.jpg">'
+        self.assertEqual(verified_masterplan_metadata(url,BeautifulSoup(html,"html.parser")),
+                         ("Rivington","https://cdn.lennar.com/rivington-monument.jpg"))
+        for bad in (html.replace("Rivington</h1>","Other Community</h1>"),
+                    html.replace("cdn.lennar.com","evil.example"),
+                    html.replace("monument","pool")):
+            self.assertIsNone(verified_masterplan_metadata(url,BeautifulSoup(bad,"html.parser")))
+        self.assertIsNone(verified_masterplan_metadata(url+"/estate-collection",BeautifulSoup(html,"html.parser")))
 
 
 if __name__ == "__main__":
