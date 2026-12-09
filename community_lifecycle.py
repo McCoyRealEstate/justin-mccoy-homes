@@ -40,3 +40,30 @@ def verified_removed_listing(item, community_id, source_absent):
     if kind == "http_error" and source_absent.get(community_id, False):
         return item.get("http_status") in (404, 410)
     return False
+
+
+def verified_masterplan_metadata(url, soup):
+    """Validate identity and official monument from an already route-checked page."""
+    import re
+    from urllib.parse import urljoin, urlsplit
+    path=urlsplit(url).path.rstrip("/").split("/")
+    if len(path)!=6 or path[1:4]!=["new-homes","florida","orlando"]:
+        return None
+    normalize=lambda value:re.sub(r"[^a-z0-9]","",str(value).lower())
+    names={h.get_text(" ",strip=True) for h in soup.find_all("h1")
+           if normalize(h.get_text(" ",strip=True))==normalize(path[-1])}
+    if len(names)!=1:return None
+    name=next(iter(names))
+    for img in soup.find_all("img"):
+        alt=img.get("alt","")
+        for raw in (img.get("src"),img.get("data-src")):
+            if not raw:continue
+            source=urljoin(url,raw)
+            parsed=urlsplit(source)
+            if (parsed.scheme=="https" and parsed.hostname in
+                ("cdn.lennar.com","www.lennar.com","lennar.com","lennar.bynder.com")
+                and "monument" in (source+" "+alt).lower()
+                and normalize(name) in normalize(source+" "+alt)
+                and "comingsoon" not in source.lower()):
+                return name,source
+    return None
