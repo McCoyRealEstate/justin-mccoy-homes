@@ -5,6 +5,7 @@ on:
     paths:
       - 'audit_orlando_public_pagination.py'
       - 'build_lennar_preview.py'
+      - 'build_inventory_with_recheck.py'
       - 'community_lifecycle.py'
       - 'orlando_inventory_authority.py'
       - 'tests/test_community_lifecycle.py'
@@ -35,7 +36,7 @@ jobs:
           sha256sum index.html | cut -d' ' -f1 > lennar_publish/baseline.sha256
       - name: Regression tests
         run: |
-          python -m py_compile build_lennar_preview.py audit_orlando_public_pagination.py community_lifecycle.py
+          python -m py_compile build_inventory_with_recheck.py build_lennar_preview.py audit_orlando_public_pagination.py community_lifecycle.py
           python -m unittest discover -s tests -p test_community_lifecycle.py -v
           python test_inventory_lifecycle.py
           python -m unittest discover -s tests -p test_orlando_inventory_authority.py -v
@@ -45,7 +46,7 @@ jobs:
           test -s orlando-authority-snapshot.json
       - name: Build and verify
         run: |
-          python build_lennar_preview.py
+          python build_inventory_with_recheck.py
           python verify_lennar_preview.py
           python lennar_phase6_dry_run.py
           python lennar_phase8_finalize.py
