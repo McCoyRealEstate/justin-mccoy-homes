@@ -33,7 +33,19 @@ def rows(search, unusual=None):
                        "price":h.get("price"),"wasPrice":h.get("wasPrice"),"formattedPrice":h.get("formattedPrice"),
                        "address":h.get("address")})
     return result
-def main():
+def dismiss_cookie_consent(page):
+    """Use the site's actual consent controls; never force-click through an overlay."""
+    for selector in ("#onetrust-reject-all-handler",
+                     "#onetrust-pc-sdk .save-preference-btn-handler",
+                     "#close-pc-btn-handler",
+                     "#onetrust-close-btn-container button"):
+        button=page.locator(selector).first
+        if button.is_visible():
+            button.click(timeout=5000)
+            break
+    page.locator(".onetrust-pc-dark-filter").first.wait_for(state="hidden",timeout=10000)
+
+def main(page_size=None):
     observations=[]
     errors=[]
     requests_seen=[]
@@ -59,7 +71,7 @@ def main():
                 if isinstance(req,dict):requests_seen.append((copy.deepcopy(req),data))
                 observations.append({"context":context,"variables":variables,"operation":req.get("operationName") if isinstance(req,dict) else None,
                                      "total":data.get("totalHomesiteResults"),"isFallback":data.get("isFallback"),
-                                     "rows":rows(data),"map_count":len(data.get("homesiteMapResults") or []),
+                                     "rows":rows(data,[]),"map_count":len(data.get("homesiteMapResults") or []),
                                      "query":req.get("query") if isinstance(req,dict) else None})
             except Exception as exc:errors.append(str(exc)[:300])
         page.on("response",capture)
@@ -69,9 +81,7 @@ def main():
                 response=page.goto(URL,wait_until="domcontentloaded",timeout=60000)
                 if response is None or response.status!=200 or urlsplit(page.url).path.rstrip("/")!=urlsplit(URL).path:
                     raise RuntimeError("Invalid source route")
-                for selector in ("#onetrust-reject-all-handler","#onetrust-close-btn-container button"):
-                    item=page.locator(selector).first
-                    if item.is_visible():item.click(timeout=5000);break
+                dismiss_cookie_consent(page)
                 page.wait_for_function("() => /\\b\\d[\\d,]*\\s+available homes?\\b/i.test(document.body.innerText)",timeout=25000)
                 page.wait_for_timeout(1500)
                 break
@@ -82,6 +92,9 @@ def main():
                     Path("orlando-pagination.json").write_text(json.dumps({"complete":False,"attempts":attempts,"observations":observations,"errors":errors},indent=2))
                     raise
                 page.close()
+                requests_seen.clear()
+                observations.clear()
+                errors.clear()
                 page=browser.new_page(viewport={"width":1440,"height":1000},locale="en-US",timezone_id="America/New_York")
                 page.on("response",capture)
         counts=[]
@@ -109,6 +122,7 @@ def main():
             if base is None:
                 control=page.get_by_role("button",name="Load more homes",exact=True).first
                 if control.is_visible():
+                    dismiss_cookie_consent(page)
                     control.click(timeout=15000)
                     page.wait_for_timeout(2500)
                 base=initial()
@@ -116,17 +130,18 @@ def main():
                 raise RuntimeError("No matching unfiltered first-page browser request; observed "+str([o.get("variables") for o in observations])[:1200])
             req,first=base
             context=req["variables"]["context"]
-            size=context["first"]
+            size=context["first"] if page_size is None else min(context["first"],page_size)
             total=first["totalHomesiteResults"]
             source_total=total
             if size<=0 or size>100 or total<1 or total>2000 or first.get("isFallback") is True:
                 raise RuntimeError("Unexpected public search metadata")
             for offset in range(0,total,size):
-                if offset==0:
+                if offset==0 and size==context["first"]:
                     data=first
                 else:
                     payload=copy.deepcopy(req)
                     payload["variables"]["context"]["after"]=offset
+                    payload["variables"]["context"]["first"]=size
                     response=page.request.post("https://www.lennar.com/api/graphql-light",data=payload,
                                                headers={"Content-Type":"application/json","Accept":"application/json","Referer":URL},timeout=45000)
                     if response.status!=200:raise RuntimeError("Public search HTTP "+str(response.status))
@@ -153,7 +168,7 @@ def main():
                     if row["lot"] in authoritative:raise RuntimeError("Duplicate across pages: "+row["lot"])
                     authoritative[row["lot"]]=row
                 if offset:
-                    observations.append({"context":{**context,"after":offset},"variables":{**req["variables"],"context":{**context,"after":offset}},"operation":req.get("operationName"),"total":total,"isFallback":data.get("isFallback"),"rows":batch,"map_count":len(data.get("homesiteMapResults") or []),"query":req.get("query")})
+                    observations.append({"context":{**context,"after":offset,"first":size},"variables":{**req["variables"],"context":{**context,"after":offset,"first":size}},"operation":req.get("operationName"),"total":total,"isFallback":data.get("isFallback"),"rows":batch,"map_count":len(data.get("homesiteMapResults") or []),"query":req.get("query")})
                 print("PUBLIC PAGE "+json.dumps({"offset":offset,"rows":len(batch),"markets":dict(Counter(h["market"] for h in batch))}))
             if raw_slots!=total or len(authoritative)+len(unusual_entries)!=total:raise RuntimeError("Public total mismatch")
             print("COMPLETE PUBLIC API ENUMERATION "+str(total))
@@ -194,4 +209,16 @@ def main():
               "floor_plan_count":len(plan_ids),"source_url":URL,"rows":report["strict_rows"]}
     authority_rows(snapshot)
     Path("orlando-authority-snapshot.json").write_text(json.dumps(snapshot,indent=2))
-if __name__=="__main__":main()
+if __name__=="__main__":
+    # A shifting sort order can duplicate a lot across pages. Never silently
+    # deduplicate: that could hide a missing lot. Restart the entire snapshot
+    # in a fresh browser, using a smaller page size on the second attempt.
+    Path("orlando-authority-snapshot.json").unlink(missing_ok=True)
+    for attempt,size in enumerate((None,25),1):
+        try:
+            main(size)
+            break
+        except Exception as exc:
+            print("FULL SNAPSHOT RETRY "+json.dumps({"attempt":attempt,"page_size":size,"error":str(exc)[:500]}),flush=True)
+            Path("orlando-authority-snapshot.json").unlink(missing_ok=True)
+            if attempt==2:raise
