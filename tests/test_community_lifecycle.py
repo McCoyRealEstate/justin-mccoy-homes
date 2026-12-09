@@ -84,16 +84,23 @@ class CommunityLifecycleTests(unittest.TestCase):
 
 
     def test_masterplan_metadata_with_sold_out_heading_and_real_monument(self):
-        from bs4 import BeautifulSoup
+        # Keep the existing standard-library-only community CI compatible.
+        from unittest.mock import Mock
         url="https://www.lennar.com/new-homes/florida/orlando/debary/rivington"
-        html='<h1>Rivington</h1><p>Temporarily sold out</p><img alt="Rivington monument" src="https://cdn.lennar.com/rivington-monument.jpg">'
-        self.assertEqual(verified_masterplan_metadata(url,BeautifulSoup(html,"html.parser")),
+        def page(name="Rivington", image="https://cdn.lennar.com/rivington-monument.jpg",
+                 alt="Rivington monument"):
+            heading=Mock()
+            heading.get_text.return_value=name
+            soup=Mock()
+            soup.find_all.side_effect=lambda tag: [heading] if tag=="h1" else [{"src":image,"alt":alt}] if tag=="img" else []
+            return soup
+        self.assertEqual(verified_masterplan_metadata(url,page()),
                          ("Rivington","https://cdn.lennar.com/rivington-monument.jpg"))
-        for bad in (html.replace("Rivington</h1>","Other Community</h1>"),
-                    html.replace("cdn.lennar.com","evil.example"),
-                    html.replace("monument","pool")):
-            self.assertIsNone(verified_masterplan_metadata(url,BeautifulSoup(bad,"html.parser")))
-        self.assertIsNone(verified_masterplan_metadata(url+"/estate-collection",BeautifulSoup(html,"html.parser")))
+        for bad in (page(name="Other Community"),
+                    page(image="https://evil.example/rivington-monument.jpg"),
+                    page(image="https://cdn.lennar.com/rivington-pool.jpg",alt="Rivington pool")):
+            self.assertIsNone(verified_masterplan_metadata(url,bad))
+        self.assertIsNone(verified_masterplan_metadata(url+"/estate-collection",page()))
 
 
 if __name__ == "__main__":
