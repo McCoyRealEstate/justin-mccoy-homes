@@ -11,6 +11,7 @@ on:
       - '.github/workflows/lennar-phase8-auto-refresh.yml'
       - 'community_lifecycle.py'
       - 'build_lennar_preview.py'
+      - 'build_inventory_with_recheck.py'
       - 'verify_lennar_preview.py'
       - 'assets/jm-language.js'
       - 'lennar_phase6_dry_run.py'
@@ -113,7 +114,7 @@ jobs:
       - name: Build and independently verify candidate
         if: steps.freshness.outputs.skip != 'true'
         run: |
-          python build_lennar_preview.py
+          python build_inventory_with_recheck.py
           python verify_lennar_preview.py
           python lennar_phase6_dry_run.py
           python lennar_phase8_finalize.py
