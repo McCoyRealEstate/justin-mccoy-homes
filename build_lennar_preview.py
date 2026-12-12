@@ -245,6 +245,15 @@ try:
     photo_cache={}
     fee_unknown=[]
     source_lots=set()
+    from verified_metadata_recovery import recover_verified_home
+    try:
+        baseline_freshness=json.loads((ROOT/"data/inventory-freshness.json").read_text())
+    except (OSError,ValueError):
+        baseline_freshness={}
+    baseline_sha=hashlib.sha256((ROOT/"index.html").read_bytes()).hexdigest()
+    report["metadata_reuse"]={}
+    recovered_lots=set()
+
     entries=[(h,st,None) for h in available]+[(h,cs,cid) for cid,h,cs in soon.values()]
     if authority is not None:
         # Public search controls membership. Secondary sources supply metadata only.
@@ -280,10 +289,25 @@ try:
                             report.setdefault("secondary_metadata_recovery",[]).append(k)
                             break
             if match is None:
+                if __import__("os").environ.get("LENNAR_METADATA_RECHECK")=="1":
+                    secondary=[exact(candidate) for candidate in (page_states.get(cid,{}),directory,promo_directory,st)]
+                    # Never reuse a baseline against explicit terminal/conflicting evidence.
+                    if not any(item is not None and not metadata_is_active(item) for item in secondary):
+                        recovered=recover_verified_home(k,row,oldhomes.get(k),LU.get(k),baseline_freshness,baseline_sha,datetime.datetime.now(datetime.timezone.utc))
+                        if recovered is not None:
+                            home,verified_at=recovered
+                            if home != newhomes[k]:changed+=1
+                            newhomes[k].update(home)
+                            for field in ("np","brochure_price_verified","regional_price_verified"):
+                                if field not in home:newhomes[k].pop(field,None)
+                            source_lots.add(k)
+                            recovered_lots.add(k)
+                            report["metadata_reuse"][k]=verified_at
+                            continue
                 report["retryable_inventory_transition"]={"lot":k,"reason":"Exact direct homesite metadata unavailable"}
                 fail("Cannot retrieve exact public homesite metadata: "+k)
             entries.append((match,state,cid))
-        report["public_authority_metadata_coverage"]=len({lot(h) for h,_,_ in entries})
+        report["public_authority_metadata_coverage"]=len({lot(h) for h,_,_ in entries}|recovered_lots)
     for src,state,declared_cid in entries:
         k=lot(src); source_lots.add(k)
         col=canon(coll(state,src))
