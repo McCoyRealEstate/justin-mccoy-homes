@@ -203,10 +203,15 @@ def inspect_page(page, origin, path):
     baseline=page.evaluate(SNAPSHOT)
     context=page.locator('#community-buyer-context')
     initial_context=context.inner_text() if context.count() else None
+    retired=page.locator('.retired-hero').count()>0
     actions=page.locator('#community-guide-actions')
     if initial_context is not None:
         expect(context.locator('h2')).to_have_count(0)
-        assert context.locator('p.sub').count()>=2,path
+        if retired:
+            expect(page.get_by_role('heading',name='Explore Nearby Communities',exact=True)).to_have_count(1)
+            expect(page.get_by_role('heading',name='Explore your next community',exact=True)).to_have_count(0)
+            assert page.locator('#community-results .community-item .community-info a').count()>0,path
+        assert (context.locator('p.sub').count()==1 if retired else context.locator('p.sub').count()>=2),path
         assert context.locator('nav a').count()==0,path
         expect(actions).to_have_count(1)
         expect(actions.locator('nav a')).to_have_count(2)
@@ -214,7 +219,7 @@ def inspect_page(page, origin, path):
         initial_action=city_button.inner_text()
         assert initial_action.startswith('Browse all Homes in ') or initial_action=='Browse by City',path
         assert actions.locator('nav a').nth(1).get_attribute('href')=='/about/',path
-        assert actions.evaluate("el=>{const peers=document.querySelector('#other-communities');if(peers)return el.previousElementSibling===peers;const main=document.querySelector('main.inventory-first');if(main)return el.previousElementSibling===main;const results=document.querySelector('main .results');return !!results&&!!(results.compareDocumentPosition(el)&Node.DOCUMENT_POSITION_FOLLOWING)}"),path
+        assert actions.evaluate("el=>{const peers=document.querySelector('#other-communities');if(peers)return el.previousElementSibling===peers;const main=document.querySelector('main.inventory-first');if(main)return el.previousElementSibling===main;const results=document.querySelector('main #community-results');return !!results&&!!(results.compareDocumentPosition(el)&Node.DOCUMENT_POSITION_FOLLOWING)}"),path
         assert context.evaluate("el=>el.previousElementSibling?.classList.contains('hero')"),(path,'overview not immediately below hero')
     peers=page.locator('#other-communities')
     if peers.count():
@@ -233,7 +238,7 @@ def inspect_page(page, origin, path):
         snapshot=page.evaluate(SNAPSHOT)
         if initial_context is not None:
             expect(context.locator('h2')).to_have_count(0)
-            assert context.locator('p.sub').count()>=2,path
+            assert (context.locator('p.sub').count()==1 if retired else context.locator('p.sub').count()>=2),path
             if initial_action.startswith('Browse all Homes in '):
                 city=initial_action.removeprefix('Browse all Homes in ')
                 expected=['','Explore todos os imóveis em '+city,'Explore todas las viviendas en '+city,'浏览 '+city+' 的全部房源'][i]
