@@ -41,7 +41,14 @@ with tempfile.TemporaryDirectory() as tmp:
     assert 'href="/communities/bridgewalk.html"' in hub.read_text()
     assert (root/'sitemap.xml').read_text().count('https://jus3d.com/communities/bridgewalk.html')==1
     removed=render([nearby],[home(nearby,'2')])
-    assert 'Still interested in Bridgewalk?' in removed and 'not currently listed in our active directory' in removed
+    assert 'Still interested in Bridgewalk?' in removed and 'Inquire About Availability' in removed
+    for retired in (empty,removed):
+        assert retired.count('id="community-buyer-context"')==1
+        assert retired.count('There are currently no homes available in this community.')==1
+        assert retired.count('<h2>Explore Nearby Communities</h2>')==1
+        assert '<h2>Explore your next community</h2>' not in retired
+        assert 'href="/communities/waterlin.html"' in retired
+    assert (root/'sitemap.xml').read_text().count('https://jus3d.com/communities/bridgewalk.html')==1
     assert 'href="/communities/bridgewalk.html"' not in hub.read_text()
     restored=render([bridge,nearby],[home(bridge,'3'),home(nearby,'2')])
     assert 'href="/communities/bridgewalk.html"' in hub.read_text()
