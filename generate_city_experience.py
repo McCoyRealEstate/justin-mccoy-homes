@@ -4,6 +4,7 @@ from pathlib import Path
 from html import escape
 from city_directory import city_routes, city_slug
 from directory_media import directory_photo
+from community_lifecycle import ACTIVE_AVAILABILITY
 from seo_copy import city_description, community_buyer_context, community_guide_actions, city_search_title, regional_city_guide
 from nextgen_cards import install_script
 p=Path(sys.argv[1])
@@ -236,8 +237,76 @@ for file in sorted((p/'communities').glob('*.html')):
             ident,label,detail=item.groups()
             alternative=known.get(ident,{})
             image=alternative.get('monument_photo') or ''
-            visual='<img loading="lazy" src="'+escape(image,quote=True)+'" alt="'+label+' community">' if image.startswith(('https://','data:image/')) else '<strong>'+label+'</strong>'
-            cards.append('<article class="home"><div class="visual">'+visual+'</div><div class="home-body"><h3>'+label+'</h3><p class="loc">'+detail+'</p><a class="pill" href="/communities/'+escape(ident,quote=True)+'.html">Explore Community →</a></div></article>')
+            city_label=escape(alternative.get('city',''))
+            art_card='<div class="community-art photo"><img loading="lazy" decoding="async" src="'+escape(image,quote=True)+'" alt="'+label+' community"></div>' if image.startswith(('https://','data:image/')) else '<div class="community-art">'+city_label+', Florida</div>'
+            available=[h for h in feed.get('homes',[]) if h.get('community_id')==ident and h.get('availability') in ACTIVE_AVAILABILITY]
+            prices=[h['price'] for h in available if isinstance(h.get('price'),(int,float)) and h['price']>0]
+            start='<div class="community-start"><span>Starting from</span><strong>
+    inquiry=re.search(r'href="(mailto:[^"]+)"[^>]*>Inquire About (?:Future )?Availability</a>',old)
+    href=inquiry.group(1) if inquiry else 'mailto:Justin.McCoy@Lennar.com'
+    hero='<section class="hero retired-hero">'+art+'<div class="wrap hero-in community-title"><div class="eyebrow">Lennar Communities</div><h1>'+heading+'</h1><p>'+city+', Florida</p></div></section>'
+    content='<main class="section retired-alternatives"><div class="wrap"><a class="pill" href="'+href+'">Inquire About Future Availability</a><h2 style="margin-top:24px">Explore Nearby Communities</h2><div class="community-grid" id="community-results">'+''.join(cards)+'</div><section class="local-search" style="margin-top:32px"><h2>Search by City</h2><nav class="city-links" aria-label="New homes by city">'+city_nav+'<a href="/communities/">All Communities →</a></nav></section></div></main>'
+    from html import unescape
+    raw_city=c.get('city','')
+    context=community_buyer_context(c.get('community') or unescape(name),raw_city,city_slug(raw_city) if city_slug(raw_city) in cities else None,inactive=True)
+    # Keep the retired-page shell consistent with the primary community generator.
+    # The overview must be the first sibling after the hero, before alternatives.
+    actions=community_guide_actions(raw_city,city_slug(raw_city) if city_slug(raw_city) in cities else None)
+    marker='<section class="local-search" style="margin-top:32px">'
+    assert content.count(marker)==1,file
+    content=context+content.replace(marker,actions+marker,1)
+    scripts=''.join('<script defer src="/assets/'+n+'"></script>' for n in ('jm-language.js','jm-contact.js') if '/assets/'+n not in head)
+    css='<style>.retired-hero .retired-monument{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.retired-hero:has(.retired-monument):after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#071b30e8,#071b3060);pointer-events:none}.retired-hero .hero-in{z-index:1}.retired-overview{max-width:1160px;width:calc(100% - 44px);margin:0 auto;padding:24px 0 0}.retired-overview .sub{margin:0;font-size:16px;line-height:1.65}.retired-alternatives{padding-top:16px}.retired-alternatives #community-results{margin-top:16px}</style>'
+    file.write_text(head+'<body>'+header+hero+content+footer+css+scripts+'</body></html>',encoding='utf-8')
+
+
+# Expose the profile through a static link in the existing homepage content.
+# The production crawl audit runs before shared JavaScript navigation is injected.
+home=p/'index.html'
+home_html=home.read_text()
+assert '<footer class="footer">' in home_html
+# Keep the profile crawlable through the existing footer identity before shared footer injection.
+home_html,n=re.subn(r'(<p class="footer-identity">)© Justin McCoy',r'\1© <a href="/about/" style="color:inherit;text-decoration:none">Justin McCoy</a>',home_html,count=1)
+assert n==1,'Missing static footer identity for profile link'
+home.write_text(home_html)
+
+# A compact professional profile, generated from the same production shell.
+about=p/'about'
+about.mkdir(exist_ok=True)
+canonical='https://jus3d.com/about/'
+title='About Justin McCoy | Lennar Orlando New Home Consultant'
+description='Meet Justin McCoy, a Lennar New Home Consultant in Orlando. Get help comparing Central Florida new homes, floor plans and arranging private tours.'
+head=base.split('<body>',1)[0]
+head=re.sub(r'<meta name="robots"[^>]*>','',head,flags=re.I)
+for pattern,value in [(r'<title>.*?</title>','<title>'+escape(title)+'</title>'),(r'<meta name="description"[^>]*>','<meta name="description" content="'+escape(description)+'">'),(r'<link rel="canonical"[^>]*>','<link rel="canonical" href="'+canonical+'">'),(r'<meta property="og:title"[^>]*>','<meta property="og:title" content="'+escape(title)+'">'),(r'<meta property="og:description"[^>]*>','<meta property="og:description" content="'+escape(description)+'">'),(r'<meta property="og:url"[^>]*>','<meta property="og:url" content="'+canonical+'">'),(r'<meta name="twitter:title"[^>]*>','<meta name="twitter:title" content="'+escape(title)+'">'),(r'<meta name="twitter:description"[^>]*>','<meta name="twitter:description" content="'+escape(description)+'">')]:
+    head,n=re.subn(pattern,lambda _:value,head,count=1,flags=re.S)
+    if not n: head=head.replace('</head>',value+'</head>')
+person={'@type':'Person','@id':'https://jus3d.com/#justin-mccoy','name':'Justin McCoy','jobTitle':'New Home Consultant','url':canonical,'image':'https://jus3d.com/assets/justin-mccoy-headshot.webp','worksFor':{'@type':'Organization','name':'Lennar','url':'https://www.lennar.com/'},'sameAs':['https://www.instagram.com/mccoyrealestate/','https://www.linkedin.com/in/justinmccoyrealtor','https://www.facebook.com/JusRealtor']}
+schema={'@context':'https://schema.org','@type':'ProfilePage','@id':canonical+'#webpage','url':canonical,'name':title,'description':description,'mainEntity':person,'isPartOf':{'@id':'https://jus3d.com/#website'}}
+head=re.sub(r'<script type="application/ld\+json">.*?</script>','',head,flags=re.S)
+head=head.replace('</head>','<script type="application/ld+json">'+json.dumps(schema)+'</script><style>.about-profile{margin:0;text-align:center;background:transparent;color:#102d49}.about-profile .about-hero{background:#081b2e;border-bottom:3px solid #d5b174;padding:36px 22px 30px}.about-profile h1{font:400 clamp(32px,5vw,46px)/1.15 Georgia,serif;color:#fff;margin:12px 0}.about-profile p{font-size:16px;line-height:1.7;text-align:left;margin:16px 0}.about-profile .about-portrait{display:block;width:144px;height:144px;object-fit:cover;border-radius:50%;border:2px solid #d5b174;margin:0 auto 16px}.about-profile .about-role{text-align:center;color:#e6c78e;font-size:14px;margin:0 auto;max-width:680px}.about-profile .about-bio{max-width:680px;margin:auto;padding:28px 22px 12px;box-sizing:border-box}.about-profile h2{font:400 25px/1.3 Georgia,serif;text-align:left;margin:0 0 12px;color:#102d49}.about-profile .about-bio h2,.about-profile .about-bio p{text-align:center}.about-profile .about-contact{background:transparent;padding:24px 22px 32px}.about-profile .jm-advisor{background:transparent;color:#102d49;padding:0;max-width:680px;margin:auto}.about-profile .jm-advisor h2{color:#102d49}.about-profile .jm-advisor-actions a:not(.jm-advisor-wa){background:#102d49;color:white}.about-profile .jm-advisor-social a{color:#102d49}.about-profile #about-browse-links{max-width:680px;margin:24px auto 0}.about-profile #about-browse-links a{min-height:44px}</style></head>')
+header=re.search(r'<header class="nav">.*?</header>',base,re.S).group()
+header=re.sub(r'href="#([^"]+)"',r'href="/#\1"',header)
+footer=re.search(r'<footer class="footer">.*?</footer>',base,re.S).group()
+fragment=(Path(__file__).resolve().parent/'assets/advisor-section.html').read_text()
+# Reuse the original signature and contact actions, without repeating the portrait.
+fragment=re.sub(r'<a\b[^>]*class="jm-advisor-portrait-link"[^>]*>\s*<img\b[^>]*>\s*</a>','',fragment,count=1)
+fragment=re.sub(r'<div class="jm-advisor-role">.*?</div>','',fragment,count=1,flags=re.S)
+body='<main id="main-content"><article class="about-profile"><section class="hero about-hero"><img class="about-portrait" src="/assets/justin-mccoy-headshot.webp" alt="Justin McCoy" width="144" height="144"><h1>About Justin McCoy</h1><p class="about-role">New Home Consultant | Lennar Homes – Orlando Division</p></section><section class="about-bio"><h2>Guiding You Home</h2><p>Buying a home is a big decision, but the process doesn’t have to be complicated.</p><p>With over 18 years of experience in sales, hospitality and customer relationships, I’ve built my career around understanding people, earning their trust and helping them make confident decisions.</p><p>Today, as a New Home Consultant with Lennar, I help families find the right home throughout Central Florida. My approach is simple: provide accurate information, communicate openly and make the experience as seamless as possible.</p><p>Whether you’re purchasing your first home, relocating to Florida or looking for more space for your family, I’m here to help.</p><p>I can help you compare Lennar communities, floor plans, estimated ownership costs and move-in timing, then arrange a private tour or digital sales presentation.</p></section><div class="about-contact">'+fragment+'<nav class="city-links" id="about-browse-links" aria-label="Explore new homes"><a href="/areas/">Explore New Homes by City</a><a href="/communities/">Browse Lennar Communities</a></nav></div></article></main>'
+(about/'index.html').write_text(head+'<body>'+header+body+footer+'</body></html>',encoding='utf-8')
+if sitemap.exists():
+    tree=ET.parse(sitemap)
+    root=tree.getroot()
+    if canonical not in {e.text for e in root.findall(ns+'url/'+ns+'loc')}:
+        ET.SubElement(ET.SubElement(root,ns+'url'),ns+'loc').text=canonical
+    tree.write(sitemap,encoding='utf-8',xml_declaration=True)
+assert body.count('<h1>')==1 and body.count('class="jm-advisor"')==1
+print('Generated professional profile:',canonical)
++format(min(prices),',.0f')+'</strong></div>' if prices else ''
+            count=len(available)
+            count_text=str(count)+(' home available' if count==1 else ' homes available')
+            if not count: continue
+            cards.append('<article class="community-item">'+art_card+'<div class="community-info"><h3>'+label+'</h3>'+start+'<p>'+count_text+'</p><a href="/communities/'+escape(ident,quote=True)+'.html">Explore Community →</a></div></article>')
     inquiry=re.search(r'href="(mailto:[^"]+)"[^>]*>Inquire About (?:Future )?Availability</a>',old)
     href=inquiry.group(1) if inquiry else 'mailto:Justin.McCoy@Lennar.com'
     hero='<section class="hero retired-hero">'+art+'<div class="wrap hero-in community-title"><div class="eyebrow">Lennar Communities</div><h1>'+heading+'</h1><p>'+city+', Florida</p></div></section>'

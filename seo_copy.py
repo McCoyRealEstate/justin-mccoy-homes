@@ -105,6 +105,9 @@ def community_buyer_context(name, city, city_route, homes=(), inactive=False):
     name=str(name).strip()
     city=city_label(city)
     e=lambda v:escape(str(v),quote=True)
+    if inactive:
+        return ('<section class="content retired-overview" id="community-buyer-context">'
+                '<p class="sub">There are currently no homes available in this community. I’d be happy to help you explore nearby Lennar communities or keep you informed about future availability.</p></section>')
     if city and name:
         intro=('Looking for alternatives to '+name+' in '+city+', Florida?' if inactive else
                'Explore new construction homes at '+name+' in '+city+', Florida.')
