@@ -123,7 +123,7 @@ if directory:
     for slug,c in registry.items():
         if slug in active:continue
         name,city=c['community'],c['city']
-        counts={a['id']:sum(h.get('community_id')==a['id'] and h.get('availability') in ('Move-in ready','Under construction') for h in data.get('homes',[])) for a in directory}
+        counts={a['id']:sum(h.get('community_id')==a['id'] and h.get('availability') in ACTIVE_AVAILABILITY for h in data.get('homes',[])) for a in directory}
         alternatives=sorted((a for a in directory if counts[a['id']]>0),key=lambda a:(proximity(city,a['city']),-counts[a['id']],a['community']))[:3]
         body='<section class="hero community-title"><div class="eyebrow">Lennar Communities</div><h1>Still interested in '+esc(name)+'?</h1><p class="community-location"><span aria-hidden="true">&#9679;</span> '+esc(city)+', Florida</p><p><a class="button" href="mailto:Justin.McCoy@Lennar.com?subject='+quote('Community availability - '+name)+'">Inquire About Availability</a></p></section><section class="content"><h2>Explore Nearby Communities</h2><div class="cards community-directory">'+''.join('<article><h3><a href="/communities/'+esc(a['id'])+'.html">'+esc(a['community'])+'</a></h3><p>'+esc(a['city'])+' · '+str(counts[a['id']])+' available homes</p></article>' for a in alternatives)+'</div><p><a href="/">Browse current inventory</a></p></section>'
         overview=community_buyer_context(name,city,cityslug(city) if cityslug(city) in city_routes(directory) else None,inactive=True)
