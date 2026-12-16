@@ -166,20 +166,20 @@ for (const [engine,options] of [[chromium,{viewport:{width:1440,height:900}}],[w
  const overview=page.locator('#community-buyer-context');
  assert.equal(await overview.count(),1);
  assert.equal(await overview.locator('h2').count(),0);
- assert.match(await overview.locator('p.sub').first().innerText(),/Looking for alternatives/);
- assert.equal(await overview.locator('p.sub').count(),2);
+ assert.match(await overview.locator('p.sub').first().innerText(),/There are currently no homes available/);
+ assert.equal(await overview.locator('p.sub').count(),1);
  assert.equal(await overview.locator('nav a').count(),0);
  assert.ok(await overview.evaluate(e=>e.previousElementSibling?.classList.contains('hero')));
  assert.ok(await overview.evaluate(e=>e.nextElementSibling?.matches('main')));
  const retiredActions=page.locator('#community-guide-actions');
  assert.equal(await retiredActions.count(),1);
  assert.equal(await retiredActions.locator('nav a').count(),2);
- assert.ok(await retiredActions.evaluate(e=>{const results=document.querySelector('main .results');return !!results&&!!(results.compareDocumentPosition(e)&Node.DOCUMENT_POSITION_FOLLOWING)}));
+ assert.ok(await retiredActions.evaluate(e=>{const results=document.querySelector('main #community-results');return !!results&&!!(results.compareDocumentPosition(e)&Node.DOCUMENT_POSITION_FOLLOWING)}));
  for(const link of await retiredActions.locator('nav a').all()){
   assert.ok((await link.boundingBox()).height>=44);
   assert.equal(await link.evaluate(e=>getComputedStyle(e).borderTopStyle),'solid');
  }
- for(const [locale,prefix] of [['pt-BR','Busca alternativas a '],['es','¿Busca alternativas a '],['zh-CN','正在寻找佛罗里达州 '],['en','Looking for alternatives to ']]){
+ for(const [locale,prefix] of [["pt-BR","Não há imóveis disponíveis"],["es","Actualmente no hay viviendas disponibles"],["zh-CN","该社区目前暂无在售房源"],["en","There are currently no homes available"]]){
   await page.locator('#jm-language').selectOption(locale);
   await page.waitForFunction(p=>document.querySelector('#community-buyer-context p.sub')?.textContent.trim().startsWith(p),prefix);
   assert.equal(await overview.locator('h2').count(),0);
@@ -191,7 +191,10 @@ for (const [engine,options] of [[chromium,{viewport:{width:1440,height:900}}],[w
  assert.equal(await page.getByRole('heading',{name:/Other Communities in/}).count(),0);
  assert.equal(await page.getByRole('heading',{name:'Explore Nearby Communities'}).count(),1);
  assert.ok(await page.locator('.retired-monument').count());
- assert.ok(await page.locator('.results .home img').count());
+ assert.equal(await page.getByRole('heading',{name:'Explore your next community'}).count(),0);
+ assert.ok(await page.locator('#community-results .community-item .community-art img').count());
+ assert.equal(await page.locator('main .results .home').count(),0);
+ assert.ok(await page.locator('#community-results .community-item .community-info a').count());
  assert.ok(await page.locator('nav[aria-label="New homes by city"]').count());
  } finally {await browser.close();}
 }

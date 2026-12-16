@@ -288,7 +288,14 @@ def validate(root):
             assert len(context)==1,('Missing community buyer context',route)
             assert not context[0].select('h2'),('Unwanted community context heading',route)
             assert not context[0].select('[data-nextgen-context]'),('Unwanted NextGen overview',route)
-            assert len(context[0].select('p.sub'))>=2,route
+            retired=bool(doc.h1 and doc.h1.get_text(strip=True).lower().startswith('still interested in '))
+            paragraphs=context[0].select('p.sub')
+            assert (len(paragraphs)==1 if retired else len(paragraphs)>=2),route
+            if retired:
+                assert paragraphs[0].get_text(strip=True),route
+                assert len(doc.find_all('h2',string='Explore Nearby Communities'))==1,route
+                assert not doc.find_all('h2',string='Explore your next community'),route
+                assert doc.select('#community-results.community-grid .community-item .community-info a'),route
             assert not context[0].select('nav a'),route
             actions=doc.select('#community-guide-actions')
             assert len(actions)==1,route

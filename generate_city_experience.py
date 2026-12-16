@@ -4,6 +4,7 @@ from pathlib import Path
 from html import escape
 from city_directory import city_routes, city_slug
 from directory_media import directory_photo
+from community_lifecycle import ACTIVE_AVAILABILITY
 from seo_copy import city_description, community_buyer_context, community_guide_actions, city_search_title, regional_city_guide
 from nextgen_cards import install_script
 p=Path(sys.argv[1])
@@ -236,12 +237,19 @@ for file in sorted((p/'communities').glob('*.html')):
             ident,label,detail=item.groups()
             alternative=known.get(ident,{})
             image=alternative.get('monument_photo') or ''
-            visual='<img loading="lazy" src="'+escape(image,quote=True)+'" alt="'+label+' community">' if image.startswith(('https://','data:image/')) else '<strong>'+label+'</strong>'
-            cards.append('<article class="home"><div class="visual">'+visual+'</div><div class="home-body"><h3>'+label+'</h3><p class="loc">'+detail+'</p><a class="pill" href="/communities/'+escape(ident,quote=True)+'.html">Explore Community →</a></div></article>')
+            city_label=escape(alternative.get('city',''))
+            art_card='<div class="community-art photo"><img loading="lazy" decoding="async" src="'+escape(image,quote=True)+'" alt="'+label+' community"></div>' if image.startswith(('https://','data:image/')) else '<div class="community-art">'+city_label+', Florida</div>'
+            available=[h for h in feed.get('homes',[]) if h.get('community_id')==ident and h.get('availability') in ACTIVE_AVAILABILITY]
+            prices=[h['price'] for h in available if isinstance(h.get('price'),(int,float)) and h['price']>0]
+            start='<div class="community-start"><span>Starting from</span><strong>$'+format(min(prices),',.0f')+'</strong></div>' if prices else ''
+            count=len(available)
+            count_text=str(count)+(' home available' if count==1 else ' homes available')
+            if not count: continue
+            cards.append('<article class="community-item">'+art_card+'<div class="community-info"><h3>'+label+'</h3>'+start+'<p class="loc">'+city_label+', Florida</p><p>'+count_text+'</p><a href="/communities/'+escape(ident,quote=True)+'.html">Explore Community →</a></div></article>')
     inquiry=re.search(r'href="(mailto:[^"]+)"[^>]*>Inquire About (?:Future )?Availability</a>',old)
     href=inquiry.group(1) if inquiry else 'mailto:Justin.McCoy@Lennar.com'
     hero='<section class="hero retired-hero">'+art+'<div class="wrap hero-in community-title"><div class="eyebrow">Lennar Communities</div><h1>'+heading+'</h1><p>'+city+', Florida</p></div></section>'
-    content='<main class="section"><div class="wrap"><h2>Explore your next community</h2><p class="sub">There are currently no homes listed in this community. Contact me for future availability, or explore nearby Lennar communities.</p><a class="pill" href="'+href+'">Inquire About Future Availability</a><h2 style="margin-top:32px">Explore Nearby Communities</h2><div class="results">'+''.join(cards)+'</div><section class="local-search" style="margin-top:32px"><h2>Search by City</h2><nav class="city-links" aria-label="New homes by city">'+city_nav+'<a href="/communities/">All Communities →</a></nav></section></div></main>'
+    content='<main class="section retired-alternatives"><div class="wrap"><a class="pill" href="'+href+'">Inquire About Future Availability</a><h2 style="margin-top:24px">Explore Nearby Communities</h2><div class="community-grid" id="community-results">'+''.join(cards)+'</div><section class="local-search" style="margin-top:32px"><h2>Search by City</h2><nav class="city-links" aria-label="New homes by city">'+city_nav+'<a href="/communities/">All Communities →</a></nav></section></div></main>'
     from html import unescape
     raw_city=c.get('city','')
     context=community_buyer_context(c.get('community') or unescape(name),raw_city,city_slug(raw_city) if city_slug(raw_city) in cities else None,inactive=True)
@@ -252,7 +260,7 @@ for file in sorted((p/'communities').glob('*.html')):
     assert content.count(marker)==1,file
     content=context+content.replace(marker,actions+marker,1)
     scripts=''.join('<script defer src="/assets/'+n+'"></script>' for n in ('jm-language.js','jm-contact.js') if '/assets/'+n not in head)
-    css='<style>.retired-hero .retired-monument{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.retired-hero:has(.retired-monument):after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#071b30e8,#071b3060);pointer-events:none}.retired-hero .hero-in{z-index:1}.results .home .pill{margin-top:16px}</style>'
+    css='<style>.retired-hero .retired-monument{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.retired-hero:has(.retired-monument):after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#071b30e8,#071b3060);pointer-events:none}.retired-hero .hero-in{z-index:1}.retired-overview{max-width:1160px;width:calc(100% - 44px);margin:0 auto;padding:24px 0 0}.retired-overview .sub{margin:0;font-size:16px;line-height:1.65}.retired-alternatives{padding-top:16px}.retired-alternatives #community-results{margin-top:16px}</style>'
     file.write_text(head+'<body>'+header+hero+content+footer+css+scripts+'</body></html>',encoding='utf-8')
 
 
