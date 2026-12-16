@@ -203,14 +203,19 @@ def inspect_page(page, origin, path):
     baseline=page.evaluate(SNAPSHOT)
     context=page.locator('#community-buyer-context')
     initial_context=context.inner_text() if context.count() else None
-    retired=page.locator('.retired-hero').count()>0
+    premium_retired=page.locator('.retired-hero').count()>0
+    retired=page.locator('h1').count()==1 and page.locator('h1').inner_text().strip().lower().startswith('still interested in ')
     actions=page.locator('#community-guide-actions')
     if initial_context is not None:
         expect(context.locator('h2')).to_have_count(0)
         if retired:
             expect(page.get_by_role('heading',name='Explore Nearby Communities',exact=True)).to_have_count(1)
             expect(page.get_by_role('heading',name='Explore your next community',exact=True)).to_have_count(0)
-            assert page.locator('#community-results .community-item .community-info a').count()>0,path
+            assert context.locator('p.sub').inner_text().strip(),path
+            if premium_retired:
+                assert page.locator('#community-results.community-grid .community-item .community-info a').count()>0,path
+            else:
+                assert page.locator('.community-directory article a[href^="/communities/"]').count()>0,path
         assert (context.locator('p.sub').count()==1 if retired else context.locator('p.sub').count()>=2),path
         assert context.locator('nav a').count()==0,path
         expect(actions).to_have_count(1)
@@ -219,7 +224,7 @@ def inspect_page(page, origin, path):
         initial_action=city_button.inner_text()
         assert initial_action.startswith('Browse all Homes in ') or initial_action=='Browse by City',path
         assert actions.locator('nav a').nth(1).get_attribute('href')=='/about/',path
-        assert actions.evaluate("el=>{const peers=document.querySelector('#other-communities');if(peers)return el.previousElementSibling===peers;const main=document.querySelector('main.inventory-first');if(main)return el.previousElementSibling===main;const results=document.querySelector('main #community-results');return !!results&&!!(results.compareDocumentPosition(el)&Node.DOCUMENT_POSITION_FOLLOWING)}"),path
+        assert actions.evaluate("el=>{const peers=document.querySelector('#other-communities');if(peers)return el.previousElementSibling===peers;const main=document.querySelector('main.inventory-first');if(main)return el.previousElementSibling===main;const results=document.querySelector('main #community-results, .community-directory');return !!results&&!!(results.compareDocumentPosition(el)&Node.DOCUMENT_POSITION_FOLLOWING)}"),path
         assert context.evaluate("el=>el.previousElementSibling?.classList.contains('hero')"),(path,'overview not immediately below hero')
     peers=page.locator('#other-communities')
     if peers.count():
@@ -249,6 +254,10 @@ def inspect_page(page, origin, path):
                 assert action.bounding_box()['height']>=44,(path,'overview touch target')
                 assert action.evaluate("el=>getComputedStyle(el).borderTopStyle")=='solid',(path,'overview button border')
             assert context.inner_text()!=initial_context,(path,LANGS[i],'buyer context not translated')
+            if retired:
+                translated_heading=['Explore Nearby Communities','Explore comunidades próximas','Explorar comunidades cercanas','探索附近社区'][i]
+                expect(page.get_by_role('heading',name=translated_heading,exact=True)).to_have_count(1)
+                expect(page.get_by_role('heading',name='Explore Nearby Communities',exact=True)).to_have_count(0)
             for phrase in ('Explore new construction homes at ','Looking for alternatives to ','Browse new homes in '):
                 assert phrase not in context.inner_text(),(path,LANGS[i],phrase,'English residual')
             assert plans.all_inner_texts()==initial_plans,(path,LANGS[i],'floor plan names changed')
