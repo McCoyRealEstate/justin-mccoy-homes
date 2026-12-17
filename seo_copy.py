@@ -106,7 +106,7 @@ def community_buyer_context(name, city, city_route, homes=(), inactive=False):
     intro=('Explore new construction homes at '+name+' in '+city+', Florida.' if city and name else
            'Explore nearby new homes with Justin McCoy.')
     return ('<section class="content local-search" id="community-buyer-context">'
-            '<p class="sub">'+escape(intro,quote=True)+'</p></section>')
+            '<p class="sub">'+escape(intro,quote=True)+' <span class="community-contact-invitation">Please don’t hesitate to contact Justin with any questions or for more information.</span></p></section>')
 
 def community_guide_actions(city, city_route):
     from html import escape

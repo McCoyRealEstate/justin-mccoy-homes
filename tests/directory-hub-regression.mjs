@@ -149,6 +149,7 @@ for (const [engine,options] of [[chromium,{viewport:{width:1440,height:900}}],[w
  const activeContext=page.locator('#community-buyer-context');
  assert.equal(await activeContext.locator('h2').count(),0);
   assert.equal(await activeContext.locator('p.sub').count(),1);
+  assert.equal(await activeContext.locator('.community-contact-invitation').innerText(),"Please don’t hesitate to contact Justin with any questions or for more information.");
   assert.equal(await activeContext.locator('[data-seo-plan-examples]').count(),0);
   assert.doesNotMatch(await activeContext.innerText(),/Review floor plans, construction status|Floor plan examples:/);
  assert.match(await activeContext.locator('p.sub').first().innerText(),/Explore new construction homes at Meadow Pointe/);
