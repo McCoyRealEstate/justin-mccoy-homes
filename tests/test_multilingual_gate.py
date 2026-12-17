@@ -216,7 +216,7 @@ def inspect_page(page, origin, path):
                 assert page.locator('#community-results.community-grid .community-item .community-info a').count()>0,path
             else:
                 assert page.locator('.community-directory article a[href^="/communities/"]').count()>0,path
-        assert (context.locator('p.sub').count()==1 if retired else context.locator('p.sub').count()>=2),path
+        assert context.locator('p.sub').count()==1,path
         assert context.locator('nav a').count()==0,path
         expect(actions).to_have_count(1)
         expect(actions.locator('nav a')).to_have_count(2)
@@ -234,6 +234,10 @@ def inspect_page(page, origin, path):
         assert peers.evaluate("el=>[...document.querySelectorAll('nav[aria-label=\"New homes by city\"]')].every(n=>!!(el.compareDocumentPosition(n)&Node.DOCUMENT_POSITION_FOLLOWING))"),(path,'same-city communities must precede city links')
     plans=context.locator('[data-seo-plan-examples]')
     initial_plans=plans.all_inner_texts()
+    assert not initial_plans,path
+    if initial_context is not None:
+        assert 'Review floor plans, construction status and estimated ownership costs' not in initial_context,path
+        assert 'Floor plan examples:' not in initial_context,path
     nextgen=context.locator('[data-nextgen-context]')
     assert nextgen.count()==0,path
     for i in (1,2,3):
@@ -243,7 +247,7 @@ def inspect_page(page, origin, path):
         snapshot=page.evaluate(SNAPSHOT)
         if initial_context is not None:
             expect(context.locator('h2')).to_have_count(0)
-            assert (context.locator('p.sub').count()==1 if retired else context.locator('p.sub').count()>=2),path
+            assert context.locator('p.sub').count()==1,path
             if initial_action.startswith('Browse all Homes in '):
                 city=initial_action.removeprefix('Browse all Homes in ')
                 expected=['','Explore todos os imóveis em '+city,'Explore todas las viviendas en '+city,'浏览 '+city+' 的全部房源'][i]
