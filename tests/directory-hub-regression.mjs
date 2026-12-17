@@ -69,6 +69,8 @@ for (const [engine,options] of [[chromium,{viewport:{width:1440,height:900}}],[w
  for(const [locale,heading] of [['pt-BR','Ajudando você a encontrar seu lar'],['es','Guiándote hacia tu hogar'],['zh-CN','助您找到理想家园'],['en','Guiding You Home']]){
   await page.locator('#jm-language').selectOption(locale);
   await page.waitForFunction(h=>document.querySelector('.about-bio h2')?.textContent.trim()===h,heading);
+  assert.equal(await page.locator('.about-bio > p').count(),4,'About biography must retain exactly four paragraphs in '+locale);
+  assert.ok(await page.locator('.about-bio > p').last().isVisible());
  }
  await page.goto('http://localhost:8765/communities/meadow-pointe.html');
  assert.equal(await page.title(),'Meadow Pointe | Lennar New Homes in Groveland, FL');
