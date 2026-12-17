@@ -94,35 +94,19 @@ def community_description(slug, name, city, inactive=False, homes=()):
         return 'Explore Lennar homes at '+name+' in '+city_label(city)+', FL, including Next Gen® floor plans for multigenerational living. Compare current listings.'
     return COMMUNITY_DESCRIPTIONS.get(slug, 'Explore Lennar new homes at '+name+' in '+city+', FL. Review floor plans and property details with Justin McCoy.')
 
-# Public buyer context uses verified route identity and current listing names only.
-# Never infer amenities, completion dates, prices or availability from floor plans.
+# Public buyer context uses verified route identity only.
 def community_buyer_context(name, city, city_route, homes=(), inactive=False):
     from html import escape
-    from community_lifecycle import ACTIVE_AVAILABILITY
     from city_directory import city_label
-    import re
-    homes=tuple(homes)
     name=str(name).strip()
     city=city_label(city)
-    e=lambda v:escape(str(v),quote=True)
     if inactive:
         return ('<section class="content retired-overview" id="community-buyer-context">'
                 '<p class="sub">There are currently no homes available in this community. I’d be happy to help you explore nearby Lennar communities or keep you informed about future availability.</p></section>')
-    if city and name:
-        intro=('Looking for alternatives to '+name+' in '+city+', Florida?' if inactive else
-               'Explore new construction homes at '+name+' in '+city+', Florida.')
-    else:
-        intro='Explore nearby new homes with Justin McCoy.'
-    advice=('Compare nearby communities and ask about future availability.' if inactive else
-            'Review floor plans, construction status and estimated ownership costs before choosing a home to tour.')
-    plans=sorted({str(h.get('plan') or '').strip() for h in homes
-                  if h.get('availability') in ACTIVE_AVAILABILITY and str(h.get('plan') or '').strip()
-                  and str(h.get('plan') or '').strip().casefold() not in ('home','new home','unknown','n/a','none')},key=str.casefold)
-    examples=''
-    if not inactive and plans:
-        examples='<p class="sub"><span>Floor plan examples:</span> <span data-seo-plan-examples="true">'+e(', '.join(plans[:4]))+'</span></p>'
+    intro=('Explore new construction homes at '+name+' in '+city+', Florida.' if city and name else
+           'Explore nearby new homes with Justin McCoy.')
     return ('<section class="content local-search" id="community-buyer-context">'
-            '<p class="sub">'+e(intro)+'</p><p class="sub">'+e(advice)+'</p>'+examples+'</section>')
+            '<p class="sub">'+escape(intro,quote=True)+'</p></section>')
 
 def community_guide_actions(city, city_route):
     from html import escape
