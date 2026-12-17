@@ -290,7 +290,10 @@ def validate(root):
             assert not context[0].select('[data-nextgen-context]'),('Unwanted NextGen overview',route)
             retired=bool(doc.h1 and doc.h1.get_text(strip=True).lower().startswith('still interested in '))
             paragraphs=context[0].select('p.sub')
-            assert (len(paragraphs)==1 if retired else len(paragraphs)>=2),route
+            assert len(paragraphs)==1,route
+            assert not context[0].select('[data-seo-plan-examples]'),route
+            assert 'Review floor plans, construction status and estimated ownership costs' not in context[0].get_text(),route
+            assert 'Floor plan examples:' not in context[0].get_text(),route
             if retired:
                 assert paragraphs[0].get_text(strip=True),route
                 assert len(doc.find_all('h2',string='Explore Nearby Communities'))==1,route
