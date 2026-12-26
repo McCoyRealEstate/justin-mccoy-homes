@@ -1,0 +1,49 @@
+name: Inventory freshness watchdog (90 minutes)
+on:
+  schedule:
+    - cron: '8,23,38,53 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+concurrency:
+  group: inventory-freshness-watchdog
+  cancel-in-progress: false
+jobs:
+  freshness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+      - name: Check last successful inventory verification
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess
+          from datetime import datetime, timezone
+          from pathlib import Path
+          title="Inventory freshness alert: over 90 minutes"
+          try:
+              data=json.loads(Path("data/inventory-freshness.json").read_text())
+              age=(datetime.now(timezone.utc)-datetime.fromisoformat(data["verified_at"].replace("Z","+00:00"))).total_seconds()
+              healthy=0 <= age <= 5400 and data.get("verification_status")=="complete"
+              detail=f"Last verified: {data['verified_at']}; age: {age/60:.1f} minutes; status: {data.get('verification_status')}; run: {data.get('refresh_run_id')}."
+          except (OSError, ValueError, KeyError, TypeError) as exc:
+              healthy=False
+              detail=f"Cannot verify inventory freshness: {exc}"
+          print(detail)
+          issues=json.loads(subprocess.check_output(["gh","issue","list","--state","open","--limit","100","--search",title+" in:title","--json","number,title"],text=True))
+          existing=[i for i in issues if i["title"]==title]
+          if healthy:
+              for issue in existing:
+                  subprocess.run(["gh","issue","close",str(issue["number"]),"--comment","Inventory verification recovered. "+detail],check=True)
+          else:
+              if not existing:
+                  subprocess.run(["gh","issue","create","--title",title,"--body",detail+"\n\nReview the [hourly refresh workflow](https://github.com/"+os.environ["GH_REPO"]+"/actions/workflows/lennar-phase8-auto-refresh.yml). The last verified inventory remains protected."],check=True)
+              print("::error::"+detail)
+              raise SystemExit(1)
+          PY

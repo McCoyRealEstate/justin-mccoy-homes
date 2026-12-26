@@ -11,7 +11,8 @@ PREVIEW=Path("lennar_preview/index-preview.html")
 SNAPSHOT=Path("orlando-authority-snapshot.json")
 
 def build_with_recheck(run=subprocess.run, sleep=time.sleep):
-    for attempt in range(3):
+    delays=(15,30,60,120)
+    for attempt in range(len(delays)+1):
         REPORT.unlink(missing_ok=True)
         PREVIEW.unlink(missing_ok=True)
         env={**os.environ,"LENNAR_METADATA_RECHECK":"1" if attempt else "0"}
@@ -24,11 +25,11 @@ def build_with_recheck(run=subprocess.run, sleep=time.sleep):
             transition=json.loads(REPORT.read_text()).get("retryable_inventory_transition")
         except (OSError,ValueError,TypeError):
             transition=None
-        if not transition or attempt==2:
+        if not transition or attempt==len(delays):
             raise RuntimeError("Candidate build failed; refusing publication")
         print("Recheck complete regional snapshot before retrying metadata: "+json.dumps(transition),flush=True)
         SNAPSHOT.unlink(missing_ok=True)
-        sleep(10)
+        sleep(delays[attempt])
         run([sys.executable,"audit_orlando_public_pagination.py"],check=True)
         if not SNAPSHOT.is_file():
             raise RuntimeError("Fresh regional snapshot missing")
