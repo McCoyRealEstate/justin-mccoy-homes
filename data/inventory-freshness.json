@@ -1,8 +1,8 @@
 {
-  "verified_at": "2026-12-28T03:22:52.802818+00:00",
-  "source_sha256": "9487ddfbb11c29cde51274f817719b97d5c4b53ad3b75bab6e2c31322f6d0e0b",
-  "refresh_run_id": "52216201803",
-  "homes": 147,
+  "verified_at": "2026-12-28T08:22:48.086702+00:00",
+  "source_sha256": "fc6fccdc238c5584cfeab88d0a1859c3b5698a766ddc36857b9bd484c1b16fc4",
+  "refresh_run_id": "52255772444",
+  "homes": 146,
   "communities": 27,
   "held_removals": [],
   "verification_status": "complete"
