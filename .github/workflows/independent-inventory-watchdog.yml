@@ -14,7 +14,7 @@ concurrency:
 jobs:
   stale-check:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 12
     if: github.repository == 'McCoyRealEstate/justin-mccoy-homes' && github.ref == 'refs/heads/automation/inventory-refresh-watchdog'
     steps:
       - name: Check freshness and trigger existing production workflow only when overdue
@@ -23,7 +23,7 @@ jobs:
         shell: bash
         run: |
           python3 - <<'PY'
-          import base64, datetime as dt, json, os, urllib.request
+          import base64, datetime as dt, json, os, time, urllib.request
           UTC = dt.timezone.utc
           base = 'https://api.github.com/repos/McCoyRealEstate/justin-mccoy-homes'
           headers = {'Authorization': 'Bearer ' + os.environ['GH_TOKEN'],
@@ -54,30 +54,88 @@ jobs:
           if not 0 <= request_age <= 1200:
               print('Skip: request is stale or future-dated')
               raise SystemExit(0)
-          endpoint = '/actions/workflows/lennar-phase8-auto-refresh.yml'
-          def check():
-              fresh = read('data/inventory-freshness.json', 'main')
-              age = (dt.datetime.now(UTC) - stamp(fresh['verified_at'])).total_seconds()
-              if age < 0 or fresh.get('verification_status') not in ('complete', 'partial'):
+          refresh = '/actions/workflows/lennar-phase8-auto-refresh.yml'
+          publish = '/actions/workflows/pages-v2-production.yml'
+          def runs(endpoint):
+              return api(endpoint + '/runs?branch=main&per_page=30')['workflow_runs']
+          def active(rows):
+              return any(r.get('status') != 'completed' for r in rows)
+          def freshness():
+              row = read('data/inventory-freshness.json', 'main')
+              age = (dt.datetime.now(UTC) - stamp(row['verified_at'])).total_seconds()
+              if age < 0 or row.get('verification_status') not in ('complete', 'partial'):
                   raise ValueError('invalid inventory freshness record')
-              if age < 3600:
-                  return 'skip: inventory verification is less than 60 minutes old'
-              runs = api(endpoint + '/runs?branch=main&per_page=30')['workflow_runs']
-              if any(r.get('status') != 'completed' for r in runs):
+              return row, age
+          def live():
+              url = 'https://jus3d.com/data/inventory-freshness.json?watchdog=' + str(time.time_ns())
+              with urllib.request.urlopen(urllib.request.Request(url, headers={'Cache-Control':'no-cache','User-Agent':'inventory-watchdog'}), timeout=20) as response:
+                  return json.load(response)
+          def decision():
+              row, age = freshness()
+              prod = runs(refresh)
+              if active(prod):
                   return 'skip: production refresh queued or active'
-              for r in runs:
-                  if (dt.datetime.now(UTC)-stamp(r['updated_at'])).total_seconds() < 900:
+              if age >= 3600:
+                  if any((dt.datetime.now(UTC)-stamp(r['updated_at'])).total_seconds() < 900 for r in prod):
                       return 'skip: production attempt completed within 15-minute cooldown'
-              return 'dispatch'
-          decision = check()
-          print('Mode:', mode, '| Decision:', decision)
-          if mode == 'observe' or decision != 'dispatch':
+                  return 'dispatch-refresh'
+              # The GitHub-token-dispatched refresh might not emit workflow_run.
+              # Check the actual live metadata and the original successful gated job.
+              public = live()
+              if str(public.get('refresh_run_id')) == str(row['refresh_run_id']):
+                  return 'skip: inventory is fresh and live'
+              if stamp(public['verified_at']) >= stamp(row['verified_at']):
+                  return 'skip: live snapshot is as new as repository'
+              if age < 120:
+                  return 'skip: allow normal deployment trigger time'
+              source_run = api('/actions/runs/' + str(row['refresh_run_id']))
+              if not (source_run['workflow_id'] == 426649013 and source_run['head_branch'] == 'main' and source_run['status'] == 'completed' and source_run['conclusion'] == 'success'):
+                  return 'skip: repository snapshot lacks a successful production refresh'
+              pages = runs(publish)
+              if active(pages):
+                  return 'skip: production Pages build queued or active'
+              if any(stamp(r['created_at']) >= stamp(row['verified_at']) - dt.timedelta(seconds=2) for r in pages):
+                  return 'skip: Pages build already attempted for this or a newer snapshot'
+              return 'dispatch-publish'
+          choice = decision()
+          print('Mode:', mode, '| Decision:', choice)
+          if mode == 'observe' or not choice.startswith('dispatch-'):
               raise SystemExit(0)
-          # Last-second re-read limits overlaps with the normal scheduled trigger.
-          decision = check()
-          if decision != 'dispatch':
-              print(decision)
+          # Last-second state check before either dispatch.
+          choice2 = decision()
+          if choice2 != choice:
+              print('State changed:', choice2)
               raise SystemExit(0)
-          api(endpoint + '/dispatches', {'ref': 'main'})
-          print('Accepted one main workflow dispatch. Existing verification and publish gates remain in effect.')
+          if choice == 'dispatch-publish':
+              api(publish + '/dispatches', {'ref': 'main'})
+              print('Accepted one existing gated Pages publication dispatch.')
+              raise SystemExit(0)
+          began = dt.datetime.now(UTC)
+          api(refresh + '/dispatches', {'ref': 'main'})
+          print('Accepted one main workflow dispatch. Existing verification and publish gates remain in effect.', flush=True)
+          # Verify the new refresh completes. If it does not trigger the normal
+          # Pages publish workflow, dispatch the same gated publisher explicitly.
+          found = None
+          for _ in range(36):
+              time.sleep(10)
+              candidates = [r for r in runs(refresh) if r['event'] == 'workflow_dispatch' and stamp(r['created_at']) >= began-dt.timedelta(seconds=2)]
+              if candidates:
+                  found = min(candidates, key=lambda r:r['created_at'])
+                  if found['status'] == 'completed':
+                      break
+          if not found or found['status'] != 'completed' or found['conclusion'] != 'success':
+              print('Refresh not confirmed successful yet; do not dispatch Pages.')
+              raise SystemExit(0)
+          row, _ = freshness()
+          if str(row['refresh_run_id']) != str(found['id']):
+              print('Refresh did not write the expected verified snapshot; do not dispatch Pages.')
+              raise SystemExit(0)
+          print('Freshness verified for production run', found['id'], flush=True)
+          # Allow the normal workflow_run event to launch before considering a repair.
+          time.sleep(125)
+          choice3 = decision()
+          print('Post-refresh publication decision:', choice3, flush=True)
+          if choice3 == 'dispatch-publish' and decision() == choice3:
+              api(publish + '/dispatches', {'ref': 'main'})
+              print('Accepted one existing gated Pages publication dispatch.')
           PY
