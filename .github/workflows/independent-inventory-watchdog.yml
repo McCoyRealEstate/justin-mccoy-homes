@@ -1,0 +1,83 @@
+name: Independent inventory refresh watchdog relay
+# Dot's independent timer writes a request on this isolated branch.
+# Only the existing production refresh workflow may publish inventory.
+on:
+  push:
+    branches: [automation/inventory-refresh-watchdog]
+    paths: ['.watchdog/refresh-request.json']
+permissions:
+  contents: read
+  actions: write
+concurrency:
+  group: independent-inventory-refresh-watchdog
+  cancel-in-progress: false
+jobs:
+  stale-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: github.repository == 'McCoyRealEstate/justin-mccoy-homes' && github.ref == 'refs/heads/automation/inventory-refresh-watchdog'
+    steps:
+      - name: Check freshness and trigger existing production workflow only when overdue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import base64, datetime as dt, json, os, urllib.request
+          UTC = dt.timezone.utc
+          base = 'https://api.github.com/repos/McCoyRealEstate/justin-mccoy-homes'
+          headers = {'Authorization': 'Bearer ' + os.environ['GH_TOKEN'],
+                     'Accept': 'application/vnd.github+json',
+                     'X-GitHub-Api-Version': '2022-11-28',
+                     'User-Agent': 'inventory-watchdog'}
+          def api(path, payload=None):
+              data = json.dumps(payload).encode() if payload is not None else None
+              req = urllib.request.Request(base + path, data=data, headers=headers,
+                                           method='POST' if data is not None else 'GET')
+              with urllib.request.urlopen(req, timeout=20) as response:
+                  body = response.read()
+                  return json.loads(body) if body else None
+          def read(path, ref):
+              doc = api('/contents/' + path + '?ref=' + ref)
+              return json.loads(base64.b64decode(doc['content']))
+          def stamp(value):
+              t = dt.datetime.fromisoformat(value.replace('Z', '+00:00'))
+              if t.tzinfo is None:
+                  raise ValueError('timestamp has no timezone')
+              return t
+          request = read('.watchdog/refresh-request.json', os.environ['GITHUB_SHA'])
+          mode = request.get('mode')
+          if mode not in ('observe', 'recover'):
+              raise ValueError('invalid watchdog request mode')
+          now = dt.datetime.now(UTC)
+          request_age = (now - stamp(request['requested_at'])).total_seconds()
+          if not 0 <= request_age <= 1200:
+              print('Skip: request is stale or future-dated')
+              raise SystemExit(0)
+          endpoint = '/actions/workflows/lennar-phase8-auto-refresh.yml'
+          def check():
+              fresh = read('data/inventory-freshness.json', 'main')
+              age = (dt.datetime.now(UTC) - stamp(fresh['verified_at'])).total_seconds()
+              if age < 0 or fresh.get('verification_status') not in ('complete', 'partial'):
+                  raise ValueError('invalid inventory freshness record')
+              if age < 3600:
+                  return 'skip: inventory verification is less than 60 minutes old'
+              runs = api(endpoint + '/runs?branch=main&per_page=30')['workflow_runs']
+              if any(r.get('status') != 'completed' for r in runs):
+                  return 'skip: production refresh queued or active'
+              for r in runs:
+                  if (dt.datetime.now(UTC)-stamp(r['updated_at'])).total_seconds() < 900:
+                      return 'skip: production attempt completed within 15-minute cooldown'
+              return 'dispatch'
+          decision = check()
+          print('Mode:', mode, '| Decision:', decision)
+          if mode == 'observe' or decision != 'dispatch':
+              raise SystemExit(0)
+          # Last-second re-read limits overlaps with the normal scheduled trigger.
+          decision = check()
+          if decision != 'dispatch':
+              print(decision)
+              raise SystemExit(0)
+          api(endpoint + '/dispatches', {'ref': 'main'})
+          print('Accepted one main workflow dispatch. Existing verification and publish gates remain in effect.')
+          PY
