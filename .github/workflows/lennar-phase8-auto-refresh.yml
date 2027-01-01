@@ -6,12 +6,14 @@ name: Lennar Phase 8 - Automatic Refresh (Every Hour)
 on:
   workflow_dispatch:
   push:
-    branches: [main, maintenance/source-recovery-20261127, maintenance/community-reporting-20261127, release/inventory-confirmations-20261203, release/targeted-coming-soon-prices-20261203, release/coming-soon-retry-20261203, release/orlando-inventory-authority-20261204]
+    branches: [main, maintenance/source-recovery-20261127, maintenance/community-reporting-20261127, release/inventory-confirmations-20261203, release/targeted-coming-soon-prices-20261203, release/coming-soon-retry-20261203, release/orlando-inventory-authority-20261204, release/inventory-metadata-recovery-20261212]
     paths:
       - '.github/workflows/lennar-phase8-auto-refresh.yml'
       - 'community_lifecycle.py'
       - 'build_lennar_preview.py'
       - 'build_inventory_with_recheck.py'
+      - 'verified_metadata_recovery.py'
+      - 'tests/test_verified_metadata_recovery.py'
       - 'verify_lennar_preview.py'
       - 'assets/jm-language.js'
       - 'lennar_phase6_dry_run.py'
@@ -100,7 +102,9 @@ jobs:
         run: python -m pip install playwright && python -m playwright install --with-deps chromium
       - name: Verify exact regional authority rules
         if: steps.freshness.outputs.skip != 'true'
-        run: python -m unittest discover -s tests -p test_orlando_inventory_authority.py -v
+        run: |
+          python -m unittest discover -s tests -p test_orlando_inventory_authority.py -v
+          python -m unittest discover -s tests -p test_verified_metadata_recovery.py -v
       - name: Retrieve complete strict Orlando public inventory
         if: steps.freshness.outputs.skip != 'true'
         run: |
@@ -163,6 +167,7 @@ jobs:
             'baseline_homes':diff['baseline_homes'],'candidate_homes':diff['candidate_homes'],
             'added':diff['added'],'removed':diff['removed'],'updated_count':diff['updated_count'],
             'held_removals':diff.get('held_removals',[]),
+            'metadata_reuse':prev.get('metadata_reuse',{}),
             'coming_soon_count':diff['coming_soon_count'],'communities':diff['communities'],
             'regional_authority':authority,
             'coming_soon_price_audit':json.loads((root/'coming-soon-prices-report.json').read_text()),
@@ -232,6 +237,7 @@ jobs:
           path: |
             lennar_publish/index-before-phase8.html
             lennar_publish/phase8-report.json
+            lennar_preview/preview-report.json
             lennar_preview/verification-report.json
             lennar_preview/phase6-publish-diff.json
             lennar_preview/photo-hierarchy-report.json
@@ -258,7 +264,7 @@ jobs:
               Path('index.html').write_bytes(after)
           subprocess.run(['git','config','user.name','Lennar Inventory Bot'],check=True)
           subprocess.run(['git','config','user.email','actions@users.noreply.github.com'],check=True)
-          Path('data/inventory-freshness.json').write_text(json.dumps({'verified_at':datetime.now(timezone.utc).isoformat(),'source_sha256':hashlib.sha256(after).hexdigest(),'refresh_run_id':os.environ['GITHUB_RUN_ID'],'homes':report['candidate_homes'],'communities':report['communities'],'held_removals':report.get('held_removals',[]),'verification_status':'partial' if report.get('held_removals') else 'complete'},indent=2))
+          Path('data/inventory-freshness.json').write_text(json.dumps({'verified_at':datetime.now(timezone.utc).isoformat(),'source_sha256':hashlib.sha256(after).hexdigest(),'refresh_run_id':os.environ['GITHUB_RUN_ID'],'homes':report['candidate_homes'],'communities':report['communities'],'held_removals':report.get('held_removals',[]),'metadata_reuse':report.get('metadata_reuse',{}),'verification_status':'partial' if report.get('held_removals') else 'complete'},indent=2))
           subprocess.run(['git','add','index.html','areas','communities','sitemap.xml','data/community-seo-registry.json','data/inventory-freshness.json'],check=True)
           changes=subprocess.run(['git','diff','--cached','--quiet'])
           if changes.returncode==0:
